@@ -369,6 +369,11 @@
   color: #DB5227;
 }
 
+.cv-onboarding-checkbox:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .cv-onboarding-checkbox--checked {
   color: #9AA9B8;
 }

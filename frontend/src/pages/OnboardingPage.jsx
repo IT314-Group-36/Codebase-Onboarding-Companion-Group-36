@@ -84,6 +84,7 @@ function OnboardingJourney({ repoId }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [guiding, setGuiding] = useState(false);
   const savingRef = useRef(new Set()); // task ids with a save in flight (ignore double clicks)
+  const [savingTaskIds, setSavingTaskIds] = useState(() => new Set());
   const aliveRef = useRef(true);
 
   useEffect(() => {
@@ -166,22 +167,35 @@ function OnboardingJourney({ repoId }) {
     }
   };
 
-  // pending -> in progress -> completed -> pending. Saved on the server; reverted if the save fails.
+  // pending -> in progress -> completed -> pending. Reflect a change only after the server confirms it.
   const handleCycleTask = async (taskId) => {
     const task = tasks.find((t) => t.id === taskId);
     if (!task || savingRef.current.has(taskId)) return;
-    const previous = task.status;
-    const next = NEXT_STATUS[previous] || 'pending';
+    const next = NEXT_STATUS[task.status] || 'pending';
 
     savingRef.current.add(taskId);
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: next } : t)));
+    setSavingTaskIds((prev) => new Set(prev).add(taskId));
     try {
-      await updateOnboardingTask(repoId, taskId, next);
-    } catch {
-      setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: previous } : t)));
-      showToast('Could not save your progress. Please try again.', 'error');
+      const saved = await updateOnboardingTask(repoId, taskId, next);
+      if (saved.key !== taskId || saved.status !== next) {
+        throw new Error('The server did not confirm the requested task status. Please try again.');
+      }
+      if (aliveRef.current) {
+        setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: saved.status } : t)));
+      }
+    } catch (err) {
+      if (aliveRef.current) {
+        showToast(err.message || 'Could not save your progress. Please try again.', 'error');
+      }
     } finally {
       savingRef.current.delete(taskId);
+      if (aliveRef.current) {
+        setSavingTaskIds((prev) => {
+          const nextSaving = new Set(prev);
+          nextSaving.delete(taskId);
+          return nextSaving;
+        });
+      }
     }
   };
 
@@ -489,6 +503,7 @@ function OnboardingJourney({ repoId }) {
           filteredTasks.map((task) => {
             const isCompleted = task.status === 'completed';
             const isInProgress = task.status === 'in-progress';
+            const isSaving = savingTaskIds.has(task.id);
             const isExpanded = expandedTaskId === task.id;
 
             return (
@@ -501,8 +516,10 @@ function OnboardingJourney({ repoId }) {
                     type="button"
                     className={`cv-onboarding-checkbox ${isCompleted ? 'cv-onboarding-checkbox--checked' : ''}`}
                     onClick={() => handleCycleTask(task.id)}
+                    disabled={isSaving}
+                    aria-busy={isSaving}
                     aria-label={NEXT_LABEL[task.status] || NEXT_LABEL.pending}
-                    title={NEXT_LABEL[task.status] || NEXT_LABEL.pending}
+                    title={isSaving ? 'Saving progress…' : NEXT_LABEL[task.status] || NEXT_LABEL.pending}
                   >
                     {isCompleted ? <CheckCircle2 size={20} /> : isInProgress ? <Clock size={20} /> : <Circle size={20} />}
                   </button>
