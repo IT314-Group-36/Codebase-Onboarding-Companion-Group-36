@@ -154,7 +154,12 @@ export function normalizeGraphData(raw) {
   let rawStats;
   const entryPaths = (raw.entry_points || raw.data?.entry_points || []).map((entry) => String(entry.path || entry));
   const modulePayload = raw.modules || raw.data?.modules || [];
-  const moduleByPath = new Map(modulePayload.map((module) => [String(module.path || '').replace(/\/+$/, ''), module]));
+  const moduleByPath = new Map(
+    (Array.isArray(modulePayload) ? modulePayload : [])
+      .filter((module) => module && typeof module === 'object' && !Array.isArray(module))
+      .map((module) => [String(module.path || '').replace(/\/+$/, ''), module])
+      .filter(([path]) => path)
+  );
 
   if (Array.isArray(raw)) {
     rawNodes = raw;
