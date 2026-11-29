@@ -60,6 +60,8 @@ function CodebaseNode({ data, selected }) {
     isRoot,
     isSearchMatch,
     matchesLayer = true,
+    keyFileCount = 0,
+    isEntryPoint = false,
     onToggleExpand,
   } = data;
 
@@ -100,6 +102,7 @@ function CodebaseNode({ data, selected }) {
         <div className="cv-node-card__type-badge">
           {getNodeIcon(type)}
           <span className="cv-node-card__type-text">{layer}</span>
+          {isEntryPoint && <span className="cv-node-card__entry-badge" title="Contains an application entry file">START</span>}
         </div>
 
         {hasChildren && (
@@ -139,7 +142,9 @@ function CodebaseNode({ data, selected }) {
 
       {/* Footer Metrics */}
       <div className="cv-node-card__footer">
-        {lines > 0 && (
+        {keyFileCount > 0 ? (
+          <span className="cv-node-card__metric">{keyFileCount} key file{keyFileCount === 1 ? '' : 's'}</span>
+        ) : lines > 0 && (
           <span className="cv-node-card__metric">
             {lines} lines
           </span>

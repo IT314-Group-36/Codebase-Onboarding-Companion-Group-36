@@ -44,6 +44,7 @@ const FlowInner = forwardRef(function FlowInner(
     selectedLayer,
     onSelectNode,
     onToggleExpand,
+    direction = 'LR',
   },
   ref
 ) {
@@ -51,6 +52,7 @@ const FlowInner = forwardRef(function FlowInner(
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const hasInitializedFit = useRef(false);
+  const lastDirection = useRef(direction);
 
   // Expose viewport controls to parent via imperative handle
   useImperativeHandle(ref, () => ({
@@ -64,7 +66,9 @@ const FlowInner = forwardRef(function FlowInner(
       const currentNodes = getNodes();
       const target = currentNodes.find((n) => n.id === nodeId);
       if (target && target.position) {
-        setCenter(target.position.x + 120, target.position.y + 40, {
+        const width = target.measured?.width || target.width || 240;
+        const height = target.measured?.height || target.height || 104;
+        setCenter(target.position.x + width / 2, target.position.y + height / 2, {
           duration: 500,
           zoom: 1.05,
         });
@@ -96,9 +100,12 @@ const FlowInner = forwardRef(function FlowInner(
       },
     }));
 
-    // Calculate hierarchical Dagre layout (Left-to-Right)
+    const directionChanged = lastDirection.current !== direction;
+    lastDirection.current = direction;
+
+    // Calculate a hierarchical layout in the selected reading direction.
     const layouted = getLayoutedElements(nodesWithCallbacks, visibleEdges, {
-      direction: 'LR',
+      direction,
       nodesep: 50,
       ranksep: 110,
     });
@@ -107,7 +114,7 @@ const FlowInner = forwardRef(function FlowInner(
     setEdges(layouted.edges);
 
     // Initial automatic camera fit on initial load
-    if (!hasInitializedFit.current && layouted.nodes.length > 0) {
+    if ((!hasInitializedFit.current || directionChanged) && layouted.nodes.length > 0) {
       hasInitializedFit.current = true;
       setTimeout(() => {
         fitView({ padding: 0.2, duration: 400 });
@@ -118,6 +125,7 @@ const FlowInner = forwardRef(function FlowInner(
     expandedNodeIds,
     searchQuery,
     selectedLayer,
+    direction,
     onToggleExpand,
     fitView,
     setNodes,
@@ -129,7 +137,7 @@ const FlowInner = forwardRef(function FlowInner(
     if (!searchQuery || !nodes.length) return;
     const match = nodes.find((n) => n.data.isSearchMatch);
     if (match && match.position) {
-      setCenter(match.position.x + 120, match.position.y + 40, {
+      setCenter(match.position.x + (match.measured?.width || match.width || 240) / 2, match.position.y + (match.measured?.height || match.height || 104) / 2, {
         duration: 400,
         zoom: 1.05,
       });

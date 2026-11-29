@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Topbar from '../components/Topbar';
@@ -19,6 +19,12 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [colorMode, setColorMode] = useState(() => localStorage.getItem('codeverse_color_mode') || 'dark');
+
+  useEffect(() => {
+    document.documentElement.dataset.colorMode = colorMode;
+    localStorage.setItem('codeverse_color_mode', colorMode);
+  }, [colorMode]);
 
   const handleConfirmLogout = async () => {
     setLoggingOut(true);
@@ -44,6 +50,8 @@ export default function AppLayout() {
         <Topbar
           onToggleMobileMenu={() => setMobileOpen(!mobileOpen)}
           onLogoutRequest={() => setLogoutModalOpen(true)}
+          colorMode={colorMode}
+          onToggleColorMode={() => setColorMode((mode) => mode === 'dark' ? 'light' : 'dark')}
         />
         <main className="cv-app-shell__content">
           <Outlet />

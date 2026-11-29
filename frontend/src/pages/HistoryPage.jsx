@@ -12,6 +12,95 @@ function formatDate(value) {
 }
 
 const MAX_FILE_OPTIONS = 500;
+const CONTRIBUTOR_COLORS = ['#f28b63', '#61c9ae', '#8d8bf6', '#f3bd58', '#62a8ee', '#e179b2', '#91bd6a', '#94a3b8'];
+
+function getContributionSlices(contributors = []) {
+  const leaders = contributors.slice(0, 7).map((person, index) => ({
+    label: person.name || person.login || 'Unknown author',
+    commits: person.commits || 0,
+    share: person.share || 0,
+    color: CONTRIBUTOR_COLORS[index],
+  }));
+  const others = contributors.slice(7);
+  if (others.length) leaders.push({
+    label: `Other contributors (${others.length})`,
+    commits: others.reduce((sum, person) => sum + (person.commits || 0), 0),
+    share: others.reduce((sum, person) => sum + (person.share || 0), 0),
+    color: CONTRIBUTOR_COLORS[7],
+  });
+  return leaders;
+}
+
+function getActivitySeries(commits = []) {
+  const dated = commits.map((commit) => ({ ...commit, timestamp: Date.parse(commit.date) })).filter((commit) => Number.isFinite(commit.timestamp));
+  if (!dated.length) return [];
+  const timespan = Math.max(...dated.map((commit) => commit.timestamp)) - Math.min(...dated.map((commit) => commit.timestamp));
+  const period = timespan <= 30 * 86400000 ? 'day' : timespan <= 365 * 86400000 ? 'week' : 'month';
+  const buckets = new Map();
+  dated.forEach((commit) => {
+    const date = new Date(commit.timestamp);
+    if (period === 'day') date.setHours(0, 0, 0, 0);
+    else if (period === 'week') {
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+    } else date.setDate(1), date.setHours(0, 0, 0, 0);
+    const key = date.toISOString().slice(0, 10);
+    const bucket = buckets.get(key) || { key, timestamp: date.getTime(), count: 0 };
+    bucket.count += 1;
+    buckets.set(key, bucket);
+  });
+  return [...buckets.values()].sort((a, b) => a.timestamp - b.timestamp).slice(-14).map((bucket) => ({
+    ...bucket,
+    label: new Date(bucket.timestamp).toLocaleDateString(undefined, { month: 'short', day: period === 'month' ? undefined : 'numeric', year: period === 'month' ? '2-digit' : undefined }),
+  }));
+}
+
+function ContributionDonut({ contributors, totalCommits }) {
+  const slices = getContributionSlices(contributors);
+  const circumference = 2 * Math.PI * 52;
+  return <div className="cv-history-donut-wrap">
+    <svg className="cv-history-donut" viewBox="0 0 144 144" role="img" aria-label={`Contribution share from ${contributors.length} people across ${totalCommits} commits`}>
+      <circle cx="72" cy="72" r="52" fill="none" stroke="var(--history-track,#25354a)" strokeWidth="20" />
+      {slices.map((slice, index) => {
+        const length = totalCommits ? (slice.commits / totalCommits) * circumference : 0;
+        const offset = slices.slice(0, index).reduce((sum, previous) => sum + (totalCommits ? (previous.commits / totalCommits) * circumference : 0), 0);
+        return <circle key={slice.label} cx="72" cy="72" r="52" fill="none" stroke={slice.color} strokeWidth="20" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset} transform="rotate(-90 72 72)"><title>{slice.label}: {slice.commits} commits, {slice.share}%</title></circle>;
+      })}
+      <text x="72" y="68" textAnchor="middle" className="cv-history-donut__total">{totalCommits}</text>
+      <text x="72" y="85" textAnchor="middle" className="cv-history-donut__caption">COMMITS</text>
+    </svg>
+    <div className="cv-history-donut-legend" aria-label="Contribution chart legend">
+      {slices.map((slice) => <div className="cv-history-donut-legend__row" key={slice.label} title={`${slice.commits} commits`}>
+        <span className="cv-history-donut-legend__swatch" style={{ background: slice.color }} />
+        <span>{slice.label}</span><strong>{slice.share}%</strong>
+      </div>)}
+    </div>
+  </div>;
+}
+
+function CommitActivityChart({ commits }) {
+  const series = getActivitySeries(commits);
+  if (!series.length) return <p className="cv-history-empty">No dated commits in this selection.</p>;
+  const width = 560; const height = 210; const left = 34; const right = 18; const top = 18; const bottom = 34;
+  const plotWidth = width - left - right; const plotHeight = height - top - bottom;
+  const max = Math.max(1, ...series.map((point) => point.count));
+  const coords = series.map((point, index) => ({ ...point,
+    x: series.length === 1 ? left + plotWidth / 2 : left + (index / (series.length - 1)) * plotWidth,
+    y: top + plotHeight - (point.count / max) * plotHeight,
+  }));
+  const polyline = coords.map((point) => `${point.x},${point.y}`).join(' ');
+  const area = `M ${coords[0].x} ${top + plotHeight} L ${coords.map((point) => `${point.x} ${point.y}`).join(' L ')} L ${coords.at(-1).x} ${top + plotHeight} Z`;
+  return <div className="cv-history-activity-chart">
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Recent commits grouped over time" preserveAspectRatio="none">
+      {[0, 0.5, 1].map((ratio) => { const y = top + plotHeight * ratio; return <g key={ratio}><line x1={left} x2={width - right} y1={y} y2={y} className="cv-history-chart-grid" /><text x={left - 8} y={y + 4} textAnchor="end" className="cv-history-chart-axis">{Math.round(max * (1 - ratio))}</text></g>; })}
+      <path d={area} className="cv-history-chart-area" />
+      <polyline points={polyline} className="cv-history-chart-line" />
+      {coords.map((point) => <circle key={point.key} cx={point.x} cy={point.y} r="3.5" className="cv-history-chart-point"><title>{point.label}: {point.count} commits</title></circle>)}
+      <text x={left} y={height - 8} textAnchor="start" className="cv-history-chart-axis">{coords[0].label}</text>
+      {coords.length > 1 && <text x={width - right} y={height - 8} textAnchor="end" className="cv-history-chart-axis">{coords.at(-1).label}</text>}
+    </svg>
+  </div>;
+}
 
 export default function HistoryPage() {
   const { repoId } = useParams();
@@ -47,6 +136,7 @@ export default function HistoryPage() {
 
   const loading = result.key !== requestKey;
   const history = result.data;
+  const activityCommits = useMemo(() => history?.commits || [], [history]);
   const error = loading ? '' : result.error;
   const repo = meta.key === repoId ? meta.repo : null;
 
@@ -102,8 +192,9 @@ export default function HistoryPage() {
       {history && <div style={loading ? { opacity: 0.6 } : undefined}>
         <div className="cv-history-grid">
           <section className="cv-history-card cv-history-contributors">
-            <div className="cv-history-card-heading"><div><Users size={17} /><h2>Who contributes most</h2></div><span>{history.sample_size} recent commits checked</span></div>
-            <p className="cv-history-note">Based on the most recent changes. This shows past activity, not who knows the code best.</p>
+            <div className="cv-history-card-heading"><div><Users size={17} /><h2>Contribution share</h2></div><span>{history.sample_size} recent commits</span></div>
+            <p className="cv-history-note">Share of commits by author in this sample. Commit counts show activity, not ownership.</p>
+            {history.contributors.length > 0 && <ContributionDonut contributors={history.contributors} totalCommits={history.sample_size} />}
             {history.contributors.length ? <ol className="cv-contributor-list">
               {history.contributors.map((person) => <li key={`${person.login || ''}|${person.name}`}>
                 <div className="cv-contributor-person">
@@ -113,6 +204,12 @@ export default function HistoryPage() {
                 <div className="cv-contributor-count"><strong>{person.commits}</strong><span>{person.share}%</span><div className="cv-contributor-bar"><i style={{ width: `${person.share}%` }} /></div></div>
               </li>)}
             </ol> : <p className="cv-history-empty">No commits were found for this selection.</p>}
+          </section>
+
+          <section className="cv-history-card cv-history-activity">
+            <div className="cv-history-card-heading"><div><GitCommit size={17} /><h2>Commit activity</h2></div><span>{history.commits.length} commits sampled</span></div>
+            <p className="cv-history-note">Changes grouped by day, week, or month according to the sample period.</p>
+            <CommitActivityChart commits={activityCommits} />
           </section>
 
           <section className="cv-history-card cv-history-timeline">
