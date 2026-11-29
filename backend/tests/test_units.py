@@ -280,3 +280,51 @@ class Session:
     ) not in symbols["Session.send"].assignments
 
     assert ("send", "adapter") in symbols["Session.send"].calls
+
+def test_graph_resolves_polymorphic_adapter_dispatch():
+    files = {
+        "pkg/adapters.py": """
+class BaseAdapter:
+    def send(self):
+        raise NotImplementedError
+
+class HTTPAdapter(BaseAdapter):
+    def send(self):
+        return self.build_response()
+
+    def build_response(self):
+        return None
+""",
+        "pkg/sessions.py": """
+from .adapters import BaseAdapter, HTTPAdapter
+
+class Session:
+    def get_adapter(self, url: str) -> BaseAdapter:
+        return HTTPAdapter()
+
+    def send(self, request):
+        adapter = self.get_adapter(request.url)
+        return adapter.send()
+""",
+    }
+
+    parsed = {
+        path: parse_file(path, source)
+        for path, source in files.items()
+    }
+    _, sg = build_graphs(parsed, list(files))
+
+    assert (
+        "pkg/sessions.py::Session.send",
+        "pkg/sessions.py::Session.get_adapter",
+    ) in sg.edges
+
+    assert (
+        "pkg/sessions.py::Session.send",
+        "pkg/adapters.py::HTTPAdapter.send",
+    ) in sg.edges
+
+    assert (
+        "pkg/adapters.py::HTTPAdapter.send",
+        "pkg/adapters.py::HTTPAdapter.build_response",
+    ) in sg.edges
