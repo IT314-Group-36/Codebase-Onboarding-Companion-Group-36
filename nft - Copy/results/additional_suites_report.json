@@ -1,0 +1,172 @@
+{
+  "executed_at": "20261129_123931",
+  "total_tests": 13,
+  "passed": 12,
+  "failed": 1,
+  "blocked": 0,
+  "tests": [
+    {
+      "status": "FAIL",
+      "findings": [
+        "Oversized search query (5KB) \u2192 HTTP 200",
+        "Oversized JSON payload (200KB) \u2192 HTTP 202"
+      ],
+      "test_id": "VOL-01",
+      "name": "Large payload and query parameter boundaries",
+      "duration_s": 0.8,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Table 'repositories': ~-1 tuples, 72 kB disk storage",
+        "Table 'users': ~-1 tuples, 48 kB disk storage",
+        "Table 'chunks': ~-1 tuples, 40 kB disk storage",
+        "Table 'issues': ~-1 tuples, 32 kB disk storage",
+        "Table 'conversation_messages': ~-1 tuples, 32 kB disk storage",
+        "Table 'files': ~-1 tuples, 32 kB disk storage",
+        "Table 'symbols': ~-1 tuples, 32 kB disk storage",
+        "Table 'explanations': ~-1 tuples, 32 kB disk storage",
+        "Table 'task_progress': ~-1 tuples, 32 kB disk storage",
+        "Table 'conversations': ~-1 tuples, 32 kB disk storage"
+      ],
+      "test_id": "VOL-02",
+      "name": "Database table volume and storage inspection",
+      "duration_s": 0.29,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Retrieved 1 existing repositories for synthetic user"
+      ],
+      "test_id": "VOL-03",
+      "name": "Repeated resource queries and volume limits",
+      "duration_s": 0.58,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Root HTML size: 817 bytes",
+        "Title tag present: \u2713",
+        "App mounting root element present: \u2713",
+        "Script bundle tags present: \u2713",
+        "Viewport meta tag present: \u2713"
+      ],
+      "test_id": "GUI-01",
+      "name": "Production Web frontend entrypoint and HTML integrity",
+      "duration_s": 0.64,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Discovered 4 linked assets in index.html",
+        "Asset index-DwdfeQQi.js: 200 OK (Cache-Control: max-age=31536000, public, immutable)",
+        "Asset jsx-runtime-BHjaDo2T.js: 200 OK (Cache-Control: max-age=31536000, public, immutable)",
+        "Asset createLucideIcon-BbzVZYmz.js: 200 OK (Cache-Control: max-age=31536000, public, immutable)",
+        "Asset index-DNg6oF5d.css: 200 OK (Cache-Control: max-age=31536000, public, immutable)"
+      ],
+      "test_id": "GUI-02",
+      "name": "Static assets delivery and cache-control headers",
+      "duration_s": 0.94,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Route /dashboard \u2192 HTTP 200 (\u2713 SPA fallback)",
+        "Route /connect \u2192 HTTP 200 (\u2713 SPA fallback)",
+        "Route /settings \u2192 HTTP 200 (\u2713 SPA fallback)",
+        "Route /explorer/1 \u2192 HTTP 200 (\u2713 SPA fallback)",
+        "Route /qa/1 \u2192 HTTP 200 (\u2713 SPA fallback)"
+      ],
+      "test_id": "GUI-03",
+      "name": "Client-side SPA route fallbacks (React Router)",
+      "duration_s": 1.32,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "HTML lang attribute present: \u2713",
+        "UTF-8 charset declared: \u2713",
+        "Viewport scaling configured: \u2713"
+      ],
+      "test_id": "USE-01",
+      "name": "HTML accessibility primitives and meta tags",
+      "duration_s": 1.3,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Found 1 linked CSS files",
+        "CSS 'index-DNg6oF5d.css' defines prefers-reduced-motion: \u2713",
+        "Reduced motion accessibility query detected: \u2713"
+      ],
+      "test_id": "USE-02",
+      "name": "CSS stylesheets and motion reduction definitions",
+      "duration_s": 1.11,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "POST /health (invalid method) \u2192 HTTP 405",
+        "Malformed JSON payload \u2192 HTTP 422 with detail: {\"detail\":[{\"type\":\"json_invalid\",\"loc\":[\"body\",0],\"msg\":\"JSON decode error\",\"in"
+      ],
+      "test_id": "USE-03",
+      "name": "User error feedback and diagnostic responses",
+      "duration_s": 1.25,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Chrome 125 (Windows 11): HTTP 200 (\u2713 Supported)",
+        "Firefox 126 (Linux): HTTP 200 (\u2713 Supported)",
+        "Safari 17.5 (macOS): HTTP 200 (\u2713 Supported)",
+        "Mobile Safari (iPhone): HTTP 200 (\u2713 Supported)",
+        "Chrome Mobile (Android): HTTP 200 (\u2713 Supported)"
+      ],
+      "test_id": "COMP-01",
+      "name": "Multi-browser user-agent compatibility matrix",
+      "duration_s": 1.3,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Accept-Encoding 'gzip' \u2192 HTTP 200, Content-Encoding: gzip",
+        "Accept-Encoding 'identity' \u2192 HTTP 200, Content-Encoding: plain",
+        "Accept-Encoding '*' \u2192 HTTP 200, Content-Encoding: plain"
+      ],
+      "test_id": "COMP-02",
+      "name": "Content-encoding and compression compatibility",
+      "duration_s": 1.16,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Preflight OPTIONS /repos \u2192 HTTP 200, Allow-Origin: http://127.0.0.1:5174"
+      ],
+      "test_id": "COMP-03",
+      "name": "CORS cross-origin protocol compliance",
+      "duration_s": 1.16,
+      "executed_at": "20261129_123931"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "15 consecutive readiness probes: 15/15 succeeded (avg latency: 13.3ms)"
+      ],
+      "test_id": "REL-03",
+      "name": "Transient network recovery and rapid readiness probes",
+      "duration_s": 2.2,
+      "executed_at": "20261129_123931"
+    }
+  ]
+}

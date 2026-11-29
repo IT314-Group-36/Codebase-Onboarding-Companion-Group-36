@@ -1,0 +1,5 @@
+  date: Sun, 29 Nov 2026 12:01:58 GMT
+  server: uvicorn
+  content-length: 15
+  content-type: application/json
+  vary: Origin

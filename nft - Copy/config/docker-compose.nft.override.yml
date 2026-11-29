@@ -1,0 +1,6 @@
+﻿services:
+  nft-migrate:
+    image: codeverse-nft-api:local
+
+  nft-api:
+    image: codeverse-nft-api:local

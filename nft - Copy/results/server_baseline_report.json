@@ -1,0 +1,185 @@
+{
+  "executed_at": "20261129_120107",
+  "base_url": "http://127.0.0.1:8001",
+  "total_tests": 11,
+  "passed": 8,
+  "failed": 2,
+  "blocked": 1,
+  "errors": 0,
+  "tests": [
+    {
+      "status": "PASS",
+      "findings": [
+        "/health \u2192 HTTP 200 in 21.7ms",
+        "/ready \u2192 HTTP 200 in 35.97ms",
+        "/auth/config \u2192 HTTP 200 in 8.4ms",
+        "/docs \u2192 HTTP 200"
+      ],
+      "metrics": {
+        "health_ms": 21.7,
+        "ready_ms": 35.97,
+        "auth_config_ms": 8.4
+      },
+      "test_id": "SRV-01",
+      "name": "Health and readiness endpoints",
+      "duration_s": 0.53,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "FAIL",
+      "findings": [
+        "/repos \u2192 HTTP 401 (\u2713)",
+        "/repos/1/status \u2192 HTTP 404 (\u2717 EXPECTED 401/403)",
+        "/repos/1/graph \u2192 HTTP 404 (\u2717 EXPECTED 401/403)",
+        "/repos/1/search?q=test \u2192 HTTP 405 (\u2717 EXPECTED 401/403)",
+        "/repos/1/conversations \u2192 HTTP 401 (\u2713)"
+      ],
+      "note": "All protected endpoints must return 401 or 403 for unauthenticated requests.",
+      "test_id": "SRV-02",
+      "name": "Unauthenticated endpoint protection",
+      "duration_s": 0.48,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "FAIL",
+      "findings": [
+        "[WARN] X-Content-Type-Options: expected 'nosniff', got 'MISSING'",
+        "[OK] X-Frame-Options: MISSING",
+        "[OK] Content-Type: application/json",
+        "[INFO] Server: uvicorn (consider removing)"
+      ],
+      "test_id": "SRV-03",
+      "name": "Response security headers",
+      "duration_s": 0.42,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "/openapi.json \u2192 HTTP 200, 30 paths defined"
+      ],
+      "test_id": "SRV-04",
+      "name": "OpenAPI specification accessible",
+      "duration_s": 0.89,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "/health: avg=4.4ms p50=3.5ms p90=7.7ms p95=8.1ms (30 reqs)",
+        "/ready: avg=7.8ms p50=7.2ms p90=10.1ms p95=11.1ms (30 reqs)",
+        "/auth/config: avg=4.6ms p50=3.8ms p90=9.1ms p95=9.5ms (30 reqs)"
+      ],
+      "metrics": {
+        "/health": {
+          "avg_ms": 4.4,
+          "p50_ms": 3.5,
+          "p90_ms": 7.7,
+          "p95_ms": 8.1
+        },
+        "/ready": {
+          "avg_ms": 7.8,
+          "p50_ms": 7.2,
+          "p90_ms": 10.1,
+          "p95_ms": 11.1
+        },
+        "/auth/config": {
+          "avg_ms": 4.6,
+          "p50_ms": 3.8,
+          "p90_ms": 9.1,
+          "p95_ms": 9.5
+        }
+      },
+      "test_id": "PERF-01",
+      "name": "Unauthenticated endpoint latency baseline",
+      "duration_s": 1.7,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "/repos returned HTTP 200 with 0 repositories",
+        "List repos: avg=14.1ms p50=14.6ms p90=16.6ms (20 reqs)",
+        "Whoami: avg=12.0ms p50=12.2ms p90=13.1ms (20 reqs)"
+      ],
+      "metrics": {
+        "http://127.0.0.1:8001/repos": {
+          "avg_ms": 14.1,
+          "p50_ms": 14.6,
+          "p90_ms": 16.6
+        },
+        "http://127.0.0.1:8001/auth/me": {
+          "avg_ms": 12.0,
+          "p50_ms": 12.2,
+          "p90_ms": 13.1
+        }
+      },
+      "test_id": "PERF-02",
+      "name": "Authenticated endpoint latency baseline",
+      "duration_s": 1.57,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "/health: Content-Type=application/json, size=15B",
+        "/ready: Content-Type=application/json, size=18B",
+        "/auth/config: Content-Type=application/json, size=30B"
+      ],
+      "test_id": "PERF-03",
+      "name": "Response content-type validation",
+      "duration_s": 1.05,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Uptime: 60/60 polls passed \u2192 100.0%",
+        "Latency: avg=9.8ms p95=26.9ms"
+      ],
+      "metrics": {
+        "uptime_pct": 100.0,
+        "failures": 0,
+        "total_polls": 60
+      },
+      "test_id": "REL-01",
+      "name": "Consecutive health check uptime",
+      "duration_s": 7.75,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "/nonexistent \u2192 HTTP 404",
+        "  Body keys: ['detail']",
+        "/repos (unauthenticated) \u2192 HTTP 401",
+        "  Body keys: ['detail']"
+      ],
+      "test_id": "REL-02",
+      "name": "Error response format consistency",
+      "duration_s": 0.95,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "Tampered cookie \u2192 HTTP 401 (\u2713 REJECTED)",
+        "Empty cookie \u2192 HTTP 401 (\u2713 REJECTED)"
+      ],
+      "test_id": "SEC-01",
+      "name": "Cookie tampering rejection",
+      "duration_s": 1.09,
+      "executed_at": "20261129_120107"
+    },
+    {
+      "status": "BLOCKED",
+      "findings": [
+        "userA has no repos yet \u2014 IDOR check skipped (no repo IDs to test)"
+      ],
+      "test_id": "SEC-02",
+      "name": "IDOR cross-user access prevention",
+      "duration_s": 1.1,
+      "executed_at": "20261129_120107"
+    }
+  ]
+}
