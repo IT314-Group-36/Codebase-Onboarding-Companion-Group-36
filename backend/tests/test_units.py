@@ -77,6 +77,81 @@ def test_graph_edges_and_impact():
     assert [f["path"] for f in fr["affected_files"]] == ["pkg/svc.py"]
 
 
+def test_instance_receiver_calls_resolve_to_unique_imported_methods():
+    files = {
+        "pkg/api.py": """
+from . import sessions
+
+def fetch(url):
+    session = sessions.Session()
+    return session.request(url)
+""",
+        "pkg/sessions.py": """
+from .adapters import HTTPAdapter
+
+class Session:
+    def request(self, url):
+        return self.send(url)
+
+    def send(self, url):
+        adapter.send()
+        return url
+
+    def get_adapter(self, url):
+        return HTTPAdapter()
+""",
+        "pkg/adapters.py": """
+class HTTPAdapter:
+    def send(self):
+        return None
+""",
+    }
+
+    parsed = {p: parse_file(p, t) for p, t in files.items()}
+    _, sg = build_graphs(parsed, list(files))
+
+    assert (
+        "pkg/api.py::fetch",
+        "pkg/sessions.py::Session",
+    ) in sg.edges
+
+    assert (
+        "pkg/api.py::fetch",
+        "pkg/sessions.py::Session.request",
+    ) in sg.edges
+
+    assert (
+        "pkg/sessions.py::Session.send",
+        "pkg/adapters.py::HTTPAdapter.send",
+    ) in sg.edges
+
+
+def test_ambiguous_instance_receiver_is_not_guessed():
+    files = {
+        "pkg/caller.py": """
+from .one import One
+from .two import Two
+
+def run(obj):
+    obj.send()
+""",
+        "pkg/one.py": """
+class One:
+    def send(self):
+        pass
+""",
+        "pkg/two.py": """
+class Two:
+    def send(self):
+        pass
+""",
+    }
+
+    parsed = {p: parse_file(p, t) for p, t in files.items()}
+    _, sg = build_graphs(parsed, list(files))
+
+    assert not sg.edges
+
 def test_chunks_cover_symbols_and_have_exact_lines():
     files, parsed, *_ = _sample_graph()
     text = files["pkg/svc.py"]
@@ -146,6 +221,7 @@ def test_analysis_budget_keeps_important_files_not_random(git_repo):
     assert scores["shop/db.py"] > scores["tests/test_x.py"]
 
 
+
 # ---------------------------------------------------------------- github_full_name (one parser for every endpoint)
 
 @pytest.mark.parametrize("url, expected", [
@@ -164,3 +240,43 @@ def test_analysis_budget_keeps_important_files_not_random(git_repo):
 def test_github_full_name(url, expected):
     from app.services.github import github_full_name
     assert github_full_name(url) == expected
+
+def test_python_parser_records_inheritance_return_types_and_assignments():
+    source = """
+class BaseAdapter:
+    def send(self):
+        pass
+
+class HTTPAdapter(BaseAdapter):
+    def send(self):
+        pass
+
+class Session:
+    def get_adapter(self, url: str) -> BaseAdapter:
+        return BaseAdapter()
+
+    def send(self, url):
+        adapter = self.get_adapter(url)
+        adapter.send()
+"""
+
+    pf = parse_file("pkg/example.py", source)
+    symbols = {s.qualname: s for s in pf.symbols}
+
+    assert symbols["HTTPAdapter"].bases == ("BaseAdapter",)
+
+    assert symbols["Session.get_adapter"].return_type == "BaseAdapter"
+
+    assert (
+        "adapter",
+        "get_adapter",
+        "self",
+    ) in symbols["Session.send"].assignments
+
+    assert (
+        "adapter",
+        "send",
+        "adapter",
+    ) not in symbols["Session.send"].assignments
+
+    assert ("send", "adapter") in symbols["Session.send"].calls

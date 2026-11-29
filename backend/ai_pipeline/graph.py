@@ -81,6 +81,7 @@ class Resolver:
         return []
 
 
+
 def _targets(pf, sym, name, obj, bindings, by_file, by_name, imported):
     if obj in ("self", "cls", "this"):
         same = by_file[pf.path].get(name, [])
@@ -90,27 +91,60 @@ def _targets(pf, sym, name, obj, bindings, by_file, by_name, imported):
             if pref:
                 return pref
         return same
+
     b = bindings.get(pf.path, {})
-    if obj not in (None, "?") and obj in b:                      # module alias: api.get()
+
+    # Resolve calls through imported module aliases, e.g. api.get().
+    if obj is not None and obj != "?" and obj in b:
         sym_files, mod_files, _ = b[obj]
-        return [s for f in (mod_files or sym_files) for s in by_file[f].get(name, [])]
-    if obj is None and name in b:                                # imported name: thing()
+        return [
+            s
+            for f in (mod_files or sym_files)
+            for s in by_file[f].get(name, [])
+        ]
+
+    # For ordinary object receivers, use only a unique imported method.
+    # Do not fall back to same-named methods in the current file:
+    # adapter.send() must not resolve to Session.send().
+    if obj is not None:
+        candidates = [
+            s
+            for f in imported.get(pf.path, ())
+            for s in by_file[f].get(name, [])
+            if s.kind == "method"
+        ]
+        unique = {s.uid: s for s in candidates}
+        return list(unique.values()) if len(unique) == 1 else []
+
+    # Resolve imported function/class names, including aliases.
+    if name in b:
         sym_files, _, orig = b[name]
         target = name if orig in ("*", "default") else orig
         hits = [s for f in sym_files for s in by_file[f].get(target, [])]
         if hits:
             return hits
+
+    # Plain local function calls.
     local = by_file[pf.path].get(name, [])
     if local:
         return local
-    imp = [s for f in imported.get(pf.path, ()) for s in by_file[f].get(name, [])]
+
+    # Plain calls resolved through imported files.
+    imp = [
+        s
+        for f in imported.get(pf.path, ())
+        for s in by_file[f].get(name, [])
+    ]
     if imp:
         return imp
-    if obj is None:                                              # global fallback only for plain calls
-        g = by_name.get(name, [])
-        if len(g) == 1:
-            return g
+
+    # Global fallback only for plain calls.
+    g = by_name.get(name, [])
+    if len(g) == 1:
+        return g
+
     return []
+
 
 
 def build_graphs(parsed: dict[str, ParsedFile], all_files: list[str]) -> tuple[nx.DiGraph, nx.DiGraph]:
