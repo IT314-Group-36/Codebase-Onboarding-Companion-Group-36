@@ -1,14 +1,14 @@
 :root[data-color-mode="light"] {
   color-scheme: light;
   --bg-main: #f2f5f8; --bg-secondary: #e9eef4; --bg-sidebar: rgba(255,255,255,.94); --bg-header: rgba(255,255,255,.92);
-  --bg-surface: #fff; --bg-surface-hover: #f6f8fb; --bg-surface-active: #fff0e9; --bg-elevated: #fff; --bg-elevated-hover: #f7f9fc; --bg-input: #fff;
+  --bg-surface: #fff; --bg-surface-hover: #f6f8fb; --bg-surface-active: #f0edff; --bg-elevated: #fff; --bg-elevated-hover: #f7f9fc; --bg-input: #fff;
   --border-default: #dce4ed; --border-subtle: #e5ebf1; --border-muted: #edf1f5; --border-active: #c4d0dd; --border-focus: #cf6845;
   --text-primary: #1c2938; --text-secondary: #53667b; --text-muted: #667a90; --text-inverse: #fff;
-  --primary: #c84f2b; --primary-hover: #ad4123; --primary-active: #98391f; --primary-subtle: #fff0e9; --primary-border: #edc0af;
-  --accent-blue: #395f85; --accent-blue-hover: #244c74; --accent-blue-subtle: #edf4fa;
+  --primary: #6750d8; --primary-hover: #5038bd; --primary-active: #422da6; --primary-subtle: #f0edff; --primary-border: #c9c0ff;
+  --accent-blue: #496f9f; --accent-blue-hover: #315887; --accent-blue-subtle: #eef3ff;
   --cv-bg-primary: #f2f5f8; --cv-bg-surface: #fff; --cv-surface-card: #fff; --cv-surface-card-hover: #f7f9fc; --cv-surface-input: #fff;
   --cv-border-default: #dce4ed; --cv-border-subtle: #e5ebf1; --cv-border-active: #c4d0dd;
-  --cv-text-primary: #1c2938; --cv-text-secondary: #53667b; --cv-muted-text: #667a90; --cv-accent-primary: #c84f2b; --cv-accent-hover: #ad4123; --cv-accent-subtle: #fff0e9;
+  --cv-text-primary: #1c2938; --cv-text-secondary: #53667b; --cv-muted-text: #667a90; --cv-accent-primary: #6750d8; --cv-accent-hover: #5038bd; --cv-accent-subtle: #f0edff;
   --ember-glass: rgba(255,255,255,.88); --ember-glass-line: rgba(72,94,120,.18);
 }
 :root[data-color-mode="dark"] { color-scheme: dark; }
@@ -95,3 +95,14 @@ html[data-color-mode="light"] .cv-history-back, html[data-color-mode="light"] .c
 html[data-color-mode="light"] .cv-contributor-person small, html[data-color-mode="light"] .cv-contributor-count>span,
 html[data-color-mode="light"] .cv-commit-content p, html[data-color-mode="light"] .cv-commit-files { color:#64788e; }
 html[data-color-mode="light"] .cv-commit-message { color:#253f5a; }
+
+:root[data-color-mode="light"] {
+  --flow-surface: var(--bg-surface);
+  --flow-canvas: #f7f9fc;
+  --flow-control: #ffffff;
+  --flow-node: #ffffff;
+  --flow-text: #202c3b;
+  --flow-muted: #61748a;
+  --flow-border: #d7e0eb;
+  --flow-grid: #d7e0eb;
+}

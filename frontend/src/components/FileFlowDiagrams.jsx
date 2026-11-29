@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import dagre from 'dagre';
 import { AlertCircle, GitBranch, Workflow } from 'lucide-react';
 import { Background, Controls, MarkerType, MiniMap, ReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -129,9 +130,27 @@ function dataGraph(source) {
 }
 
 function FlowCanvas({ graph, label }) {
+  const layoutedNodes = useMemo(() => {
+    if (!graph.nodes.length) return [];
+    const layout = new dagre.graphlib.Graph();
+    layout.setDefaultEdgeLabel(() => ({}));
+    layout.setGraph({ rankdir: label.toLowerCase().includes('data') ? 'LR' : 'TB', ranksep: 72, nodesep: 38, marginx: 40, marginy: 40 });
+    graph.nodes.forEach((node) => {
+      const compact = node.className?.includes('--start') || node.className?.includes('--end');
+      layout.setNode(node.id, { width: compact ? 190 : 310, height: compact ? 56 : 100 });
+    });
+    graph.edges.forEach((edge) => layout.setEdge(edge.source, edge.target));
+    dagre.layout(layout);
+    return graph.nodes.map((node) => {
+      const { x, y } = layout.node(node.id);
+      const compact = node.className?.includes('--start') || node.className?.includes('--end');
+      return { ...node, position: { x: x - (compact ? 95 : 155), y: y - (compact ? 28 : 50) } };
+    });
+  }, [graph, label]);
+
   if (!graph.nodes.length) return <div className="flow-empty"><AlertCircle size={19} /><strong>No flow found</strong><span>This file has no recognizable statements for this view.</span></div>;
   return <div className="flow-canvas" aria-label={label}>
-    <ReactFlow nodes={graph.nodes} edges={graph.edges} fitView fitViewOptions={{ padding: 0.25 }} nodesDraggable nodesConnectable={false} elementsSelectable minZoom={0.25} maxZoom={1.6}>
+    <ReactFlow nodes={layoutedNodes} edges={graph.edges} fitView fitViewOptions={{ padding: 0.25 }} nodesDraggable nodesConnectable={false} elementsSelectable minZoom={0.25} maxZoom={1.6}>
       <Background color="var(--flow-grid)" gap={22} size={1} />
       <MiniMap pannable zoomable nodeColor={(node) => node.className?.includes('branch') ? '#ef9f4a' : node.className?.includes('data') ? '#5ec3b0' : '#8b7cf6'} />
       <Controls showInteractive={false} />
