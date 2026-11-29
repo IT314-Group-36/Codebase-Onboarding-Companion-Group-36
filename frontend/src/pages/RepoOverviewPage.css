@@ -543,3 +543,20 @@
     align-items: flex-start;
   }
 }
+
+/* Light theme contrast corrections for surfaces and controls. */
+
+:root[data-color-mode="light"] .cv-ro-header,
+:root[data-color-mode="light"] .cv-ro-metric-cell,
+:root[data-color-mode="light"] .cv-ro-card {
+  background: var(--bg-surface);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+  box-shadow: 0 8px 24px rgba(35, 54, 78, .08);
+}
+:root[data-color-mode="light"] .cv-ro-name,
+:root[data-color-mode="light"] .cv-ro-card__title { color: var(--text-primary); }
+:root[data-color-mode="light"] .cv-ro-desc,
+:root[data-color-mode="light"] .cv-ro-owner,
+:root[data-color-mode="light"] .cv-ro-metric-cell__label { color: var(--text-secondary); }
+:root[data-color-mode="light"] .cv-ro-meta-item code { background: var(--bg-secondary); color: var(--text-primary); }

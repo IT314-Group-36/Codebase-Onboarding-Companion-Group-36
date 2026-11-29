@@ -647,3 +647,15 @@
 
 /* Page actions now live in the code header (the repeated Home / repo / file line was removed) */
 .cv-code-head__tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+/* Light theme contrast corrections for surfaces and controls. */
+
+:root[data-color-mode="light"] .cv-file-view-tabs { background: #f2f5f9; border-color: #d7e0eb; }
+:root[data-color-mode="light"] .cv-file-view-tabs button { color: #42546a; }
+:root[data-color-mode="light"] .cv-file-view-tabs button:hover { color: #202c3b; background: #e6edf5; }
+:root[data-color-mode="light"] .cv-file-view-tabs button.is-active { color: #fff; background: linear-gradient(135deg,#6750d8,#496f9f); }
+:root[data-color-mode="light"] .cv-code-head__tools button:not(.cv-file-view-tabs button),
+:root[data-color-mode="light"] .cv-code-copy-btn { color: #34465b; background: #f2f5f9; border-color: #d7e0eb; }
+:root[data-color-mode="light"] .cv-code-head__tools button:disabled { color: #8391a3; background: #edf1f5; border-color: #dce4ed; opacity: 1; }
+:root[data-color-mode="light"] .cv-explorer-tree-pane { background: #f7f9fc; color: #253348; border-color: #dce4ed; }
+:root[data-color-mode="light"] .cv-explorer-tree-head { background: #edf2f7; color: #253348; }
