@@ -4,6 +4,7 @@ All results are static-analysis approximations: dynamic dispatch, reflection and
 imports are invisible. The API labels impact results as "likely affected" for that reason.
 """
 import posixpath
+import re
 from collections import defaultdict
 
 import networkx as nx
@@ -81,7 +82,105 @@ class Resolver:
         return []
 
 
-def _targets(pf, sym, name, obj, bindings, by_file, by_name, imported):
+
+
+def _class_refs(pf, expression, bindings, by_file):
+    """Resolve class names in an annotation or inheritance expression."""
+    refs = {}
+    file_bindings = bindings.get(pf.path, {})
+
+    for token in re.findall(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", expression or ""):
+        if "." in token:
+            head, tail = token.split(".", 1)
+            if head in file_bindings:
+                sym_files, mod_files, _ = file_bindings[head]
+                for path in mod_files or sym_files:
+                    for candidate in by_file[path].get(tail, []):
+                        if candidate.kind == "class":
+                            refs[candidate.uid] = candidate
+            continue
+
+        if token in file_bindings:
+            sym_files, _, orig = file_bindings[token]
+            target = token if orig in ("*", "default") else orig
+
+            for path in sym_files:
+                for candidate in by_file[path].get(target, []):
+                    if candidate.kind == "class":
+                        refs[candidate.uid] = candidate
+        else:
+            for candidate in by_file[pf.path].get(token, []):
+                if candidate.kind == "class":
+                    refs[candidate.uid] = candidate
+
+    return list(refs.values())
+
+
+
+def _closure(adjacency, starts):
+    """Return all transitively reachable nodes, excluding each starting node."""
+    result = {}
+
+    for start in starts:
+        seen = set()
+        pending = list(adjacency.get(start, ()))
+
+        while pending:
+            node = pending.pop()
+            if node == start or node in seen:
+                continue
+            seen.add(node)
+            pending.extend(adjacency.get(node, ()))
+
+        result[start] = seen
+
+    return result
+
+
+def _infer_receiver_types(pf, sym, bindings, by_file, return_types):
+    """Infer simple local receiver types from constructors and method returns."""
+    inferred = {}
+    owner = sym.qualname.rpartition(".")[0] if "." in sym.qualname else ""
+
+    for variable, called_name, receiver in sym.assignments:
+        class_refs = []
+
+        if receiver in ("self", "cls", "this") and owner:
+            expected = f"{owner}.{called_name}"
+            for method in by_file[pf.path].get(called_name, []):
+                if method.qualname == expected:
+                    class_refs.extend(return_types.get(method.uid, ()))
+
+        elif receiver is None:
+            class_refs.extend(
+                c.uid for c in _class_refs(
+                    pf, called_name, bindings, by_file
+                )
+            )
+
+        elif receiver in bindings.get(pf.path, {}):
+            class_refs.extend(
+                c.uid for c in _class_refs(
+                    pf, f"{receiver}.{called_name}", bindings, by_file
+                )
+            )
+
+        if class_refs:
+            inferred[variable] = set(class_refs)
+
+    return inferred
+
+
+def _targets(
+    pf, sym, name, obj, bindings, by_file, by_name, imported,
+    receiver_types=None, methods_by_class=None,
+    descendants=None, ancestors=None,
+):
+    receiver_types = receiver_types or {}
+    methods_by_class = methods_by_class or {}
+    descendants = descendants or {}
+    ancestors = ancestors or {}
+
     if obj in ("self", "cls", "this"):
         same = by_file[pf.path].get(name, [])
         if "." in sym.qualname:
@@ -90,27 +189,72 @@ def _targets(pf, sym, name, obj, bindings, by_file, by_name, imported):
             if pref:
                 return pref
         return same
+
     b = bindings.get(pf.path, {})
-    if obj not in (None, "?") and obj in b:                      # module alias: api.get()
+
+    # Resolve a method call using its inferred receiver class and hierarchy.
+    if obj is not None and obj in receiver_types:
+        class_uids = set()
+        for uid in receiver_types[obj]:
+            class_uids.add(uid)
+            class_uids.update(descendants.get(uid, ()))
+            class_uids.update(ancestors.get(uid, ()))
+
+        hits = {}
+        for uid in class_uids:
+            for method in methods_by_class.get(uid, {}).get(name, []):
+                hits[method.uid] = method
+
+        if hits:
+            return list(hits.values())
+
+    # Resolve imported module aliases, e.g. api.get().
+    if obj is not None and obj != "?" and obj in b:
         sym_files, mod_files, _ = b[obj]
-        return [s for f in (mod_files or sym_files) for s in by_file[f].get(name, [])]
-    if obj is None and name in b:                                # imported name: thing()
+        return [
+            s
+            for f in (mod_files or sym_files)
+            for s in by_file[f].get(name, [])
+        ]
+
+    # Conservative fallback for ordinary object receivers.
+    if obj is not None:
+        candidates = [
+            s
+            for f in imported.get(pf.path, ())
+            for s in by_file[f].get(name, [])
+            if s.kind == "method"
+        ]
+        unique = {s.uid: s for s in candidates}
+        return list(unique.values()) if len(unique) == 1 else []
+
+    # Resolve imported function/class names, including aliases.
+    if name in b:
         sym_files, _, orig = b[name]
         target = name if orig in ("*", "default") else orig
         hits = [s for f in sym_files for s in by_file[f].get(target, [])]
         if hits:
             return hits
+
     local = by_file[pf.path].get(name, [])
     if local:
         return local
-    imp = [s for f in imported.get(pf.path, ()) for s in by_file[f].get(name, [])]
+
+    imp = [
+        s
+        for f in imported.get(pf.path, ())
+        for s in by_file[f].get(name, [])
+    ]
     if imp:
         return imp
-    if obj is None:                                              # global fallback only for plain calls
-        g = by_name.get(name, [])
-        if len(g) == 1:
-            return g
+
+    g = by_name.get(name, [])
+    if len(g) == 1:
+        return g
+
     return []
+
+
 
 
 def build_graphs(parsed: dict[str, ParsedFile], all_files: list[str]) -> tuple[nx.DiGraph, nx.DiGraph]:
@@ -145,14 +289,77 @@ def build_graphs(parsed: dict[str, ParsedFile], all_files: list[str]) -> tuple[n
                         start_line=s.start_line, end_line=s.end_line)
             by_name[s.name].append(s)
             by_file[pf.path][s.name].append(s)
+
     imported = {p: set(fg.successors(p)) for p in parsed}
+
+    # Index classes and methods by their owning class.
+    classes = [
+        s for pf in parsed.values()
+        for s in pf.symbols if s.kind == "class"
+    ]
+    class_by_path_qual = {
+        (s.path, s.qualname): s for s in classes
+    }
+
+    methods_by_class = defaultdict(lambda: defaultdict(list))
+    for pf in parsed.values():
+        for method in pf.symbols:
+            if method.kind != "method" or "." not in method.qualname:
+                continue
+            owner = method.qualname.rsplit(".", 1)[0]
+            cls = class_by_path_qual.get((pf.path, owner))
+            if cls:
+                methods_by_class[cls.uid][method.name].append(method)
+
+    # Resolve inheritance relationships.
+    parents = defaultdict(set)
+    children = defaultdict(set)
+
+    for pf in parsed.values():
+        for cls in pf.symbols:
+            if cls.kind != "class":
+                continue
+            for base_expr in cls.bases:
+                for base in _class_refs(pf, base_expr, bindings, by_file):
+                    if base.uid != cls.uid:
+                        parents[cls.uid].add(base.uid)
+                        children[base.uid].add(cls.uid)
+
+    class_uids = {s.uid for s in classes}
+    descendants = _closure(children, class_uids)
+    ancestors = _closure(parents, class_uids)
+
+    # Resolve method return annotations to their declared classes.
+    return_types = {}
+    for pf in parsed.values():
+        for method in pf.symbols:
+            if method.return_type:
+                return_types[method.uid] = {
+                    c.uid for c in _class_refs(
+                        pf, method.return_type, bindings, by_file
+                    )
+                }
+
+    # Build call edges, using inferred local receiver types where possible.
     for pf in parsed.values():
         for sym in pf.symbols:
+            receiver_types = _infer_receiver_types(
+                pf, sym, bindings, by_file, return_types
+            )
+
             for name, obj in sym.calls:
-                for t in _targets(pf, sym, name, obj, bindings, by_file, by_name, imported):
-                    if t.uid != sym.uid:
-                        sg.add_edge(sym.uid, t.uid, kind="calls")
+                targets = _targets(
+                    pf, sym, name, obj,
+                    bindings, by_file, by_name, imported,
+                    receiver_types, methods_by_class,
+                    descendants, ancestors,
+                )
+                for target in targets:
+                    if target.uid != sym.uid:
+                        sg.add_edge(sym.uid, target.uid, kind="calls")
+
     return fg, sg
+
 
 
 # ----------------------------------------------------------------------------- ranking & facts

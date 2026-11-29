@@ -43,7 +43,10 @@ class Symbol:
     end_line: int
     signature: str
     parent: str | None = None   # uid of enclosing symbol
-    calls: set = field(default_factory=set)   # {(called_name, qualifier)}; qualifier None = plain call, "?" = unknown receiver
+    calls: set = field(default_factory=set)
+    bases: tuple[str, ...] = ()
+    return_type: str | None = None
+    assignments: set = field(default_factory=set)  # {(called_name, qualifier)}; qualifier None = plain call, "?" = unknown receiver
 
 
 @dataclass
@@ -112,6 +115,39 @@ class _Py(_Base):
         if t in ("function_definition", "class_definition"):
             self._def(node, scope, node)
             return True
+        if t == "assignment":
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+
+            if (
+                scope
+                and left is not None
+                and left.type == "identifier"
+                and right is not None
+                and right.type == "call"
+            ):
+                fn = right.child_by_field_name("function")
+
+                if fn is not None and fn.type == "identifier":
+                    scope[-1].assignments.add(
+                        (self.text(left), self.text(fn), None)
+                    )
+
+                elif fn is not None and fn.type == "attribute":
+                    obj = fn.child_by_field_name("object")
+                    attr = fn.child_by_field_name("attribute")
+
+                    if attr is not None:
+                        receiver = (
+                            self.text(obj)
+                            if obj is not None and obj.type == "identifier"
+                            else "?"
+                        )
+                        scope[-1].assignments.add(
+                            (self.text(left), self.text(attr), receiver)
+                        )
+
+            return False
         if t == "import_statement":
             for n in node.children_by_field_name("name"):
                 if n.type == "aliased_import":
@@ -150,11 +186,32 @@ class _Py(_Base):
         name_node = node.child_by_field_name("name")
         if name_node is None:
             return
+
         if node.type == "class_definition":
             kind = "class"
         else:
             kind = "method" if scope and scope[-1].kind == "class" else "function"
+
         sym = self.add_symbol(self.text(name_node), kind, range_node, scope)
+
+        # Capture class inheritance.
+        if kind == "class":
+            bases_node = node.child_by_field_name("superclasses")
+
+            if bases_node is not None:
+                sym.bases = tuple(
+                    self.text(base).strip()
+                    for base in bases_node.named_children
+                    if base.type != "keyword_argument"
+                )
+
+        # Capture function/method return annotations.
+        else:
+            return_node = node.child_by_field_name("return_type")
+
+            if return_node is not None:
+                sym.return_type = self.text(return_node).strip()
+
         self.visit_children(node.child_by_field_name("body"), scope + [sym])
 
 
