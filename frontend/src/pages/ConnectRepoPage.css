@@ -602,3 +602,18 @@
 @media (max-width: 720px) {
   .cv-connect-picker { grid-template-columns: 1fr; }
 }
+
+/* Light theme contrast corrections for surfaces and controls. */
+
+:root[data-color-mode="light"] .cv-connect-card { background: var(--bg-surface); border-color: var(--border-default); color: var(--text-primary); box-shadow: 0 10px 28px rgba(35,54,78,.08); }
+:root[data-color-mode="light"] .cv-connect-picker__item { background: #f7f9fc; border-color: var(--border-subtle); color: var(--text-primary); }
+:root[data-color-mode="light"] .cv-connect-picker__item:hover { background: #eef3f9; }
+:root[data-color-mode="light"] .cv-connect-picker__item--selected { background: #f0edff; border-color: #6750d8; }
+:root[data-color-mode="light"] .cv-connect-picker__name { color: #202c3b; }
+:root[data-color-mode="light"] .cv-connect-picker__desc,
+:root[data-color-mode="light"] .cv-connect-picker__meta,
+:root[data-color-mode="light"] .cv-connect-trust { color: #61748a; }
+:root[data-color-mode="light"] .cv-connect-tab { background: #f2f5f9; border-color: #d7e0eb; color: #34465b; }
+:root[data-color-mode="light"] .cv-connect-tab--active { background: #f0edff; border-color: #c9c0ff; color: #4938a5; }
+:root[data-color-mode="light"] .cv-connect-account-chip,
+:root[data-color-mode="light"] .cv-connect-chip { background: #edf3fb; color: #395f85; border-color: #d7e0eb; }
