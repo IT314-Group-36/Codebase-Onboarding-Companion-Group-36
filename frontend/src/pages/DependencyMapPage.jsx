@@ -19,6 +19,7 @@ import {
   Minus,
   AlertTriangle,
   RotateCcw,
+  Eye,
 } from 'lucide-react';
 import { getDependencyGraph, getRepositoryById } from '../services/api';
 import LoadingState from '../components/LoadingState';
@@ -60,6 +61,7 @@ export default function DependencyMapPage() {
   const [selectedLayer, setSelectedLayer] = useState('ALL');
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [layoutDirection, setLayoutDirection] = useState('LR');
 
   // Load backend data asynchronously without synchronous effect setState
   useEffect(() => {
@@ -175,7 +177,7 @@ export default function DependencyMapPage() {
   // Open file in Code Explorer
   const handleOpenInExplorer = useCallback(
     (filePath) => {
-      navigate(`/explorer/${repoId}?file=${encodeURIComponent(filePath)}`);
+      navigate(filePath ? `/explorer/${repoId}?file=${encodeURIComponent(filePath)}` : `/explorer/${repoId}`);
     },
     [navigate, repoId]
   );
@@ -201,6 +203,21 @@ export default function DependencyMapPage() {
     const outgoing = graphModel.outEdgesMap.get(selectedNodeId) || [];
     return { incoming, outgoing };
   }, [selectedNodeId, graphModel.inEdgesMap, graphModel.outEdgesMap]);
+
+  const selectedModule = useMemo(() => {
+    if (!selectedNode?.path || !rawGraphData?.modules) return null;
+    const normalizePath = (path) => String(path || '').replace(/\/+$/, '');
+    return rawGraphData.modules.find((module) => normalizePath(module.path) === normalizePath(selectedNode.path)) || null;
+  }, [selectedNode, rawGraphData]);
+
+  const moduleGroups = useMemo(() => {
+    const counts = new Map();
+    graphModel.rawNodes.forEach((node) => {
+      const group = node.path.split('/')[0] || 'root';
+      counts.set(group, (counts.get(group) || 0) + 1);
+    });
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [graphModel.rawNodes]);
 
   if (loading) {
     return <LoadingState message="Synthesizing module dependency graph via AST analysis..." fullPage />;
@@ -287,11 +304,11 @@ export default function DependencyMapPage() {
             <span className="cv-depmap-stat-num">{graphModel.stats.totalEdges}</span>
             <span className="cv-depmap-stat-label">Links</span>
           </div>
-          <div className="cv-depmap-stat-pill" title="Parts that depend on each other in a loop">
+          <div className="cv-depmap-stat-pill" title="Strongly connected groups of modules">
             <span className="cv-depmap-stat-num cv-depmap-stat-num--cycles">
               {graphModel.stats.circularDependencies}
             </span>
-            <span className="cv-depmap-stat-label">Loops</span>
+            <span className="cv-depmap-stat-label">Cycles</span>
           </div>
           <div className="cv-depmap-stat-pill" title="Maximum Hierarchy Depth">
             <span className="cv-depmap-stat-num">{graphModel.stats.maxDepth}</span>
@@ -347,54 +364,45 @@ export default function DependencyMapPage() {
           )}
         </div>
 
-        {/* Architectural Layer Filter Chips */}
-        <div className="cv-depmap-filters" role="tablist" aria-label="Filter by type of part">
+        {/* Repository-aware module group filters */}
+        <div className="cv-depmap-filters" role="tablist" aria-label="Highlight a module group">
           <button
             type="button"
+            role="tab"
+            aria-selected={selectedLayer === 'ALL'}
             className={`cv-depmap-filter-chip ${selectedLayer === 'ALL' ? 'cv-depmap-filter-chip--active' : ''}`}
             onClick={() => setSelectedLayer('ALL')}
           >
-            All parts
+            All modules <span className="cv-depmap-filter-count">{graphModel.stats.totalNodes}</span>
           </button>
-          <button
-            type="button"
-            className={`cv-depmap-filter-chip ${selectedLayer === 'entrypoint' ? 'cv-depmap-filter-chip--active' : ''}`}
-            onClick={() => setSelectedLayer('entrypoint')}
-          >
-            Starting points
-          </button>
-          <button
-            type="button"
-            className={`cv-depmap-filter-chip ${selectedLayer === 'component' ? 'cv-depmap-filter-chip--active' : ''}`}
-            onClick={() => setSelectedLayer('component')}
-          >
-            Screens & pieces
-          </button>
-          <button
-            type="button"
-            className={`cv-depmap-filter-chip ${selectedLayer === 'hook' ? 'cv-depmap-filter-chip--active' : ''}`}
-            onClick={() => setSelectedLayer('hook')}
-          >
-            Shared logic
-          </button>
-          <button
-            type="button"
-            className={`cv-depmap-filter-chip ${selectedLayer === 'api' ? 'cv-depmap-filter-chip--active' : ''}`}
-            onClick={() => setSelectedLayer('api')}
-          >
-            Server & data
-          </button>
-          <button
-            type="button"
-            className={`cv-depmap-filter-chip ${selectedLayer === 'util' ? 'cv-depmap-filter-chip--active' : ''}`}
-            onClick={() => setSelectedLayer('util')}
-          >
-            Helpers
-          </button>
+          {moduleGroups.map(([group, count]) => (
+            <button key={group} type="button" role="tab" aria-selected={selectedLayer === `folder:${group}`}
+              className={`cv-depmap-filter-chip ${selectedLayer === `folder:${group}` ? 'cv-depmap-filter-chip--active' : ''}`}
+              onClick={() => setSelectedLayer(`folder:${group}`)}>
+              {group} <span className="cv-depmap-filter-count">{count}</span>
+            </button>
+          ))}
         </div>
 
         {/* Viewport & Hierarchy Tools */}
         <div className="cv-depmap-viewport-tools">
+          <button
+            type="button"
+            className="cv-depmap-tool-btn"
+            onClick={() => setLayoutDirection((direction) => direction === 'LR' ? 'TB' : 'LR')}
+            title={layoutDirection === 'LR' ? 'Switch to vertical layout' : 'Switch to horizontal layout'}
+            aria-label={layoutDirection === 'LR' ? 'Switch to vertical layout' : 'Switch to horizontal layout'}
+          >
+            <GitBranch size={15} />
+            <span className="cv-depmap-tool-btn-text">{layoutDirection === 'LR' ? 'Vertical' : 'Horizontal'}</span>
+          </button>
+
+          {!isInspectorOpen && (
+            <button type="button" className="cv-depmap-tool-btn" onClick={() => setIsInspectorOpen(true)} title="Open module details" aria-label="Open module details">
+              <Eye size={15} /><span className="cv-depmap-tool-btn-text">Details</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="cv-depmap-tool-btn"
@@ -482,6 +490,7 @@ export default function DependencyMapPage() {
           selectedNodeId={selectedNodeId}
           searchQuery={searchQuery}
           selectedLayer={selectedLayer}
+          direction={layoutDirection}
           onSelectNode={handleSelectNode}
           onToggleExpand={handleToggleExpand}
           isFullscreen={isFullscreen}
@@ -532,9 +541,9 @@ export default function DependencyMapPage() {
                   <span className="cv-depmap-inspector__meta-val">{selectedNode.layer}</span>
                 </div>
                 <div className="cv-depmap-inspector__meta-item">
-                  <span className="cv-depmap-inspector__meta-label">Size</span>
+                    <span className="cv-depmap-inspector__meta-label">Key files</span>
                   <span className="cv-depmap-inspector__meta-val">
-                    {selectedNode.lines > 0 ? `${selectedNode.lines} lines` : 'Not known'}
+                    {(selectedModule?.key_files || selectedNode.metadata?.keyFiles || []).length || 'Not listed'}
                   </span>
                 </div>
                 <div className="cv-depmap-inspector__meta-item">
@@ -553,12 +562,24 @@ export default function DependencyMapPage() {
                   variant="primary"
                   size="md"
                   icon={<FolderTree size={16} />}
-                  onClick={() => handleOpenInExplorer(selectedNode.path)}
+                  onClick={() => handleOpenInExplorer(selectedModule?.key_files?.[0] || selectedNode.metadata?.keyFiles?.[0] || null)}
                   className="cv-depmap-open-explorer-btn"
                 >
-                  Open in Explore code
+                  Open in Explorer
                 </Button>
               </div>
+
+              {(selectedModule?.key_files || selectedNode.metadata?.keyFiles || []).length > 0 && (
+                <div className="cv-depmap-inspector__section">
+                  <h4 className="cv-depmap-inspector__section-title">Key files</h4>
+                  <div className="cv-depmap-key-files">
+                    {(selectedModule?.key_files || selectedNode.metadata.keyFiles).slice(0, 8).map((path) => (
+                      <button type="button" key={path} title={`Open ${path} in Explorer`} onClick={() => handleOpenInExplorer(path)}>{path}</button>
+                    ))}
+                    {(selectedModule?.key_files || selectedNode.metadata.keyFiles).length > 8 && <span>+{(selectedModule?.key_files || selectedNode.metadata.keyFiles).length - 8} more</span>}
+                  </div>
+                </div>
+              )}
 
               {/* Upstream Dependents (Imported by) */}
               <div className="cv-depmap-inspector__section">

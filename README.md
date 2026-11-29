@@ -11,13 +11,13 @@ for search, and (with an LLM key) writes a module map and summary. A React app l
 | Feature | Status | Notes |
 |---|---|---|
 | Connect a GitHub repo, public or private | Done | Sign in with GitHub (OAuth); private repos your account can access are cloned with your saved, encrypted token. Connect page has a picker of your GitHub repos and a real branch dropdown (paste-a-URL and token fallback still work) |
-| Map of modules and responsibilities | Done | Module map + dependency graph |
-| Code Explorer editor themes | Done | Syntax-colored VS Code Dark+, Monokai, Dracula, and GitHub Light palettes; choice is saved in the browser |
+| Map of modules and responsibilities | Done | Searchable, expandable dependency map with repository-aware module filters, horizontal/vertical layouts, accurate cycle/depth metrics, minimap, and a reopenable details inspector |
+| Code Explorer diagrams and editor themes | Done | Each supported source file has Code, Control Flow, and Data Flow views; interactive diagrams use static source analysis and editor themes are saved in the browser |
+| Light and dark appearance | Done | App-wide color mode control in the top bar; preference is saved in the browser |
 | Plain-English explanations | Done | Repo summary, module purposes, architecture paragraph, and per-file / per-function explanations (`/explain`) |
 | Ask "where is the payment logic handled?" | Done | Answers stream, retain recent conversation context, and link to exact source lines at the indexed commit |
 | "What would break if I change this function?" | Done | `/impact` plus plain-English impact questions in the Ask box |
-| Git history and contribution activity | Done (initial version) | On-demand GitHub history page; commit timeline includes changed files and per-folder contributor shares, based on latest 50 commits |
-| Git history and contribution activity | Done (initial version) | On-demand GitHub history page; latest 50 commits and contributor shares, optionally filtered by any folder or file |
+| Git history and contribution activity | Done | On-demand GitHub history with a contributor-share donut, a commit activity chart, changed-file timeline, and folder/file filtering; counts describe the latest sampled commits |
 | First-week task list from beginner-friendly issues | Done | The Onboarding page and the Dashboard use the real plan (`/issues/sync`, `/onboarding-tasks`): GitHub issues plus orientation tasks, with a Sync button, setup and troubleshooting help, and progress saved per user on the server |
 
 Repository deletion removes the
@@ -61,7 +61,7 @@ The API returns immediately when you register a repo; a background job in the AP
 1. **Sign in with GitHub.** The app uses OAuth so it can list repositories and read repositories the signed-in user can access.
 2. **Choose a repository and branch.** Public repositories can be cloned anonymously; private repositories use the encrypted GitHub credential saved for the signed-in user.
 3. **Wait for indexing.** A background job clones and analyzes the selected revision. The dashboard reports queued, indexing, ready, or failed status and the current processing stage.
-4. **Explore the codebase.** Open the module map to see dependencies, or use the Code Explorer to browse files, inspect extracted symbols, and choose an editor color theme.
+4. **Explore the codebase.** Open the module map to see dependencies, or use the Code Explorer to browse files, inspect extracted symbols, and switch between source code, a control flow diagram, and a data flow diagram. Diagrams support Python, JavaScript, JSX, TypeScript, and TSX and are static approximations.
 5. **Ask grounded questions.** Ask Codebase Q&A for explanations and source references, or ask what may be affected by changing a function or file.
 6. **Review project context.** Browse recent Git history and contribution activity, and use the onboarding task list as a starting point for a first contribution.
 

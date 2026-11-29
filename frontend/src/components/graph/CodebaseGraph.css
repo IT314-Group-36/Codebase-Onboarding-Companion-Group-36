@@ -8,28 +8,28 @@
   height: 100%;
   position: relative;
   overflow: hidden;
-  background-color: #0A0C12;
+  background-color: var(--cv-graph-bg, #0A0C12);
   display: flex;
 }
 
 .cv-reactflow-instance {
   width: 100% !important;
   height: 100% !important;
-  background-color: #0A0C12 !important;
+  background-color: var(--cv-graph-bg, #0A0C12) !important;
 }
 
 /* Subtle Graph-Paper Grid Background with Dark Aurora ambient blue hint */
 .cv-graph-grid-bg {
-  background-color: #0A0C12;
+  background-color: var(--cv-graph-bg, #0A0C12);
 }
 
 .cv-graph-grid-bg line {
-  stroke: rgba(2, 54, 97, 0.16);
+  stroke: var(--cv-graph-grid, rgba(2, 54, 97, 0.16));
 }
 
 /* MiniMap Styled to Match Dark Aurora Palette */
 .cv-graph-minimap {
-  background-color: rgba(10, 22, 36, 0.92) !important;
+  background-color: var(--cv-graph-panel, rgba(10, 22, 36, 0.92)) !important;
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
   border: 1px solid rgba(118, 130, 142, 0.22) !important;

@@ -1,7 +1,8 @@
 # Codebase Onboarding Companion: frontend
 
 React single-page app ("Codeverse") for the Codebase Onboarding Companion. It talks to the FastAPI backend
-to connect repositories, explore files, view the dependency map, ask questions about the code and run impact analysis.
+to connect repositories, explore files, view file-level control and data flow diagrams, view the dependency map,
+ask questions about the code and run impact analysis.
 
 ## Tech stack
 
@@ -133,6 +134,19 @@ Authentication: the browser is sent to `/api/auth/github/login`; the backend sig
 session in an HttpOnly cookie, so the frontend never sees a token. `AuthProvider` asks `GET /auth/me` who is signed in,
 `RequireAuth` redirects to `/` when nobody is, and any API call that returns 401 signs the user out of the UI.
 Always call the API through `/api` (same origin) so the cookie is sent.
+
+### Code Explorer diagrams and appearance
+
+The Explorer offers **Code**, **Control flow**, and **Data flow** views for Python, JavaScript, JSX, TypeScript, and TSX files.
+The diagrams are generated in the browser from the selected source file. Control flow highlights recognizable function,
+branch, loop, call, and exit statements. Data flow connects detected variable assignments to later references. These are
+static approximations: dynamic dispatch, complex scope rules, and runtime paths may not be represented. The interactive
+canvas supports zooming, panning, and a minimap. The app-wide light/dark mode and the editor color theme are saved separately
+in the browser.
+
+The dependency map groups filters from the actual module paths, lets users switch between horizontal and vertical layouts,
+reveals collapsed paths for search, and calculates cycle groups and graph depth from the returned edges. Git History pairs the
+contributor commit-share breakdown with a donut chart and an activity graph grouped by day, week, or month for the sampled range.
 
 Private repositories your GitHub account can access are cloned automatically; the token field on the connect page is
 only for using different credentials.

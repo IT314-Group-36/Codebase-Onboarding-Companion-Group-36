@@ -72,6 +72,64 @@ export function getNodeLayerTitle(type) {
   }
 }
 
+function measureGraph(nodesMap, outEdgesMap) {
+  let nextIndex = 0;
+  const indexById = new Map();
+  const lowById = new Map();
+  const stack = [];
+  const onStack = new Set();
+  const components = [];
+
+  function visit(id) {
+    indexById.set(id, nextIndex);
+    lowById.set(id, nextIndex);
+    nextIndex += 1;
+    stack.push(id);
+    onStack.add(id);
+    for (const { target } of outEdgesMap.get(id) || []) {
+      if (!indexById.has(target)) {
+        visit(target);
+        lowById.set(id, Math.min(lowById.get(id), lowById.get(target)));
+      } else if (onStack.has(target)) {
+        lowById.set(id, Math.min(lowById.get(id), indexById.get(target)));
+      }
+    }
+    if (lowById.get(id) === indexById.get(id)) {
+      const component = [];
+      let member;
+      do {
+        member = stack.pop();
+        onStack.delete(member);
+        component.push(member);
+      } while (member !== id);
+      components.push(component);
+    }
+  }
+
+  for (const id of nodesMap.keys()) if (!indexById.has(id)) visit(id);
+  const componentById = new Map();
+  components.forEach((component, index) => component.forEach((id) => componentById.set(id, index)));
+  const componentEdges = components.map(() => new Set());
+  for (const [source, links] of outEdgesMap) {
+    const from = componentById.get(source);
+    for (const { target } of links) {
+      const to = componentById.get(target);
+      if (from !== to) componentEdges[from].add(to);
+    }
+  }
+  const depthMemo = new Map();
+  function depthOf(componentId) {
+    if (depthMemo.has(componentId)) return depthMemo.get(componentId);
+    const depth = 1 + Math.max(0, ...[...componentEdges[componentId]].map(depthOf));
+    depthMemo.set(componentId, depth);
+    return depth;
+  }
+  return {
+    circularDependencies: components.filter((component) => component.length > 1).length,
+    maxDepth: components.length ? Math.max(...components.map((_, index) => depthOf(index))) : 0,
+  };
+}
+
 /**
  * Normalizes raw backend graph response into structured maps and indices.
  */
@@ -94,6 +152,14 @@ export function normalizeGraphData(raw) {
   let rawNodes;
   let rawEdges;
   let rawStats;
+  const entryPaths = (raw.entry_points || raw.data?.entry_points || []).map((entry) => String(entry.path || entry));
+  const modulePayload = raw.modules || raw.data?.modules || [];
+  const moduleByPath = new Map(
+    (Array.isArray(modulePayload) ? modulePayload : [])
+      .filter((module) => module && typeof module === 'object' && !Array.isArray(module))
+      .map((module) => [String(module.path || '').replace(/\/+$/, ''), module])
+      .filter(([path]) => path)
+  );
 
   if (Array.isArray(raw)) {
     rawNodes = raw;
@@ -110,6 +176,7 @@ export function normalizeGraphData(raw) {
     rawEdges = raw.edges || raw.dependencies || raw.relationships || raw.links || [];
     rawStats = raw.stats || {};
   }
+  rawStats = rawStats || {};
 
   const nodesMap = new Map();
   const outEdgesMap = new Map(); // sourceId -> array of { target, label, edgeId }
@@ -127,9 +194,11 @@ export function normalizeGraphData(raw) {
       node.name ?? node.label ?? node.title ?? id.split('/').pop()
     );
     const path = String(
-      node.path ?? node.filePath ?? node.file ?? `src/${name}`
+      node.path ?? node.filePath ?? node.file ?? node.id ?? node._id ?? id
     );
-    const type = normalizeNodeType(node.type || node.kind, path, name);
+    const moduleInfo = moduleByPath.get(path.replace(/\/+$/, ''));
+    const isEntryPoint = entryPaths.some((entryPath) => entryPath === path || (path && entryPath.startsWith(`${path}/`)));
+    const type = normalizeNodeType(node.type || node.kind || (isEntryPoint ? 'entrypoint' : 'module'), path, name);
     const layer = node.layer || getNodeLayerTitle(type);
     const lines = Number(node.lines ?? node.loc ?? node.lineCount ?? node.size ?? 0);
     const purpose = node.purpose ?? node.description ?? node.summary ?? '';
@@ -141,8 +210,8 @@ export function normalizeGraphData(raw) {
       type,
       layer,
       lines,
-      purpose,
-      metadata: node.metadata || node.meta || {},
+      purpose: purpose || moduleInfo?.purpose || '',
+      metadata: { ...(node.metadata || node.meta || {}), keyFiles: moduleInfo?.key_files || node.key_files || [], isEntryPoint },
       raw: node,
     };
 
@@ -247,11 +316,12 @@ export function normalizeGraphData(raw) {
     if (bestId) rootNodeIds.push(bestId);
   }
 
+  const measured = measureGraph(nodesMap, outEdgesMap);
   const stats = {
     totalNodes: nodesMap.size,
     totalEdges: validEdges.length,
-    circularDependencies: rawStats.circularDependencies ?? 0,
-    maxDepth: rawStats.maxDepth ?? 3,
+    circularDependencies: rawStats.circularDependencies !== null && rawStats.circularDependencies !== undefined && Number.isFinite(Number(rawStats.circularDependencies)) ? Number(rawStats.circularDependencies) : measured.circularDependencies,
+    maxDepth: rawStats.maxDepth !== null && rawStats.maxDepth !== undefined && Number.isFinite(Number(rawStats.maxDepth)) ? Number(rawStats.maxDepth) : measured.maxDepth,
   };
 
   return {
@@ -317,6 +387,32 @@ export function computeVisibleGraph({
     }
   }
 
+  // Searching a collapsed graph reveals the matching node and its upstream path.
+  // That makes deep matches reachable without forcing users to manually expand every branch.
+  const query = searchQuery.trim().toLowerCase();
+  const folderFilter = selectedLayer.startsWith('folder:') ? selectedLayer.slice(7) : '';
+  if (query || folderFilter) {
+    const ancestors = [];
+    for (const [id, node] of nodesMap) {
+      const matchesSearch = query && (node.name.toLowerCase().includes(query) || node.path.toLowerCase().includes(query) || node.layer.toLowerCase().includes(query));
+      const matchesFolder = folderFilter && node.path.split('/')[0] === folderFilter;
+      if (matchesSearch || matchesFolder) {
+        if (!visibleNodeIds.has(id)) visibleNodeIds.add(id);
+        ancestors.push(id);
+      }
+    }
+    const visited = new Set(ancestors);
+    while (ancestors.length) {
+      const id = ancestors.pop();
+      for (const edge of inEdgesMap.get(id) || []) {
+        if (visited.has(edge.source)) continue;
+        visited.add(edge.source);
+        visibleNodeIds.add(edge.source);
+        ancestors.push(edge.source);
+      }
+    }
+  }
+
   // 2. Build React Flow Node Objects for all visible nodes
   const q = searchQuery.trim().toLowerCase();
 
@@ -339,6 +435,7 @@ export function computeVisibleGraph({
 
     const matchesLayer =
       selectedLayer === 'ALL' ||
+      (selectedLayer.startsWith('folder:') && node.path.split('/')[0] === selectedLayer.slice(7)) ||
       (selectedLayer === 'entrypoint' && (node.type === 'entrypoint' || node.type === 'root')) ||
       (selectedLayer === 'component' && (node.type === 'component' || node.type === 'page')) ||
       (selectedLayer === 'hook' && node.type === 'hook') ||
@@ -363,6 +460,8 @@ export function computeVisibleGraph({
         isRoot: rootNodeIds.includes(node.id),
         isSearchMatch,
         matchesLayer,
+        keyFileCount: node.metadata.keyFiles?.length || 0,
+        isEntryPoint: Boolean(node.metadata.isEntryPoint),
         metadata: node.metadata,
       },
       position: { x: 0, y: 0 }, // Populated by Dagre layout

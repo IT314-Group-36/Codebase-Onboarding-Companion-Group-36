@@ -7,6 +7,8 @@ import {
   Sparkles,
   ChevronRight,
   LogOut,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import UserAvatar from './UserAvatar';
@@ -16,7 +18,7 @@ import './Topbar.css';
 /**
  * Top navigation bar with dynamic breadcrumbs and the signed-in user's profile menu.
  */
-export default function Topbar({ onToggleMobileMenu, onLogoutRequest }) {
+export default function Topbar({ onToggleMobileMenu, onLogoutRequest, colorMode = 'dark', onToggleColorMode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
@@ -78,6 +80,10 @@ export default function Topbar({ onToggleMobileMenu, onLogoutRequest }) {
       </div>
 
       <div className="cv-topbar__right">
+        <button type="button" className="cv-color-mode-toggle" onClick={onToggleColorMode} aria-label={`Switch to ${colorMode === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${colorMode === 'dark' ? 'light' : 'dark'} mode`}>
+          {colorMode === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          <span>{colorMode === 'dark' ? 'Light' : 'Dark'} mode</span>
+        </button>
         <MotionToggle />
         {/* User profile menu */}
         <div className="cv-topbar__action-wrapper">

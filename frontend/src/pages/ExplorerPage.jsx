@@ -15,8 +15,10 @@ import {
   Share2,
   ShieldAlert,
   Zap,
-
   Sparkles,
+  Code2,
+  GitBranch,
+  Workflow,
 } from 'lucide-react';
 import SearchInput from '../components/SearchInput';
 import Button from '../components/Button';
@@ -24,6 +26,7 @@ import LoadingState from '../components/LoadingState';
 import ErrorState from '../components/ErrorState';
 import ExplanationCard from '../components/ExplanationCard';
 import ImpactReport from '../components/ImpactReport';
+import FileFlowDiagrams from '../components/FileFlowDiagrams';
 import {
   getRepositoryById,
   getFileTree,
@@ -102,6 +105,7 @@ export default function ExplorerPage() {
   const [editorTheme, setEditorTheme] = useState(() => localStorage.getItem('codeverse_editor_theme') || 'dark-plus');
 
   const [currentFileContent, setCurrentFileContent] = useState('');
+  const [fileView, setFileView] = useState('code');
   const [fileContentLoading, setFileContentLoading] = useState(false);
   const [fileContentError, setFileContentError] = useState('');
   const [currentFileDetails, setCurrentFileDetails] = useState(null);
@@ -178,6 +182,8 @@ export default function ExplorerPage() {
 
     async function loadFileDetails() {
       setCurrentFileContent('');
+      setCurrentFileDetails(null);
+      setFileView('code');
       setFileContentError('');
       setFileContentLoading(true);
       try {
@@ -276,19 +282,19 @@ export default function ExplorerPage() {
   };
 
   const visibleNodes = useMemo(() => {
-    const flattenTree = (nodes, depth = 0) => {
+    const flattenTree = (nodes, depth = 0, includeAll = false) => {
       const flat = [];
       for (const node of nodes) {
         flat.push({ ...node, depth });
-        if (node.type === 'folder' && expandedFolders.has(node.id) && node.children) {
-          flat.push(...flattenTree(node.children, depth + 1));
+        if (node.type === 'folder' && (includeAll || expandedFolders.has(node.id)) && node.children) {
+          flat.push(...flattenTree(node.children, depth + 1, includeAll));
         }
       }
       return flat;
     };
 
     const roots = showHiddenFiles || treeSearch.trim() ? tree : tree.filter((n) => !isNoiseRoot(n));
-    const flat = flattenTree(roots);
+    const flat = flattenTree(roots, 0, Boolean(treeSearch.trim()));
     if (!treeSearch.trim()) return flat;
     const query = treeSearch.toLowerCase();
     return flat.filter((n) => n.name.toLowerCase().includes(query));
@@ -296,11 +302,16 @@ export default function ExplorerPage() {
 
   const hiddenRootCount = useMemo(() => tree.filter(isNoiseRoot).length, [tree]);
 
-  const handleCopyCode = () => {
-    navigator.clipboard?.writeText(currentFileContent);
-    setCopied(true);
-    showToast('Source copied to clipboard.', 'success', 2000);
-    setTimeout(() => setCopied(false), 1800);
+  const handleCopyCode = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable in this browser.');
+      await navigator.clipboard.writeText(currentFileContent);
+      setCopied(true);
+      showToast('Source copied to clipboard.', 'success', 2000);
+      setTimeout(() => setCopied(false), 1800);
+    } catch (err) {
+      showToast(err.message || 'The source could not be copied.', 'error');
+    }
   };
 
   if (loading) {
@@ -457,6 +468,11 @@ export default function ExplorerPage() {
             </div>
 
             <div className="cv-code-head__actions">
+              <div className="cv-file-view-tabs" role="tablist" aria-label="File view">
+                <button type="button" role="tab" aria-selected={fileView === 'code'} className={fileView === 'code' ? 'is-active' : ''} onClick={() => setFileView('code')}><Code2 size={14} /> Code</button>
+                <button type="button" role="tab" aria-selected={fileView === 'control'} className={fileView === 'control' ? 'is-active' : ''} onClick={() => setFileView('control')}><Workflow size={14} /> Control flow</button>
+                <button type="button" role="tab" aria-selected={fileView === 'data'} className={fileView === 'data' ? 'is-active' : ''} onClick={() => setFileView('data')}><GitBranch size={14} /> Data flow</button>
+              </div>
               <div className="cv-code-head__tools">
           <Button
                   variant="secondary"
@@ -509,23 +525,20 @@ export default function ExplorerPage() {
             </div>
           </div>
 
-          <div className="cv-code-viewport">
-            <div className="cv-code-line-numbers" aria-hidden="true">
-              {codeLines.map((_, i) => (
-                <span key={i}>{i + 1}</span>
-              ))}
+          {fileView === 'code' ? (
+            <div className="cv-code-viewport">
+              {fileContentLoading ? <div className="cv-file-content-state">Loading source code…</div> : fileContentError ? <div className="cv-file-content-state cv-file-content-state--error">Unable to load source: {fileContentError}</div> : currentFileContent ? <>
+                <div className="cv-code-line-numbers" aria-hidden="true">
+                  {codeLines.map((_, i) => <span key={i}>{i + 1}</span>)}
+                </div>
+                <pre className="cv-code-syntax"><code>{codeLines.map((line, index) => {
+                  const lineNumber = index + 1;
+                  const isCitationLine = targetLine && lineNumber >= targetLine && lineNumber <= (targetEndLine || targetLine);
+                  return <span id={`cv-source-line-${lineNumber}`} key={lineNumber} className={isCitationLine ? 'cv-source-line cv-source-line--citation' : 'cv-source-line'}>{highlightLine(line)}{'\n'}</span>;
+                })}</code></pre>
+              </> : <div className="cv-file-content-state">No source content is available for this file.</div>}
             </div>
-
-            <pre className="cv-code-syntax">
-              <code>{codeLines.map((line, index) => {
-                const lineNumber = index + 1;
-                const isCitationLine = targetLine && lineNumber >= targetLine && lineNumber <= (targetEndLine || targetLine);
-                return <span id={`cv-source-line-${lineNumber}`} key={lineNumber}
-                  className={isCitationLine ? 'cv-source-line cv-source-line--citation' : 'cv-source-line'}>{highlightLine(line)}{'\n'}</span>;
-              })}</code>
-              <code>{fileContentLoading ? 'Loading source code…' : fileContentError ? `Unable to load source: ${fileContentError}` : currentFileContent || 'No source content is available for this file.'}</code>
-            </pre>
-          </div>
+          ) : <FileFlowDiagrams filePath={selectedFileId} source={currentFileContent} mode={fileView} />}
 
           <div className="cv-code-footer-banner">
             <span>
