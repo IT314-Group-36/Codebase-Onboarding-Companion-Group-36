@@ -1,0 +1,83 @@
+{
+  "executed_at": "20261129_120156",
+  "base_url": "http://127.0.0.1:8001",
+  "total_tests": 5,
+  "passed": 4,
+  "failed": 1,
+  "blocked": 0,
+  "tests": [
+    {
+      "status": "PASS",
+      "findings": [
+        "Tampered cookie \u2192 HTTP 401 \u2713",
+        "Empty cookie \u2192 HTTP 401 \u2713",
+        "Forged cookie format \u2192 HTTP 401 \u2713",
+        "No cookie \u2192 HTTP 401 \u2713"
+      ],
+      "test_id": "SEC-01",
+      "name": "Cookie validation and session management",
+      "duration_s": 0.43,
+      "executed_at": "20261129_120156"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "userA /auth/me \u2192 HTTP 200",
+        "userB /auth/me \u2192 HTTP 200",
+        "userA /repos \u2192 HTTP 200, count=0",
+        "userA has no repos \u2014 IDOR resource check skipped (no repo IDs to test)",
+        "GET /repos/999999/status \u2192 HTTP 404 \u2713",
+        "GET /repos/0/status \u2192 HTTP 404 \u2713",
+        "GET /repos/-1/status \u2192 HTTP 404 \u2713"
+      ],
+      "test_id": "SEC-02",
+      "name": "IDOR cross-user access prevention",
+      "duration_s": 0.41,
+      "executed_at": "20261129_120156"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "GET /admin \u2192 HTTP 404 \u2713",
+        "GET /admin/users \u2192 HTTP 404 \u2713",
+        "GET /internal \u2192 HTTP 404 \u2713",
+        "GET /.env \u2192 HTTP 404 \u2713",
+        "GET /config \u2192 HTTP 404 \u2713",
+        "GET /api-keys \u2192 HTTP 404 \u2713",
+        "GET /__debug__ \u2192 HTTP 404 \u2713",
+        "GET /metrics \u2192 HTTP 404 \u2713"
+      ],
+      "test_id": "SEC-03",
+      "name": "Sensitive endpoint access control",
+      "duration_s": 0.41,
+      "executed_at": "20261129_120156"
+    },
+    {
+      "status": "FAIL",
+      "findings": [
+        "\u2717 x-content-type-options: expected 'nosniff', got 'MISSING'",
+        "\u2139 MISSING (recommended) x-frame-options: MISSING",
+        "\u2139 MISSING (recommended) strict-transport-security: MISSING",
+        "\u2139 MISSING (recommended) content-security-policy: MISSING",
+        "\u2139 MISSING (recommended) referrer-policy: MISSING",
+        "\u26a0 server: uvicorn (consider removing)"
+      ],
+      "test_id": "SEC-04",
+      "name": "Security response headers",
+      "duration_s": 0.37,
+      "executed_at": "20261129_120156"
+    },
+    {
+      "status": "PASS",
+      "findings": [
+        "404 error body leak check: \u2713 Clean",
+        "  Response: '{\"detail\":\"Not Found\"}'",
+        "422 error body leak check: \u2713 Clean"
+      ],
+      "test_id": "SEC-05",
+      "name": "Error response information disclosure",
+      "duration_s": 0.45,
+      "executed_at": "20261129_120156"
+    }
+  ]
+}

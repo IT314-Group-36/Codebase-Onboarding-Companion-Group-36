@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CODEVERSE NFT Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f4f8; color: #2d3748; }
+        .header { background: linear-gradient(135deg, #1F4E79, #2E75B6); color: white; padding: 24px 32px; }
+        .header h1 { font-size: 28px; }
+        .header p { opacity: 0.85; margin-top: 6px; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 24px 32px; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 32px; }
+        .card { background: white; border-radius: 10px; padding: 20px; text-align: center;
+                 box-shadow: 0 2px 8px rgba(0,0,0,0.08); border-top: 4px solid #2E75B6; }
+        .card .value { font-size: 36px; font-weight: 700; margin: 8px 0; }
+        .card .label { font-size: 13px; color: #718096; text-transform: uppercase; letter-spacing: 0.5px; }
+        .card.pass { border-color: #38a169; } .card.pass .value { color: #38a169; }
+        .card.fail { border-color: #e53e3e; } .card.fail .value { color: #e53e3e; }
+        .card.blocked { border-color: #d69e2e; } .card.blocked .value { color: #d69e2e; }
+        .card.rate { border-color: #2E75B6; } .card.rate .value { color: #2E75B6; }
+        .section { background: white; border-radius: 10px; padding: 24px; margin-bottom: 24px;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .section h2 { font-size: 18px; color: #1F4E79; margin-bottom: 16px; padding-bottom: 8px;
+                        border-bottom: 2px solid #ebf8ff; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { background: #1F4E79; color: white; padding: 10px 12px; text-align: left; font-weight: 600; }
+        td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+        tr:hover { background: #f7fafc; }
+        .badge { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; display: inline-block; }
+        .badge.pass { background: #c6efce; color: #276221; }
+        .badge.fail { background: #ffc7ce; color: #9c0006; }
+        .badge.blocked { background: #ffeb9c; color: #9c6500; }
+        .badge.error { background: #ff0000; color: white; }
+        .findings { color: #718096; font-size: 12px; max-width: 300px; word-break: break-word; }
+        .chart-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        canvas { max-height: 300px; }
+        .defects { background: #fff5f5; border-radius: 8px; padding: 16px; margin-top: 16px; border-left: 4px solid #e53e3e; }
+        .defect { padding: 6px 0; border-bottom: 1px solid #fed7d7; font-size: 13px; }
+        .meta { color: #718096; font-size: 12px; margin-top: 16px; }
+        @media (max-width: 768px) { .chart-wrap { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>🧪 CODEVERSE — NFT Dashboard</h1>
+    <p>Non-Functional Testing Report | Codebase Onboarding Companion | Generated: 2026-11-29 12:42:03 UTC</p>
+</div>
+<div class="container">
+
+    <!-- Summary Cards -->
+    <div class="cards">
+        <div class="card"><div class="value">34</div><div class="label">Total Tests</div></div>
+        <div class="card pass"><div class="value">29</div><div class="label">Passed</div></div>
+        <div class="card fail"><div class="value">4</div><div class="label">Failed</div></div>
+        <div class="card blocked"><div class="value">1</div><div class="label">Blocked</div></div>
+        <div class="card rate"><div class="value">85.3%</div><div class="label">Pass Rate</div></div>
+    </div>
+
+    <!-- Charts -->
+    <div class="section">
+        <h2>📊 Metrics</h2>
+        <div class="chart-wrap">
+            <div>
+                <h3 style="font-size:14px; color:#4a5568; margin-bottom:12px">Test Status Distribution</h3>
+                <canvas id="statusChart"></canvas>
+            </div>
+            <div>
+                <h3 style="font-size:14px; color:#4a5568; margin-bottom:12px">Avg Response Time by Endpoint (ms)</h3>
+                <canvas id="latencyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Test Results Table -->
+    <div class="section">
+        <h2>📋 Test Results</h2>
+        <table>
+            <thead>
+                <tr><th>ID</th><th>Test Name</th><th>Status</th><th>Suite</th><th>Duration</th><th>Key Findings</th></tr>
+            </thead>
+            <tbody>
+        <tr>
+            <td><strong>VOL-01</strong></td>
+            <td>Large payload and query parameter boundaries</td>
+            <td><span class="badge fail">FAIL</span></td>
+            <td>additional_suites_report</td>
+            <td>0.8s</td>
+            <td class="findings">Oversized search query (5KB) → HTTP 200 | Oversized JSON payload (200KB) → HTTP 202</td>
+        </tr>
+        <tr>
+            <td><strong>VOL-02</strong></td>
+            <td>Database table volume and storage inspection</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>0.29s</td>
+            <td class="findings">Table 'repositories': ~-1 tuples, 72 kB disk storage | Table 'users': ~-1 tuples, 48 kB disk storage</td>
+        </tr>
+        <tr>
+            <td><strong>VOL-03</strong></td>
+            <td>Repeated resource queries and volume limits</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>0.58s</td>
+            <td class="findings">Retrieved 1 existing repositories for synthetic user</td>
+        </tr>
+        <tr>
+            <td><strong>GUI-01</strong></td>
+            <td>Production Web frontend entrypoint and HTML integrity</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>0.64s</td>
+            <td class="findings">Root HTML size: 817 bytes | Title tag present: ✓ | App mounting root element present: ✓</td>
+        </tr>
+        <tr>
+            <td><strong>GUI-02</strong></td>
+            <td>Static assets delivery and cache-control headers</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>0.94s</td>
+            <td class="findings">Discovered 4 linked assets in index.html | Asset index-DwdfeQQi.js: 200 OK (Cache-Control: max-age=3</td>
+        </tr>
+        <tr>
+            <td><strong>GUI-03</strong></td>
+            <td>Client-side SPA route fallbacks (React Router)</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>1.32s</td>
+            <td class="findings">Route /dashboard → HTTP 200 (✓ SPA fallback) | Route /connect → HTTP 200 (✓ SPA fallback) | Route /s</td>
+        </tr>
+        <tr>
+            <td><strong>USE-01</strong></td>
+            <td>HTML accessibility primitives and meta tags</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>1.3s</td>
+            <td class="findings">HTML lang attribute present: ✓ | UTF-8 charset declared: ✓ | Viewport scaling configured: ✓</td>
+        </tr>
+        <tr>
+            <td><strong>USE-02</strong></td>
+            <td>CSS stylesheets and motion reduction definitions</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>1.11s</td>
+            <td class="findings">Found 1 linked CSS files | CSS 'index-DNg6oF5d.css' defines prefers-reduced-motion: ✓ | Reduced moti</td>
+        </tr>
+        <tr>
+            <td><strong>USE-03</strong></td>
+            <td>User error feedback and diagnostic responses</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>1.25s</td>
+            <td class="findings">POST /health (invalid method) → HTTP 405 | Malformed JSON payload → HTTP 422 with detail: {"detail":</td>
+        </tr>
+        <tr>
+            <td><strong>COMP-01</strong></td>
+            <td>Multi-browser user-agent compatibility matrix</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>1.3s</td>
+            <td class="findings">Chrome 125 (Windows 11): HTTP 200 (✓ Supported) | Firefox 126 (Linux): HTTP 200 (✓ Supported) | Safa</td>
+        </tr>
+        <tr>
+            <td><strong>COMP-02</strong></td>
+            <td>Content-encoding and compression compatibility</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>1.16s</td>
+            <td class="findings">Accept-Encoding 'gzip' → HTTP 200, Content-Encoding: gzip | Accept-Encoding 'identity' → HTTP 200, C</td>
+        </tr>
+        <tr>
+            <td><strong>COMP-03</strong></td>
+            <td>CORS cross-origin protocol compliance</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>1.16s</td>
+            <td class="findings">Preflight OPTIONS /repos → HTTP 200, Allow-Origin: http://127.0.0.1:5174</td>
+        </tr>
+        <tr>
+            <td><strong>REL-03</strong></td>
+            <td>Transient network recovery and rapid readiness probes</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>additional_suites_report</td>
+            <td>2.2s</td>
+            <td class="findings">15 consecutive readiness probes: 15/15 succeeded (avg latency: 13.3ms)</td>
+        </tr>
+        <tr>
+            <td><strong>LOAD-01</strong></td>
+            <td>Unauthenticated load ramp</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>load_test_report</td>
+            <td>s</td>
+            <td class="findings">c=c=1 /health: success=100.0% p95=8.7ms | c=c=1 /ready: success=100.0% p95=15.5ms | c=c=1 /auth/conf</td>
+        </tr>
+        <tr>
+            <td><strong>LOAD-02</strong></td>
+            <td>Authenticated read workload</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>load_test_report</td>
+            <td>s</td>
+            <td class="findings">c=5 /repos: success=100.0% p95=5743.4ms | c=10 /repos: success=100.0% p95=9685.8ms | c=25 /repos: su</td>
+        </tr>
+        <tr>
+            <td><strong>LOAD-03</strong></td>
+            <td>Rate limit verification under load</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>load_test_report</td>
+            <td>s</td>
+            <td class="findings">120 rapid requests: success=100.0% 429s=0 | ℹ Rate limiter did not trigger 429 (may need higher requ</td>
+        </tr>
+        <tr>
+            <td><strong>STRESS-01</strong></td>
+            <td>Step-up concurrency saturation test</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>load_test_report</td>
+            <td>s</td>
+            <td class="findings">⚠ Saturation detected at c=50 (success rate dropped below 95%) | c=c=1: success=100.0% p95=10.7ms | </td>
+        </tr>
+        <tr>
+            <td><strong>STRESS-02</strong></td>
+            <td>Sustained 60s soak at c=10</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>load_test_report</td>
+            <td>s</td>
+            <td class="findings">Duration: 60s, Requests: 141, Success: 100.0%, p95: 3826.2ms, Errors: 0</td>
+        </tr>
+        <tr>
+            <td><strong>SEC-01</strong></td>
+            <td>Cookie validation and session management</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>security_report</td>
+            <td>0.43s</td>
+            <td class="findings">Tampered cookie → HTTP 401 ✓ | Empty cookie → HTTP 401 ✓ | Forged cookie format → HTTP 401 ✓</td>
+        </tr>
+        <tr>
+            <td><strong>SEC-02</strong></td>
+            <td>IDOR cross-user access prevention</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>security_report</td>
+            <td>0.41s</td>
+            <td class="findings">userA /auth/me → HTTP 200 | userB /auth/me → HTTP 200 | userA /repos → HTTP 200, count=0</td>
+        </tr>
+        <tr>
+            <td><strong>SEC-03</strong></td>
+            <td>Sensitive endpoint access control</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>security_report</td>
+            <td>0.41s</td>
+            <td class="findings">GET /admin → HTTP 404 ✓ | GET /admin/users → HTTP 404 ✓ | GET /internal → HTTP 404 ✓</td>
+        </tr>
+        <tr>
+            <td><strong>SEC-04</strong></td>
+            <td>Security response headers</td>
+            <td><span class="badge fail">FAIL</span></td>
+            <td>security_report</td>
+            <td>0.37s</td>
+            <td class="findings">✗ x-content-type-options: expected 'nosniff', got 'MISSING' | ℹ MISSING (recommended) x-frame-option</td>
+        </tr>
+        <tr>
+            <td><strong>SEC-05</strong></td>
+            <td>Error response information disclosure</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>security_report</td>
+            <td>0.45s</td>
+            <td class="findings">404 error body leak check: ✓ Clean |   Response: '{"detail":"Not Found"}' | 422 error body leak chec</td>
+        </tr>
+        <tr>
+            <td><strong>SRV-01</strong></td>
+            <td>Health and readiness endpoints</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>server_baseline_report</td>
+            <td>0.53s</td>
+            <td class="findings">/health → HTTP 200 in 21.7ms | /ready → HTTP 200 in 35.97ms | /auth/config → HTTP 200 in 8.4ms</td>
+        </tr>
+        <tr>
+            <td><strong>SRV-02</strong></td>
+            <td>Unauthenticated endpoint protection</td>
+            <td><span class="badge fail">FAIL</span></td>
+            <td>server_baseline_report</td>
+            <td>0.48s</td>
+            <td class="findings">/repos → HTTP 401 (✓) | /repos/1/status → HTTP 404 (✗ EXPECTED 401/403) | /repos/1/graph → HTTP 404 </td>
+        </tr>
+        <tr>
+            <td><strong>SRV-03</strong></td>
+            <td>Response security headers</td>
+            <td><span class="badge fail">FAIL</span></td>
+            <td>server_baseline_report</td>
+            <td>0.42s</td>
+            <td class="findings">[WARN] X-Content-Type-Options: expected 'nosniff', got 'MISSING' | [OK] X-Frame-Options: MISSING | [</td>
+        </tr>
+        <tr>
+            <td><strong>SRV-04</strong></td>
+            <td>OpenAPI specification accessible</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>server_baseline_report</td>
+            <td>0.89s</td>
+            <td class="findings">/openapi.json → HTTP 200, 30 paths defined</td>
+        </tr>
+        <tr>
+            <td><strong>PERF-01</strong></td>
+            <td>Unauthenticated endpoint latency baseline</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>server_baseline_report</td>
+            <td>1.7s</td>
+            <td class="findings">/health: avg=4.4ms p50=3.5ms p90=7.7ms p95=8.1ms (30 reqs) | /ready: avg=7.8ms p50=7.2ms p90=10.1ms </td>
+        </tr>
+        <tr>
+            <td><strong>PERF-02</strong></td>
+            <td>Authenticated endpoint latency baseline</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>server_baseline_report</td>
+            <td>1.57s</td>
+            <td class="findings">/repos returned HTTP 200 with 0 repositories | List repos: avg=14.1ms p50=14.6ms p90=16.6ms (20 reqs</td>
+        </tr>
+        <tr>
+            <td><strong>PERF-03</strong></td>
+            <td>Response content-type validation</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>server_baseline_report</td>
+            <td>1.05s</td>
+            <td class="findings">/health: Content-Type=application/json, size=15B | /ready: Content-Type=application/json, size=18B |</td>
+        </tr>
+        <tr>
+            <td><strong>REL-01</strong></td>
+            <td>Consecutive health check uptime</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>server_baseline_report</td>
+            <td>7.75s</td>
+            <td class="findings">Uptime: 60/60 polls passed → 100.0% | Latency: avg=9.8ms p95=26.9ms</td>
+        </tr>
+        <tr>
+            <td><strong>REL-02</strong></td>
+            <td>Error response format consistency</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>server_baseline_report</td>
+            <td>0.95s</td>
+            <td class="findings">/nonexistent → HTTP 404 |   Body keys: ['detail'] | /repos (unauthenticated) → HTTP 401</td>
+        </tr>
+        <tr>
+            <td><strong>SEC-01</strong></td>
+            <td>Cookie tampering rejection</td>
+            <td><span class="badge pass">PASS</span></td>
+            <td>server_baseline_report</td>
+            <td>1.09s</td>
+            <td class="findings">Tampered cookie → HTTP 401 (✓ REJECTED) | Empty cookie → HTTP 401 (✓ REJECTED)</td>
+        </tr>
+        <tr>
+            <td><strong>SEC-02</strong></td>
+            <td>IDOR cross-user access prevention</td>
+            <td><span class="badge blocked">BLOCKED</span></td>
+            <td>server_baseline_report</td>
+            <td>1.1s</td>
+            <td class="findings">userA has no repos yet — IDOR check skipped (no repo IDs to test)</td>
+        </tr></tbody>
+        </table>
+    </div>
+
+    <!-- Known Defects -->
+    <div class="section">
+        <h2>🐛 Defects Found</h2>
+        <div class="defects">
+            <div class="defect"><strong>DEF-003 [HIGH]</strong> api.js — JSON.parse without try/catch on SSE frames (SyntaxError risk)</div>
+            <div class="defect"><strong>DEF-001 [MEDIUM]</strong> api.js — getFileContent silently falls back on HTTP errors</div>
+            <div class="defect"><strong>DEF-002 [MEDIUM]</strong> QAPage — searchCode failures silently swallowed</div>
+            <div class="defect"><strong>DEF-004 [LOW]</strong> ConnectRepoPage — 1500ms polling with no exponential backoff</div>
+            <div class="defect"><strong>DEF-005 [LOW]</strong> Sidebar — GET /repos re-fetched on every route change</div>
+            <div class="defect"><strong>DEF-006 [LOW]</strong> graphAdapter — bare-array leaves rawEdges/rawStats undefined</div>
+            <div class="defect"><strong>DEF-007 [LOW]</strong> nginx/vercel — CSP is Report-Only (not enforced)</div>
+            <div class="defect"><strong>DEF-008 [MEDIUM]</strong> FastAPI — Missing X-Content-Type-Options: nosniff on API direct port</div>
+            <div class="defect"><strong>DEF-009 [MEDIUM]</strong> Ingestion — Missing request body size limit on /repos endpoint (accepted 200KB)</div>
+            <div class="defect"><strong>DEF-010 [MEDIUM]</strong> Uvicorn — Latency degradation under extreme concurrency (>50 VUs)</div>
+        </div>
+    </div>
+
+    <!-- Environment -->
+    <div class="section">
+        <h2>🔧 Test Environment</h2>
+        <table>
+            <tr><th>Parameter</th><th>Value</th></tr>
+            <tr><td>API Target</td><td>http://127.0.0.1:8001 (NFT-isolated loopback)</td></tr>
+            <tr><td>Database</td><td>onboard_nft @ 127.0.0.1:5433</td></tr>
+            <tr><td>Embedding Backend</td><td>hash (no Cloudflare API calls)</td></tr>
+            <tr><td>LLM</td><td>Disabled (LLM_API_KEY empty)</td></tr>
+            <tr><td>GitHub OAuth</td><td>Disabled (synthetic users)</td></tr>
+            <tr><td>Docker Project</td><td>codeverse-nft (isolated from main app)</td></tr>
+            <tr><td>Python</td><td>3.13</td></tr>
+        </table>
+    </div>
+
+    <div class="meta">Report generated by NFT automation pipeline &bull; Only actual execution data included &bull; CODEVERSE NFT Suite v1.0</div>
+</div>
+
+<script>
+// Status distribution chart
+new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Passed', 'Failed', 'Blocked', 'Errors'],
+        datasets: [{
+            data: [29, 4, 1, 0],
+            backgroundColor: ['#48bb78', '#fc8181', '#f6e05e', '#fc8181'],
+            borderWidth: 2,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom' } }
+    }
+});
+
+// Latency chart
+const latencyLabels = ["/auth/config", "/auth/me", "/docs", "/health", "/openapi.json", "/ready", "/repos", "/repos/1/conversations", "/repos/1/graph", "/repos/1/search", "/repos/1/status", "http://127.0.0.1:5174/", "http://127.0.0.1:5174/assets/createLucideIcon-BbzVZYmz.js", "http://127.0.0.1:5174/assets/index-DNg6oF5d.css", "http://127.0.0.1:5174/assets/index-DwdfeQQi.js", "http://127.0.0.1:5174/assets/jsx-runtime-BHjaDo2T.js", "http://127.0.0.1:5174/connect", "http://127.0.0.1:5174/dashboard", "http://127.0.0.1:5174/explorer/1", "http://127.0.0.1:5174/qa/1"];
+const latencyData = [10007.8, 12.0, 3.8, 23646.3, 215.6, 7322.2, 7711.7, 12.7, 2.7, 2.6, 6.8, 15.3, 18.0, 11.9, 19.9, 7.0, 3.4, 12.1, 4.2, 3.4];
+if (latencyLabels.length > 0) {
+    new Chart(document.getElementById('latencyChart'), {
+        type: 'bar',
+        data: {
+            labels: latencyLabels,
+            datasets: [{
+                label: 'Avg Response Time (ms)',
+                data: latencyData,
+                backgroundColor: '#4299e1',
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: 'ms' } },
+                x: { ticks: { maxRotation: 45 } }
+            },
+            plugins: { legend: { display: false } }
+        }
+    });
+} else {
+    document.getElementById('latencyChart').parentElement.innerHTML =
+        '<p style="color:#718096; text-align:center; padding:40px">Run server_baseline.py to populate latency data</p>';
+}
+</script>
+</body>
+</html>
