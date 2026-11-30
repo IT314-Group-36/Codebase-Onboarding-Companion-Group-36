@@ -87,7 +87,21 @@ Errors worth handling in a client: `403` with `detail.code == "github_reauth_req
 revoked or can no longer be read: sign in with GitHub again), `429` (GitHub rate limit), `404` (not found or not
 accessible with this GitHub account).
 
-### First-week tasks and saved progress
+### Tasks and saved progress
+
+The Tasks page supports ongoing per-user, per-repository task management. Tasks are persisted in PostgreSQL and support pending, in-progress, and completed statuses; sources include AI-generated, manually added, and synchronized GitHub issues.
+
+| Managed tasks endpoint | Purpose |
+|---|---|
+| `GET /repos/{id}/tasks` | List persisted tasks and synchronization status |
+| `POST /repos/{id}/tasks` | Create a manual task |
+| `POST /repos/{id}/tasks/generate` | Generate exactly 3 new repository-aware AI tasks: one easy, one medium and one hard (a second AI call asks only for a level that duplicates left empty, and a level is never filled with a task of another difficulty). Optional body `{"description": "..."}` (max 1000 characters) says what the developer wants to work on and what they already know. Each task has `duration_days` (1-7) and a `checklist`. When the AI call fails the answer says why: 429 rate limit or quota, 502 timeout, rejected API key, malformed answer, or the error type for anything else; the full error is written to the server log and existing tasks are never changed |
+| `PATCH /repos/{id}/tasks/{task_key}` | Update a task or its status |
+| `PATCH /repos/{id}/tasks/{task_key}/checklist/{index}` | Tick or untick one checklist item, body `{"done": true}`; saved per user and independent of the task status |
+| `DELETE /repos/{id}/tasks/{task_key}` | Delete a task while retaining its generation history |
+
+The following original onboarding endpoints are retained for backward compatibility:
+
 
 | Endpoint | Purpose |
 |---|---|
@@ -190,7 +204,7 @@ GitHub id, stores the token encrypted (Fernet), and sets a signed, HttpOnly, Sam
 the user id and a session version. Logging in again replaces the saved token and profile.
 
 Database (migration `0002`): `users` (GitHub id, login, profile, encrypted token, scopes) and `repositories.owner_id`.
-Uniqueness is per owner, so two users can index the same repo separately. Migration `0008` adds `users.session_version`.
+Uniqueness is per owner, so two users can index the same repo separately. Migration `0008` adds `users.session_version`; migration `0009` adds the `managed_tasks` table (tasks, `duration_days`, `checklist`, generation `batch`); migration `0010` widens the task duration check to 1-7 days.
 
 | Piece | Where |
 |---|---|

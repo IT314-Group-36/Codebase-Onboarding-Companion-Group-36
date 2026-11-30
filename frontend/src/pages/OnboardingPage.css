@@ -819,3 +819,35 @@
 .cv-onboarding-sync { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .cv-onboarding-sync__status { font-size: 0.82rem; color: #A9B4BF; }
 @media (max-width: 720px) { .cv-onboarding-sync { align-items: flex-start; } }
+
+/* New continuous-task UI elements */
+.cv-task-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin:22px 0; }
+.cv-task-actions > div, .cv-task-form { background:var(--surface-card,var(--bg-secondary)); border:1px solid var(--border-color,var(--border-default)); border-radius:14px; padding:20px; }
+.cv-task-actions strong { display:block; font-size:1.05rem; margin-bottom:8px; }
+.cv-task-actions p { color:var(--text-secondary); margin:0 0 14px; }
+.cv-task-text-action { border:0; background:transparent; color:var(--text-secondary); text-decoration:underline; margin-left:12px; cursor:pointer; }
+.cv-task-form { display:grid; gap:14px; margin-bottom:20px; }
+.cv-task-form label, .cv-task-filters label { display:flex; flex-direction:column; gap:6px; color:var(--text-secondary); font-size:.875rem; }
+.cv-task-form input, .cv-task-form textarea, .cv-task-form select, .cv-task-filters select { width:100%; background:var(--bg-primary); color:var(--text-primary); border:1px solid var(--border-color,var(--border-default)); border-radius:8px; padding:10px; font:inherit; }
+.cv-task-filters { display:flex; flex-wrap:wrap; gap:16px; align-items:end; margin-bottom:20px; }
+.cv-task-filters label { min-width:160px; flex:1; }
+.cv-task-form-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.cv-onboarding-diff--hard { color:#f8b7b7; background:rgba(190,50,55,.13); }
+
+.cv-task-difficulty-filter { display:flex; align-items:center; gap:12px; padding:8px 0; color:var(--text-muted); }
+.cv-task-difficulty-filter select { min-width:155px; background:#0b1d33; color:#fff; color-scheme:dark; padding:8px 10px; border-radius:9px; border:1px solid rgba(255,255,255,.12); }
+.cv-task-difficulty-filter option { background:#0b1d33; color:#fff; }
+
+/* Generate AI Tasks: description panel, duration chip and persistent checklist */
+.cv-gen-form textarea { resize:vertical; min-height:96px; }
+.cv-gen-count { align-self:flex-end; font-size:.75rem; color:var(--text-muted); }
+.cv-task-duration { display:inline-flex; align-items:center; gap:4px; }
+.cv-task-checklist { margin:12px 0 4px; padding:12px 14px; border:1px solid var(--border-color,var(--border-default)); border-radius:10px; background:var(--bg-primary); }
+.cv-task-checklist__head { display:flex; align-items:center; gap:6px; font-size:.8rem; font-weight:600; color:var(--text-secondary); margin-bottom:8px; }
+.cv-task-checklist__head span { margin-left:auto; font-weight:400; color:var(--text-muted); }
+.cv-task-checklist ul { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.cv-task-checklist label { display:flex; align-items:flex-start; gap:10px; cursor:pointer; color:var(--text-primary); font-size:.9rem; line-height:1.4; }
+.cv-task-checklist input[type="checkbox"] { margin-top:3px; accent-color:var(--status-success,#22c55e); width:16px; height:16px; flex:none; cursor:pointer; }
+.cv-task-checklist input:disabled { cursor:wait; opacity:.6; }
+.cv-task-check--done span { text-decoration:line-through; color:var(--text-muted); }
+

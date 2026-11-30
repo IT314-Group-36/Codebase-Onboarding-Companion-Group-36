@@ -32,7 +32,8 @@ tests/
 ├── services/
 │   ├── adapters.test.js
 │   ├── api.test.js
-│   └── api.paths.test.js
+│   ├── api.paths.test.js
+│   └── managedTasks.test.js
 ├── utils/
 │   └── github.test.js
 ├── setup.js
@@ -52,6 +53,7 @@ Cases are selected by reading the implementation, not solely from external user 
 | `src/services/adapters.js` | Status switches; optional-field fallbacks; error-message categorization; file-tree creation/sorting; importance/complexity boundaries; task/user mappings | `services/adapters.test.js` |
 | `src/services/api.js` | Request success/204/error branches; nested validation details; status fallbacks; exception causes; auth-event conditions; ID/path encoding; token/hint normalization | `services/api.test.js`, `services/api.paths.test.js` |
 | `src/services/api.js` | Source fallback/filter/sort/join paths; missing response fields; explanation-refresh conditions; conversation/task/history wrapper defaults; SSE parsing and error exits | `services/api.test.js`, `services/api.paths.test.js` |
+| `src/services/api.js` | Tasks helpers: list/add/edit/delete task requests; AI generation body (trimmed description, `null` when blank); checklist tick path/body; key encoding; 204 delete; error statuses surfaced | `services/managedTasks.test.js` |
 | `src/components/graph/graphAdapter.js` | Node-type conditions/layer switches; nested payload selection; missing endpoint creation; adjacency/degree loops; root fallback; cycle termination; diamond/shared-dependency traversal | `graph/graphAdapter.test.js` |
 | `src/components/graph/graphLayout.js` | Empty-input early return; orientation branches; coordinate transformation; nonmutation of input | `graph/graphAdapter.test.js` |
 
