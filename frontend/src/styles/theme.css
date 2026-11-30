@@ -1,0 +1,246 @@
+/* CODEVERSE theme layer. Loads after page CSS, reads only tokens from variables.css,
+   so dark and light share one set of rules. Selectors start with "html" to win cascade ties. */
+
+/* ---------- Page + smooth theme switch ---------- */
+html body { background: var(--bg-main); color: var(--text-primary); }
+html body .cv-app-shell { background: var(--page-bg); background-attachment: fixed; }
+html body .cv-app-shell__content { padding: 0 32px 56px; }
+html.cv-theme-switching *,
+html.cv-theme-switching *::before,
+html.cv-theme-switching *::after {
+  transition: background-color 320ms ease, border-color 320ms ease, color 320ms ease, box-shadow 320ms ease !important;
+}
+
+/* ---------- Type: display face for headings ---------- */
+html h1, html h2, html h3,
+html .cv-dashboard-title, html .cv-login-headline, html .cv-notfound-title,
+html .cv-settings-title, html .cv-onboarding-name, html .cv-ro-name {
+  font-family: var(--font-display);
+  color: var(--text-strong);
+  letter-spacing: -0.02em;
+}
+html .cv-dashboard-title { font-size: clamp(2.1rem, 4vw, 3rem); font-weight: 700; line-height: 1.05; }
+html .cv-dashboard-subtitle { color: var(--text-secondary); font-size: 1.06rem; max-width: 62ch; }
+
+/* ---------- Animated backdrop: slow aurora drift ---------- */
+html .cv-aurora-backdrop { background: var(--page-bg); }
+html .cv-aurora-base, html .cv-aurora-overlay { display: none; }
+html .cv-aurora-light { opacity: 0.5; animation: cv-drift 26s ease-in-out infinite alternate; }
+@keyframes cv-drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); }
+  to   { transform: translate3d(3%, 2%, 0) scale(1.08); }
+}
+
+/* ---------- Sidebar ---------- */
+html .cv-sidebar {
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border-subtle);
+  box-shadow: none;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+html .cv-sidebar__brand-box { height: auto; padding: 24px 18px 12px; border-bottom: 0; background: none; }
+html .cv-sidebar__logo-icon {
+  background: var(--gradient-primary); border: 0; border-radius: 14px; color: #fff;
+  box-shadow: 0 6px 18px rgb(var(--brand-rgb) / 0.4);
+}
+html .cv-sidebar__nav { padding: 10px 12px; gap: 4px; }
+html .cv-sidebar__section-title { color: var(--text-muted); letter-spacing: 0.1em; padding: 10px 14px 6px; }
+html .cv-sidebar__link {
+  position: relative; padding: 11px 14px; border-radius: var(--radius-md);
+  font-size: 0.94rem; color: var(--text-secondary); border: 1px solid transparent;
+  transition: background var(--duration-fast) var(--ease-default), color var(--duration-fast) var(--ease-default), transform var(--duration-normal) var(--ease-default);
+}
+html .cv-sidebar__link:hover { color: var(--text-strong); background: rgb(var(--veil-rgb) / 0.07); transform: translateX(2px); }
+html .cv-sidebar__link--active {
+  color: var(--primary-text) !important;
+  background: var(--primary-subtle) !important;
+  border-color: var(--primary-border) !important;
+  box-shadow: none !important; font-weight: 600;
+}
+html .cv-sidebar__link--active::before { display: none; }
+html .cv-sidebar__link--active .cv-sidebar__icon { color: var(--primary-text); }
+html .cv-sidebar__footer { border-top: 1px solid var(--border-subtle); padding: 12px; }
+html .cv-sidebar__shortcut-card, html .cv-sidebar__repo-chip {
+  background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--radius-lg); color: var(--text-secondary);
+}
+
+/* ---------- Top bar: floating glass pill ---------- */
+html .cv-topbar {
+  position: sticky; top: 14px; z-index: 60; margin: 14px 32px 24px; height: 56px; padding: 0 8px 0 24px;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-full);
+  background: var(--glass); color: var(--text-primary);
+  backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: var(--shadow-md);
+}
+html .cv-topbar__profile-btn, html .cv-topbar__user-btn {
+  background: rgb(var(--veil-rgb) / 0.07); border-radius: var(--radius-full); border: 1px solid var(--border-subtle);
+}
+html .cv-topbar__dropdown { background: var(--bg-elevated); border: 1px solid var(--border-default); box-shadow: var(--shadow-lg); border-radius: var(--radius-lg); }
+
+/* ---------- Buttons: one brand gradient, readable in both modes ---------- */
+html .cv-btn { border-radius: var(--radius-full); font-weight: 600; transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-normal) var(--ease-default), background var(--duration-fast) ease, border-color var(--duration-fast) ease; }
+html .cv-btn:active:not(:disabled) { transform: scale(0.97); }
+html .cv-btn--primary {
+  position: relative; overflow: hidden; color: var(--on-primary); border: 0;
+  background: var(--gradient-primary); box-shadow: 0 4px 14px rgb(var(--brand-rgb) / 0.35);
+}
+html .cv-btn--primary::after {            /* sheen sweep on hover */
+  content: ''; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%);
+  transition: transform 700ms var(--ease-default); pointer-events: none;
+}
+html .cv-btn--primary:hover:not(:disabled) { background: var(--gradient-primary-hover); box-shadow: var(--shadow-glow); transform: translateY(-1px); }
+html .cv-btn--primary:hover:not(:disabled)::after { transform: translateX(120%); }
+html .cv-btn--secondary, html .cv-btn--outline {
+  background: var(--glass); color: var(--text-primary); border: 1px solid var(--border-default); box-shadow: none;
+}
+html .cv-btn--secondary:hover:not(:disabled), html .cv-btn--outline:hover:not(:disabled) {
+  color: var(--primary-text); border-color: var(--primary-border); background: var(--primary-subtle);
+}
+html .cv-btn--ghost { color: var(--text-secondary); }
+html .cv-btn--ghost:hover:not(:disabled) { color: var(--primary-text); background: var(--primary-subtle); }
+
+/* ---------- Cards: one surface recipe ---------- */
+html .cv-stat-card, html .cv-repo-card, html .cv-onboarding-card, html .cv-card, html .cv-panel,
+html .cv-detail-card, html .cv-mgr-card, html .cv-settings-section, html .cv-ro-card,
+html .cv-empty-state, html .cv-error-state, html .cv-auth-box {
+  background: var(--gradient-card); border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); color: var(--text-primary);
+  transition: transform var(--duration-normal) var(--ease-default), border-color var(--duration-normal) ease, box-shadow var(--duration-normal) ease;
+}
+html .cv-stat-card, html .cv-repo-card, html .cv-onboarding-card { padding: 22px 24px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+html .cv-stat-card:hover, html .cv-repo-card:hover {
+  transform: translateY(-3px); border-color: var(--primary-border); box-shadow: var(--shadow-md), 0 0 0 1px rgb(var(--brand-rgb) / 0.12);
+}
+html .cv-stat-card__icon {
+  width: 48px; height: 48px; border-radius: 16px; border: 0;
+  background: var(--primary-subtle); color: var(--primary-text);
+}
+html .cv-dashboard-stats > :nth-child(2) .cv-stat-card__icon { background: var(--accent-2-subtle); color: var(--accent-2); }
+html .cv-stat-card__value { font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; color: var(--text-strong); }
+html .cv-stat-card__label { color: var(--text-primary); font-size: 1rem; }
+html .cv-stat-card__sublabel { color: var(--text-secondary); }
+
+/* ---------- Dashboard layout ---------- */
+html .cv-dashboard { gap: 34px; }
+html .cv-dashboard-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+html .cv-dashboard-layout { grid-template-columns: 1fr; gap: 36px; }
+html .cv-dashboard-section-head { flex-direction: column; align-items: stretch; gap: 16px; }
+html .cv-dashboard-controls { display: flex; gap: 12px; width: 100%; }
+html .cv-dashboard-search-box { flex: 1; max-width: none; }
+html .cv-dashboard-user-pill { border-radius: var(--radius-full); border: 1px solid var(--border-default); background: var(--glass); color: var(--text-primary); padding: 6px 16px; }
+html .cv-dashboard-search-box input, html .cv-dashboard-filter-select select {
+  border-radius: var(--radius-full); height: 48px; background: var(--glass); border: 1px solid var(--border-default); color: var(--text-primary);
+}
+html .cv-dashboard-filter-select select { padding-left: 38px; padding-right: 32px; }
+
+/* ---------- Badges, progress, rows ---------- */
+html .cv-badge { border-radius: var(--radius-full); padding: 6px 14px; font-size: 0.78rem; font-weight: 600; }
+html .cv-badge--analyzed { background: var(--accent-2-subtle); color: var(--accent-2); border-color: transparent; }
+html .cv-badge--analyzed .cv-badge__dot { background: var(--accent-2); }
+html .cv-progress-track { height: 10px; background: rgb(var(--line-rgb) / 0.16); border: 0; border-radius: var(--radius-full); overflow: hidden; }
+html .cv-progress-fill {
+  background: linear-gradient(90deg, var(--primary), var(--accent-2)); box-shadow: none; border-radius: inherit;
+  transition: width 900ms var(--ease-default);
+}
+html .cv-task-row { border-radius: var(--radius-md); background: rgb(var(--veil-rgb) / 0.05); border: 1px solid transparent; padding: 14px 18px; }
+html .cv-task-row:hover { background: var(--primary-subtle); border-color: var(--primary-border); }
+
+/* ---------- Inputs ---------- */
+html input, html select, html textarea { background: var(--bg-input); color: var(--text-primary); border-color: var(--border-default); }
+html input:focus, html select:focus, html textarea:focus {
+  border-color: var(--border-focus); box-shadow: 0 0 0 4px rgb(var(--brand-rgb) / 0.18);
+}
+html ::placeholder { color: var(--text-muted); }
+
+/* ---------- Dialogs, toasts, overlays ---------- */
+html .cv-dialog-overlay, html .cv-ask-overlay, html .cv-onboarding-modal-overlay { background: var(--overlay-bg); backdrop-filter: blur(6px); }
+html .cv-dialog, html .cv-ask-modal, html .cv-toast, html .cv-onboarding-modal {
+  background: var(--bg-elevated); border: 1px solid var(--border-default); color: var(--text-primary);
+  border-radius: var(--radius-xl); box-shadow: var(--shadow-lg);
+}
+html .cv-dialog, html .cv-ask-modal, html .cv-onboarding-modal { animation: cv-pop var(--duration-normal) var(--ease-spring); }
+@keyframes cv-pop { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+
+/* ---------- Dependency graph ---------- */
+html .cv-depmap-page, html .cv-depmap-workspace { background: var(--cv-graph-bg); border-color: var(--border-default); }
+html .cv-depmap-header, html .cv-depmap-controls, html .cv-depmap-inspector, html .cv-depmap-hud-legend { background: var(--cv-graph-panel); border-color: var(--border-default); color: var(--text-primary); }
+html .cv-node-card { background: var(--bg-elevated); border-color: var(--border-default); color: var(--text-primary); }
+html .cv-node-card:hover { border-color: var(--primary-border); box-shadow: var(--shadow-md); }
+
+/* ---------- Page entrance: one orchestrated moment ---------- */
+html .cv-app-shell__content > * { animation: cv-rise 560ms var(--ease-default) both; }
+html .cv-dashboard-stats > * { animation: cv-rise 620ms var(--ease-default) both; }
+html .cv-dashboard-stats > :nth-child(2) { animation-delay: 70ms; }
+html .cv-dashboard-stats > :nth-child(3) { animation-delay: 140ms; }
+html .cv-dashboard-stats > :nth-child(4) { animation-delay: 210ms; }
+@keyframes cv-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* One fixed palette across legacy page components and lazy loaded screens. */
+html body,
+html body #root,
+html body .cv-app-shell { color: var(--text-primary); background-color: var(--bg-main); }
+html body .cv-app-shell__content { background: transparent; }
+html body .cv-history-card,
+html body .cv-history-toolbar,
+html body .cv-ro-header,
+html body .cv-ro-card,
+html body .cv-connect-card,
+html body .cv-onboarding-hero,
+html body .cv-onboarding-progress,
+html body .cv-explorer-tree-pane,
+html body .cv-explorer-details-pane,
+html body .cv-file-intro,
+html body .cv-detail-card,
+html body .cv-task-difficulty-filter select,
+html body .cv-task-difficulty-filter option,
+html body .cv-need-repo__icon {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+html body .cv-history-card,
+html body .cv-onboarding-hero,
+html body .cv-onboarding-progress,
+html body .cv-connect-card { background: var(--gradient-card); }
+html body .cv-history-subtitle,
+html body .cv-history-toolbar label,
+html body .cv-history-eyebrow,
+html body .cv-history-card-heading > span,
+html body .cv-history-donut-legend__row,
+html body .cv-commit-message,
+html body .cv-commit-files small { color: var(--text-secondary); }
+html body .cv-history-toolbar select,
+html body .cv-dashboard-search-box input,
+html body .cv-dashboard-filter-select select { background: var(--bg-input); color: var(--text-primary); color-scheme: light; }
+html body .cv-history-back,
+html body .cv-history-refresh { background: var(--bg-secondary); color: var(--text-primary); }
+html body .cv-history-error { background: var(--status-error-subtle); color: var(--text-primary); }
+html body .cv-repo-card:hover { background: var(--gradient-card); }
+html body .cv-node-card--selected { background: var(--bg-elevated) !important; color: var(--text-primary); }
+html body select, html body option { color-scheme: light; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) { html .cv-dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  html body .cv-app-shell__content { padding: 0 16px 36px; }
+  html .cv-topbar { margin: 10px 16px 18px; }
+}
+
+@media (max-height: 860px) { html .cv-sidebar__shortcut-card { display: none; } }
+
+
+/* Quiet teal atmosphere and page motion, inspired by the supplied visual reference. */
+html body .cv-app-shell { background-image: radial-gradient(ellipse 520px 320px at 76% 2%, rgb(117 169 149 / .09), transparent 72%), var(--page-bg); }
+html .cv-aurora-backdrop { background: transparent; }
+html .cv-aurora-base, html .cv-aurora-overlay { display: none; }
+html .cv-aurora-light { filter: blur(100px); }
+html .cv-aurora-light--top { opacity: .23; animation-duration: 34s; }
+html .cv-aurora-light--electric { opacity: .16; animation-duration: 42s; }
+html .cv-aurora-light--amber { opacity: .10; animation-duration: 38s; }
+html .cv-aurora-light--bottom { opacity: .12; }
+html .cv-app-shell__content > * { animation: cv-rise 460ms var(--ease-default) both; }
+@media (prefers-reduced-motion: reduce) {
+  html .cv-app-shell__content > *, html .cv-aurora-light { animation: none !important; }
+}

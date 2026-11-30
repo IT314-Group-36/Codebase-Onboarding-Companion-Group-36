@@ -165,4 +165,9 @@ async def test_users_cannot_see_or_touch_each_others_repos(db, make_user, git_re
         theirs = (await b.post("/repos", json={"url": str(git_repo)})).json()["id"]      # same repo, separate copy
         assert theirs != mine
         assert [r["id"] for r in (await b.get("/repos")).json()] == [theirs]
+        assert (await a.get(f"/repos/{mine}")).status_code == 200
+        assert (await b.delete(f"/repos/{mine}")).status_code == 404
+        assert (await a.get(f"/repos/{mine}")).status_code == 200
+        assert (await a.delete(f"/repos/{mine}")).status_code == 204
+        assert (await a.get(f"/repos/{mine}")).status_code == 404
         assert len(app.state.queue.jobs) == 2

@@ -154,7 +154,7 @@ docker compose up --build
 | Web app | http://localhost:5173 (change the port with `WEB_PORT` in a root `.env`) |
 | API docs (Swagger) | http://localhost:8000/docs (only with the development override, or `ENABLE_DOCS=true` in `backend/.env`; off by default) |
 
-The compose credentials (`onboard` / `onboard`) and the published database (`127.0.0.1:5432`) and API (`127.0.0.1:8000`) ports are for\
+The compose credentials (`onboard` / `onboard`) and the published database (`127.0.0.1:55432`) and API (`127.0.0.1:8000`) ports are for\
 local development only. They are reachable from your own machine only, not from other devices on your network. Do not reuse them on a server.\
 To change the database password set `POSTGRES_PASSWORD` in a root `.env`; it applies when the database volume is created\
 (for an existing volume run `docker compose down -v`, which deletes local data).
@@ -223,7 +223,7 @@ Other frontend testing assignments have guidance only in
 
 | Symptom | Likely cause and fix |
 |---|---|
-| Port 5173, 8000 or 5432 already in use | Stop the other process, or set `WEB_PORT` for the web app |
+| Port 5173, 8000 or 55432 already in use | Stop the other process, or set `WEB_PORT` / `DB_PORT` in the root `.env` |
 | `/ask` returns 503 | `LLM_API_KEY` is not set in `backend/.env` (restart the stack after adding it) |
 | Login button says GitHub sign-in is not set up | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` or `SESSION_SECRET` is missing or invalid in `backend/.env`; restart after editing. `http://localhost:8000/auth/config` shows the state |
 | GitHub says "redirect_uri is not associated with this application" | The OAuth app's callback URL must be exactly `http://localhost:5173/api/auth/github/callback` (or your `GITHUB_REDIRECT_URI`) |

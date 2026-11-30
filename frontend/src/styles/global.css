@@ -3,7 +3,7 @@
    Dark Aurora Foundation
    =================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import './variables.css';
 
 *, *::before, *::after {
@@ -30,18 +30,18 @@ body {
 }
 
 ::selection {
-  background-color: rgba(2, 54, 97, 0.45);
-  color: #FFFFFF;
+  background-color: rgb(var(--brand-rgb) / 0.35);
+  color: var(--text-strong);
 }
 
 a {
-  color: var(--cv-soft-blue);
+  color: var(--primary-text);
   text-decoration: none;
   transition: color var(--duration-fast) var(--ease-default);
 }
 
 a:hover {
-  color: var(--cv-electric-blue);
+  color: var(--accent-blue-hover);
 }
 
 button {
@@ -58,7 +58,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--cv-electric-blue);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
@@ -76,8 +76,8 @@ input, select, textarea {
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: var(--cv-electric-blue);
-  box-shadow: 0 0 12px var(--cv-blue-glow);
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 4px rgb(var(--brand-rgb) / 0.18);
   outline: none;
 }
 
@@ -91,11 +91,11 @@ code, kbd, samp, pre {
 }
 
 code {
-  background: rgba(14, 32, 52, 0.85);
+  background: var(--primary-subtle);
   border: 1px solid var(--border-subtle);
   padding: 2px 6px;
   border-radius: var(--radius-xs);
-  color: #E2E8F0;
+  color: var(--text-strong);
 }
 
 /* Custom Scrollbar (Compact & Dark Aurora) */
@@ -109,10 +109,10 @@ code {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(118, 130, 142, 0.24);
+  background: rgb(var(--line-rgb) / 0.30);
   border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(118, 130, 142, 0.42);
+  background: rgb(var(--line-rgb) / 0.5);
 }

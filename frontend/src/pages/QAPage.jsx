@@ -388,10 +388,10 @@ export default function QAPage() {
           <div
             style={{
               display: 'inline-flex',
-              background: 'rgba(255,255,255,0.04)',
+              background: 'var(--bg-surface-hover)',
               padding: '2px',
               borderRadius: 'var(--cv-radius-md)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              border: '1px solid var(--border-default)',
               marginRight: '0.5rem',
             }}
           >
@@ -504,8 +504,8 @@ export default function QAPage() {
                   <div
                     key={idx}
                     style={{
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-default)',
                       borderRadius: 'var(--cv-radius-md)',
                       padding: '1rem',
                     }}

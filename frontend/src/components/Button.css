@@ -1,7 +1,7 @@
 /* ===================================================
    CODEVERSE — Button Component (Dark Aurora UI)
-   - Primary: Warm Amber #DB5227
-   - Secondary: Dark Elevated Surface #0E2034 + Blue Accent
+   - Primary: Warm Amber var(--primary)
+   - Secondary: Dark Elevated Surface var(--bg-elevated) + Blue Accent
    =================================================== */
 
 .cv-btn {
@@ -49,80 +49,80 @@
 
 /* Primary Action: Warm Amber with Subtle Glow */
 .cv-btn--primary {
-  background: linear-gradient(135deg, #DB5227 0%, #C4441E 100%);
-  color: #FFFFFF;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-active) 100%);
+  color: var(--text-strong);
   font-weight: 600;
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 1px 3px rgba(10, 12, 18, 0.5), 0 0 16px rgba(219, 82, 39, 0.30);
+  border-color: rgb(var(--veil-rgb) / 0.2);
+  box-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.5), 0 0 16px rgb(var(--accent-rgb) / 0.30);
 }
 
 .cv-btn--primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #E8683F 0%, #DB5227 100%);
-  box-shadow: 0 0 20px rgba(219, 82, 39, 0.45), 0 2px 6px rgba(10, 12, 18, 0.4);
+  background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary) 100%);
+  box-shadow: 0 0 20px rgb(var(--accent-rgb) / 0.45), 0 2px 6px rgb(var(--shadow-rgb) / 0.4);
   transform: translateY(-0.5px);
 }
 
 .cv-btn--primary:active:not(:disabled) {
-  background: #C4441E;
+  background: var(--primary-active);
   transform: translateY(0);
 }
 
 /* Secondary Button: Elevated Surface + Subtle Blue Border */
 .cv-btn--secondary {
-  background-color: #0E2034;
-  color: #FFFFFF;
-  border-color: rgba(118, 130, 142, 0.24);
+  background-color: var(--bg-elevated);
+  color: var(--text-strong);
+  border-color: rgb(var(--line-rgb) / 0.24);
   box-shadow: var(--shadow-sm);
 }
 
 .cv-btn--secondary:hover:not(:disabled) {
-  background-color: #14304D;
-  border-color: rgba(2, 54, 97, 0.55);
-  box-shadow: 0 0 14px rgba(2, 54, 97, 0.22);
+  background-color: var(--bg-elevated-hover);
+  border-color: rgb(var(--brand-rgb) / 0.55);
+  box-shadow: 0 0 14px rgb(var(--brand-rgb) / 0.22);
 }
 
 /* Outline Button */
 .cv-btn--outline {
   background-color: transparent;
-  color: #9AA9B8;
-  border-color: rgba(118, 130, 142, 0.30);
+  color: var(--text-secondary);
+  border-color: rgb(var(--line-rgb) / 0.30);
 }
 
 .cv-btn--outline:hover:not(:disabled) {
-  background-color: rgba(2, 54, 97, 0.12);
-  border-color: #76828E;
-  color: #FFFFFF;
+  background-color: rgb(var(--brand-rgb) / 0.12);
+  border-color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 /* Ghost Button */
 .cv-btn--ghost {
   background-color: transparent;
-  color: #A9B4BF;
+  color: var(--text-secondary);
 }
 
 .cv-btn--ghost:hover:not(:disabled) {
-  color: #FFFFFF;
-  background-color: rgba(2, 54, 97, 0.14);
+  color: var(--text-strong);
+  background-color: rgb(var(--brand-rgb) / 0.14);
 }
 
 /* Danger Button */
 .cv-btn--danger {
-  background-color: rgba(240, 113, 113, 0.12);
-  color: #F07171;
-  border-color: rgba(240, 113, 113, 0.35);
+  background-color: rgb(var(--danger-rgb) / 0.12);
+  color: var(--status-error);
+  border-color: rgb(var(--danger-rgb) / 0.35);
 }
 
 .cv-btn--danger:hover:not(:disabled) {
-  background-color: rgba(240, 113, 113, 0.22);
-  border-color: #F07171;
-  color: #FFFFFF;
+  background-color: rgb(var(--danger-rgb) / 0.22);
+  border-color: var(--status-error);
+  color: var(--text-strong);
 }
 
 /* Spinner */
 .cv-btn__spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.25);
+  border: 2px solid rgb(var(--veil-rgb) / 0.25);
   border-top-color: #FFFFFF;
   border-radius: 50%;
   animation: cvSpin 0.7s linear infinite;

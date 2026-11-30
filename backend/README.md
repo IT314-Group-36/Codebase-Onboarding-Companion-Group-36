@@ -162,6 +162,7 @@ Set these in `backend/.env` (environment variables of the same name also work). 
 | `SESSION_COOKIE_NAME`, `SESSION_TTL_SECONDS`, `COOKIE_SECURE` | `session`, 7 days, `false` | cookie settings; set `COOKIE_SECURE=true` behind https |
 | `TOKEN_ENCRYPTION_KEY` | empty | Fernet key that encrypts stored GitHub tokens; comma-separate several keys to rotate |
 | `MAX_CHUNKS`, `MAX_FILE_BYTES` | `5000`, `200000` | indexing caps |
+| `MAX_REQUEST_BODY_BYTES` | `131072` | maximum inbound HTTP body size (128 KiB); larger requests receive `413` |
 | `MAX_CLONE_BYTES` | `209715200` | 200 MiB aggregate clone/worktree disk watchdog budget; also Linux per-file hard cap |
 | `MAX_CHECKOUT_BYTES`, `MAX_CLONE_FILE_BYTES` | `104857600`, `20971520` | reject expanded trees over 100 MiB or individual files over 20 MiB before checkout |
 | `CLONE_MEMORY_BYTES`, `CLONE_CPU_SECONDS` | `268435456`, `120` | Linux hard per-process address-space (256 MiB) and CPU limits for Git and descendants |

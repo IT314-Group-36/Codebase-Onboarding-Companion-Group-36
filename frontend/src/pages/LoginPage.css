@@ -1,7 +1,7 @@
 /* ===================================================
    CODEVERSE — Login Page (Dark Aurora UI)
-   - Deep Midnight Blue (#023661) & Electric Blue (#76828E)
-   - Warm Amber (#DB5227) Action Buttons
+   - Deep Midnight Blue (var(--brand)) & Electric Blue (var(--text-muted))
+   - Warm Amber (var(--primary)) Action Buttons
    - Transparent Dark Aurora Glass Surfaces
    =================================================== */
 
@@ -13,7 +13,7 @@
   position: relative;
   z-index: 1;
   padding: 48px 24px;
-  background-color: #0A0C12;
+  background-color: var(--bg-main);
 }
 
 .cv-login-container {
@@ -39,9 +39,9 @@
   gap: 6px;
   padding: 4px 12px;
   border-radius: var(--radius-full);
-  background-color: rgba(14, 32, 52, 0.75);
-  border: 1px solid rgba(118, 130, 142, 0.22);
-  color: #9AA9B8;
+  background-color: rgb(var(--surface-rgb) / 0.75);
+  border: 1px solid rgb(var(--line-rgb) / 0.22);
+  color: var(--text-secondary);
   font-size: 0.72rem;
   font-family: var(--font-mono);
   font-weight: 500;
@@ -53,8 +53,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #76828E;
-  box-shadow: 0 0 8px #76828E;
+  background-color: var(--text-muted);
+  box-shadow: 0 0 8px var(--text-muted);
 }
 
 .cv-login-brand-header {
@@ -62,13 +62,13 @@
   align-items: center;
   gap: 8px;
   font-size: 0.82rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   margin-bottom: 8px;
   font-family: var(--font-mono);
 }
 
 .cv-login-brand-name {
-  color: #FFFFFF;
+  color: var(--text-strong);
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -80,7 +80,7 @@
 .cv-login-headline {
   font-size: 2.35rem;
   font-weight: 700;
-  color: #FFFFFF;
+  color: var(--text-strong);
   line-height: 1.15;
   letter-spacing: -0.03em;
   margin-bottom: 14px;
@@ -88,7 +88,7 @@
 
 .cv-login-summary {
   font-size: 0.94rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   line-height: 1.55;
   margin-bottom: 24px;
   max-width: 540px;
@@ -112,12 +112,12 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-xs);
-  background: linear-gradient(135deg, rgba(2, 54, 97, 0.6) 0%, rgba(10, 22, 36, 0.9) 100%);
-  border: 1px solid rgba(118, 130, 142, 0.25);
+  background: linear-gradient(135deg, rgb(var(--brand-rgb) / 0.6) 0%, rgb(var(--surface-rgb) / 0.9) 100%);
+  border: 1px solid rgb(var(--line-rgb) / 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #9AA9B8;
+  color: var(--text-secondary);
   flex-shrink: 0;
   margin-top: 1px;
 }
@@ -129,32 +129,32 @@
 .cv-login-benefit-title {
   font-size: 0.86rem;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--text-strong);
   display: block;
   margin-bottom: 2px;
 }
 
 .cv-login-benefit-desc {
   font-size: 0.78rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   line-height: 1.45;
   margin: 0;
 }
 
 /* Decorative Architecture Accent Graphic */
 .cv-chrome-graphic-card {
-  background: linear-gradient(180deg, rgba(14, 32, 52, 0.75) 0%, rgba(10, 22, 36, 0.92) 100%);
-  border: 1px solid rgba(118, 130, 142, 0.22);
+  background: linear-gradient(180deg, rgb(var(--surface-rgb) / 0.75) 0%, rgb(var(--surface-rgb) / 0.92) 100%);
+  border: 1px solid rgb(var(--line-rgb) / 0.22);
   border-radius: var(--radius-md);
   overflow: hidden;
   margin-bottom: 20px;
-  box-shadow: 0 8px 24px rgba(10, 12, 18, 0.7), 0 0 16px rgba(2, 54, 97, 0.2);
+  box-shadow: 0 8px 24px rgb(var(--shadow-rgb) / 0.7), 0 0 16px rgb(var(--brand-rgb) / 0.2);
 }
 
 .cv-chrome-graphic-card__head {
   padding: 8px 14px;
-  background-color: rgba(2, 54, 97, 0.25);
-  border-bottom: 1px solid rgba(118, 130, 142, 0.16);
+  background-color: rgb(var(--brand-rgb) / 0.25);
+  border-bottom: 1px solid rgb(var(--line-rgb) / 0.16);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -169,23 +169,23 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: rgba(118, 130, 142, 0.35);
+  background-color: rgb(var(--line-rgb) / 0.35);
 }
 
 .cv-chrome-graphic-card__title {
   font-size: 0.68rem;
   font-family: var(--font-mono);
-  color: #A9B4BF;
+  color: var(--text-secondary);
 }
 
 .cv-chrome-graphic-card__badge {
   font-size: 0.62rem;
   font-family: var(--font-mono);
-  color: #DB5227;
+  color: var(--primary);
   padding: 1px 6px;
   border-radius: var(--radius-full);
-  background-color: rgba(219, 82, 39, 0.14);
-  border: 1px solid rgba(219, 82, 39, 0.3);
+  background-color: rgb(var(--accent-rgb) / 0.14);
+  border: 1px solid rgb(var(--accent-rgb) / 0.3);
 }
 
 .cv-chrome-graphic-card__diagram {
@@ -206,14 +206,14 @@
 .cv-chrome-graphic-card__orb-label {
   font-size: 0.62rem;
   font-family: var(--font-mono);
-  color: #A9B4BF;
+  color: var(--text-secondary);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .cv-chrome-graphic-card__diagram .cv-metal-node {
-  background: #0E2034;
-  border: 1px solid rgba(118, 130, 142, 0.22);
+  background: var(--bg-elevated);
+  border: 1px solid rgb(var(--line-rgb) / 0.22);
   border-radius: var(--radius-xs);
   padding: 5px 10px;
   display: flex;
@@ -223,7 +223,7 @@
 
 .cv-chrome-graphic-card__diagram .cv-metal-node code {
   font-size: 0.74rem;
-  color: #FFFFFF;
+  color: var(--text-strong);
   background: transparent;
   border: none;
   padding: 0;
@@ -231,7 +231,7 @@
 
 .cv-chrome-graphic-card__diagram .cv-metal-node__type {
   font-size: 0.62rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
 }
 
 .cv-chrome-graphic-card__diagram .cv-metal-arrow {
@@ -244,20 +244,20 @@
 .cv-chrome-graphic-card__diagram .cv-metal-arrow__line {
   width: 24px;
   height: 1px;
-  background-color: rgba(118, 130, 142, 0.25);
+  background-color: rgb(var(--line-rgb) / 0.25);
 }
 
 .cv-chrome-graphic-card__diagram .cv-metal-arrow__label {
   font-size: 0.6rem;
   font-family: var(--font-mono);
-  color: #A9B4BF;
+  color: var(--text-secondary);
 }
 
 .cv-login-meta-pills {
   display: flex;
   gap: 16px;
   font-size: 0.76rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
 }
 
 .cv-login-meta-pill {
@@ -273,15 +273,15 @@
 }
 
 .cv-auth-box {
-  background: linear-gradient(180deg, rgba(14, 32, 52, 0.85) 0%, rgba(10, 22, 36, 0.95) 100%);
+  background: linear-gradient(180deg, rgb(var(--surface-rgb) / 0.85) 0%, rgb(var(--surface-rgb) / 0.95) 100%);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(118, 130, 142, 0.24);
+  border: 1px solid rgb(var(--line-rgb) / 0.24);
   border-radius: var(--radius-lg);
   padding: 32px 28px;
   width: 100%;
   max-width: 420px;
-  box-shadow: 0 16px 42px rgba(10, 12, 18, 0.9), 0 0 24px rgba(2, 54, 97, 0.28);
+  box-shadow: 0 16px 42px rgb(var(--shadow-rgb) / 0.9), 0 0 24px rgb(var(--brand-rgb) / 0.28);
 }
 
 .cv-auth-box__header {
@@ -293,27 +293,27 @@
   width: 44px;
   height: 44px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(135deg, #023661 0%, #0A1624 100%);
-  border: 1px solid rgba(118, 130, 142, 0.35);
+  background: linear-gradient(135deg, var(--brand) 0%, var(--bg-surface) 100%);
+  border: 1px solid rgb(var(--line-rgb) / 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #DB5227;
+  color: var(--primary);
   margin: 0 auto 10px;
-  box-shadow: 0 0 16px rgba(2, 54, 97, 0.35);
+  box-shadow: 0 0 16px rgb(var(--brand-rgb) / 0.35);
 }
 
 .cv-auth-box__title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #FFFFFF;
+  color: var(--text-strong);
   letter-spacing: 0.04em;
   margin: 0;
 }
 
 .cv-auth-box__tagline {
   font-size: 0.76rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   margin-top: 2px;
 }
 
@@ -322,8 +322,8 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  background-color: #080F18;
-  border: 1px solid rgba(118, 130, 142, 0.2);
+  background-color: var(--bg-input);
+  border: 1px solid rgb(var(--line-rgb) / 0.2);
   border-radius: var(--radius-sm);
   padding: 3px;
   margin-bottom: 18px;
@@ -334,21 +334,21 @@
   border-radius: var(--radius-xs);
   font-size: 0.78rem;
   font-weight: 500;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-default);
   text-align: center;
 }
 
 .cv-auth-tab:hover {
-  color: #FFFFFF;
+  color: var(--text-strong);
 }
 
 .cv-auth-tab--active {
-  background-color: #0E2034;
-  color: #FFFFFF;
-  border: 1px solid rgba(118, 130, 142, 0.25);
-  box-shadow: 0 1px 4px rgba(10, 12, 18, 0.5);
+  background-color: var(--bg-elevated);
+  color: var(--text-strong);
+  border: 1px solid rgb(var(--line-rgb) / 0.25);
+  box-shadow: 0 1px 4px rgb(var(--shadow-rgb) / 0.5);
 }
 
 /* Form inputs */
@@ -368,7 +368,7 @@
 .cv-auth-label {
   font-size: 0.76rem;
   font-weight: 500;
-  color: #A9B4BF;
+  color: var(--text-secondary);
 }
 
 .cv-auth-input-wrap {
@@ -380,25 +380,25 @@
 .cv-auth-input-icon {
   position: absolute;
   left: 10px;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   pointer-events: none;
 }
 
 .cv-auth-input {
   width: 100%;
   padding: 8px 12px 8px 34px;
-  background-color: #080F18;
-  border: 1px solid rgba(118, 130, 142, 0.22);
+  background-color: var(--bg-input);
+  border: 1px solid rgb(var(--line-rgb) / 0.22);
   border-radius: var(--radius-sm);
-  color: #FFFFFF;
+  color: var(--text-strong);
   font-size: 0.84rem;
   font-family: var(--font-sans);
   transition: all var(--duration-fast) var(--ease-default);
 }
 
 .cv-auth-input:focus {
-  border-color: #76828E;
-  box-shadow: 0 0 12px rgba(2, 54, 97, 0.35);
+  border-color: var(--text-muted);
+  box-shadow: 0 0 12px rgb(var(--brand-rgb) / 0.35);
   outline: none;
 }
 
@@ -410,7 +410,7 @@
   position: absolute;
   right: 8px;
   padding: 4px;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -420,13 +420,13 @@
 }
 
 .cv-auth-pwd-toggle:hover {
-  color: #DB5227;
+  color: var(--primary);
 }
 
 /* Instructions & Banners */
 .cv-auth-box__instruction {
   font-size: 0.82rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   line-height: 1.45;
   margin-bottom: 16px;
   text-align: center;
@@ -437,16 +437,16 @@
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
-  background-color: rgba(2, 54, 97, 0.12);
-  border: 1px solid rgba(118, 130, 142, 0.24);
+  background-color: rgb(var(--brand-rgb) / 0.12);
+  border: 1px solid rgb(var(--line-rgb) / 0.24);
   border-radius: var(--radius-sm);
   font-size: 0.74rem;
-  color: #E2E8F0;
+  color: var(--text-strong);
   margin-bottom: 18px;
 }
 
 .cv-auth-demo-banner__icon {
-  color: #9AA9B8;
+  color: var(--text-secondary);
   flex-shrink: 0;
   margin-top: 1px;
 }
@@ -456,11 +456,11 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background-color: rgba(240, 113, 113, 0.14);
-  border: 1px solid rgba(240, 113, 113, 0.35);
+  background-color: rgb(var(--danger-rgb) / 0.14);
+  border: 1px solid rgb(var(--danger-rgb) / 0.35);
   border-radius: var(--radius-sm);
   font-size: 0.76rem;
-  color: #F07171;
+  color: var(--status-error);
   margin-bottom: 14px;
 }
 
@@ -476,7 +476,7 @@
 
 .cv-auth-simulate-toggle {
   font-size: 0.72rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   cursor: pointer;
   text-align: center;
   transition: color var(--duration-fast) var(--ease-default);
@@ -484,19 +484,19 @@
 }
 
 .cv-auth-simulate-toggle:hover {
-  color: #DB5227;
+  color: var(--primary);
 }
 
 .cv-auth-box__terms {
   font-size: 0.7rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   text-align: center;
   margin-top: 18px;
   line-height: 1.4;
 }
 
 .cv-auth-box__terms a {
-  color: #9AA9B8;
+  color: var(--text-secondary);
   text-decoration: underline;
 }
 
@@ -509,7 +509,7 @@
 }
 
 .cv-auth-success-icon {
-  color: #34D399;
+  color: var(--status-success);
   margin-bottom: 12px;
 }
 

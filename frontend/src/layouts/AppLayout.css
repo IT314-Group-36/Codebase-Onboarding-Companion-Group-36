@@ -3,7 +3,7 @@
   display: flex;
   position: relative;
   z-index: 1;
-  background-color: #0A0C12;
+  background-color: var(--bg-main);
 }
 
 .cv-app-shell__body {
