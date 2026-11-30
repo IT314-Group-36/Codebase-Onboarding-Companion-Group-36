@@ -23,7 +23,7 @@ ask questions about the code and run impact analysis.
 | `/explorer/:repoId` | File explorer (symbols, imports) | `GET /repos/{id}/files`, `/files/{path}`, `/symbols` |
 | `/dependencies/:repoId` | Dependency map | `GET /repos/{id}/map`, `/impact` |
 | `/qa/:repoId` | Ask questions | `/ask/stream`, `/search`, conversation list/create/messages/delete |
-| `/onboarding/:repoId` | First-week tasks | `GET /repos/{id}/onboarding-tasks`, `PUT /repos/{id}/onboarding-tasks/{key}/progress`, `POST`/`GET /repos/{id}/issues/sync` |
+| `/onboarding/:repoId` | Tasks (ongoing AI, manual and GitHub tasks) | `GET`/`POST /repos/{id}/tasks`, `POST /repos/{id}/tasks/generate` (with the developer's description), `PATCH`/`DELETE /repos/{id}/tasks/{task_key}`, `PATCH /repos/{id}/tasks/{task_key}/checklist/{index}`, `POST`/`GET /repos/{id}/issues/sync` |
 | `/settings` | Settings | `GET /auth/me`, `POST /auth/logout`; hidden repos stored in localStorage |
 
 ## Project structure

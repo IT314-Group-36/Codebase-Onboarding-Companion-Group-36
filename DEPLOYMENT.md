@@ -48,8 +48,8 @@ recreated, update that host and the three Render variables that mention the Verc
    if Render's logs ever complain about channel binding, remove that part and keep `?sslmode=require`.
 4. After the first Render deploy you can check the result in Neon's **SQL Editor**:
    `select table_name from information_schema.tables where table_schema = 'public' order by table_name;`
-   should list 13 tables (`alembic_version`, `chunks`, `conversation_messages`, `conversations`, `edges`,
-   `explanations`, `files`, `issue_syncs`, `issues`, `repositories`, `symbols`, `task_progress`, `users`).
+   should list 14 tables (`alembic_version`, `chunks`, `conversation_messages`, `conversations`, `edges`,
+   `explanations`, `files`, `issue_syncs`, `issues`, `managed_tasks`, `repositories`, `symbols`, `task_progress`, `users`).
 
 ## 2. Render (backend)
 

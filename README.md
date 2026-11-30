@@ -18,7 +18,7 @@ for search, and (with an LLM key) writes a module map and summary. A React app l
 | Ask "where is the payment logic handled?" | Done | Answers stream, retain recent conversation context, and link to exact source lines at the indexed commit |
 | "What would break if I change this function?" | Done | `/impact` plus plain-English impact questions in the Ask box |
 | Git history and contribution activity | Done | On-demand GitHub history with a contributor-share donut, a commit activity chart, changed-file timeline, and folder/file filtering; counts describe the latest sampled commits |
-| First-week task list from beginner-friendly issues | Done | The Onboarding page and the Dashboard use the real plan (`/issues/sync`, `/onboarding-tasks`): GitHub issues plus orientation tasks, with a Sync button, setup and troubleshooting help, and progress saved per user on the server |
+| Continuous Tasks (AI, manual, GitHub issues) | Implemented; integration verification pending | The Tasks page preserves the original detailed cards, setup guidance, and issue context. Users can describe what they want to work on and generate 3 repository-specific AI tasks at a time (each batch has one easy, one medium and one hard task, every task with a 1-7 day estimate and a saved checklist), add/edit/delete manual tasks, sync GitHub issues, filter tasks, and track progress in PostgreSQL through `/repos/{id}/tasks`. The legacy `/onboarding-tasks` APIs are retained for compatibility. |
 
 Repository deletion removes the
 user's indexed data from the backend; GitHub disconnect revokes the saved token at GitHub and then forgets it, while retaining the CODEVERSE session; logout ends the session on the server, so a copied cookie stops working.
@@ -123,7 +123,7 @@ The indexing job writes its results as a repository-scoped operation. A reindex 
 - Impact results come from static import and call relationships. Dynamic dispatch, reflection, runtime-loaded dependencies, and some framework conventions may not be detected.
 - Tree-sitter builds detailed code structure for Python, JavaScript, JSX, TypeScript, and TSX. Other file types can be searched as text but do not receive the same symbol and dependency analysis.
 - Git history is fetched on demand and summarizes a sample of the latest 50 commits, rather than a complete long-term contribution record.
-- First-week tasks come from open GitHub issues that carry a beginner label (good first issue, easy, help wanted, docs). A repository with fewer than three suitable issues gets orientation tasks built from its own analysis, so the plan is never empty. Ranking is a heuristic, not a promise that an issue is easy.
+- Tasks are an ongoing per-user, per-repository list, rather than a fixed first-week plan. AI generation requires an LLM configuration and may depend on available repository analysis. GitHub issue suitability/ranking is heuristic; some issues may be unsuitable for beginners. The legacy orientation-task endpoint remains available for compatibility.
 - Source display is limited to indexed, non-sensitive files and a maximum response size of 500 KB.
 
 ## Quick start (Docker, whole stack)
@@ -160,7 +160,7 @@ To change the database password set `POSTGRES_PASSWORD` in a root `.env`; it app
 (for an existing volume run `docker compose down -v`, which deletes local data).
 
 Without the two `CF_` values, indexing and search fail with a clear error. After editing `backend/.env` while the stack is running, apply it with `docker compose up -d --force-recreate`.
-Without `LLM_API_KEY` everything works except `/ask` and `/impact?explain=true`.
+Without `LLM_API_KEY`, AI task generation and LLM-dependent Q&A and explanations are unavailable. Manual task management remains available.
 
 Stop with `Ctrl+C`. To also delete the database: `docker compose down -v`.
 
