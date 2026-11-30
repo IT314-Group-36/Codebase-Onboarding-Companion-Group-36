@@ -16,7 +16,6 @@ import {
   ShieldAlert,
   Zap,
   Sparkles,
-  Code2,
 } from 'lucide-react';
 import SearchInput from '../components/SearchInput';
 import Button from '../components/Button';
@@ -179,7 +178,6 @@ export default function ExplorerPage() {
     async function loadFileDetails() {
       setCurrentFileContent('');
       setCurrentFileDetails(null);
-      setFileView('code');
       setFileContentError('');
       setFileContentLoading(true);
       try {
