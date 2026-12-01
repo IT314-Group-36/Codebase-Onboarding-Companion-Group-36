@@ -118,6 +118,115 @@ export async function checkHealth() {
 }
 
 // ============================================
+// COLD START (free hosting wakes an idle backend in ~30-45 s)
+// ============================================
+// Wait times between attempts: 2 + 4 + 8 + 16 + 16 = 46 s, which covers a typical wake-up.
+export const WAKE_RETRY_DELAYS_MS = [2000, 4000, 8000, 16000, 16000];
+export const BACKEND_WAKING_CODE = 'backend_waking';
+
+let warmUpPromise = null;
+
+/**
+ * Lightweight wake-up ping. Call it when the site is first opened so a sleeping backend starts
+ * booting before the user reaches a feature that needs it. Fire and forget: it never throws and
+ * only runs once per page load (a failed ping may be tried again by the next call).
+ * GET /health does not touch the database.
+ */
+export function warmUpBackend() {
+  if (!warmUpPromise) {
+    warmUpPromise = fetch(`${BASE_URL}/health`, { method: 'GET', cache: 'no-store' })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .then((ok) => {
+        if (!ok) warmUpPromise = null;
+        return ok;
+      });
+  }
+  return warmUpPromise;
+}
+
+function abortError() {
+  const err = new Error('Request cancelled.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError());
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      reject(abortError());
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * True when the response came from the hosting gateway because the backend is not up yet:
+ * 504 always, 502 only when the body is not the backend's own JSON error. The backend answers
+ * its own 502 (for example a failed AI provider call) as JSON, and that one must not be retried.
+ */
+function isGatewayColdStart(response) {
+  if (response.status === 504) return true;
+  if (response.status !== 502) return false;
+  const type = response.headers?.get?.('content-type') || '';
+  return !type.toLowerCase().includes('application/json');
+}
+
+function backendWakingError(status) {
+  const error = new Error(
+    'The backend server did not wake up in time. Free hosting can take up to a minute to start: please try again shortly.'
+  );
+  error.status = status || 503;
+  error.code = BACKEND_WAKING_CODE;
+  return error;
+}
+
+/**
+ * fetch() that retries the initial dispatch with exponential backoff while the backend is waking up
+ * (network failure, 504, or a gateway-generated 502). It only retries before any response body has been
+ * used, so a request is never repeated once the backend has started answering.
+ *
+ * @param {string} url
+ * @param {RequestInit} init
+ * @param {{
+ *   onWaking?: (info: {attempt: number, maxAttempts: number, delayMs: number}) => void,
+ *   signal?: AbortSignal,
+ *   retryDelaysMs?: number[],
+ * }} [options]
+ */
+export async function fetchWithWakeRetry(url, init = {}, options = {}) {
+  const { onWaking, signal, retryDelaysMs = WAKE_RETRY_DELAYS_MS } = options;
+
+  for (let attempt = 0; ; attempt += 1) {
+    let response = null;
+    let networkError = null;
+    try {
+      response = await fetch(url, { ...init, ...(signal ? { signal } : {}) });
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      networkError = err;
+    }
+
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const retryable = networkError ? !offline : isGatewayColdStart(response);
+    if (!retryable) {
+      if (networkError) throw networkError;
+      return response;
+    }
+    if (attempt >= retryDelaysMs.length) throw backendWakingError(response?.status);
+
+    onWaking?.({ attempt: attempt + 1, maxAttempts: retryDelaysMs.length, delayMs: retryDelaysMs[attempt] });
+    await sleep(retryDelaysMs[attempt], signal);
+  }
+}
+
+// ============================================
 // AUTHENTICATION (GitHub OAuth, session cookie)
 // ============================================
 // The backend signs the user in with GitHub and keeps the session in an HttpOnly cookie,
@@ -563,19 +672,25 @@ export async function askCodebaseQuestionStream(
   question,
   hints = {},
   onEvent,
-  conversationId = null
+  conversationId = null,
+  // { onWaking, signal, retryDelaysMs }: see fetchWithWakeRetry
+  options = {}
 ) {
   const body = { question, conversation_id: conversationId };
   // Only supported target hints belong in the payload, never browser history.
   for (const key of ['symbol', 'file', 'depth']) {
     if (hints?.[key] != null) body[key] = hints[key];
   }
-  const response = await fetch(`${BASE_URL}/repos/${encodeURIComponent(repoId)}/ask/stream`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-    body: JSON.stringify(body),
-  });
+  const response = await fetchWithWakeRetry(
+    `${BASE_URL}/repos/${encodeURIComponent(repoId)}/ask/stream`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+    },
+    options
+  );
   if (!response.ok) {
     const error = await parseError(response);
     if (response.status === 401) window.dispatchEvent(new Event('auth:expired'));

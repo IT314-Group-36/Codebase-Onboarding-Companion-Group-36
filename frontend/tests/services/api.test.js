@@ -24,6 +24,9 @@ const {
   request,
   checkHealth,
   askCodebaseQuestionStream,
+  fetchWithWakeRetry,
+  warmUpBackend,
+  BACKEND_WAKING_CODE,
   connectRepository,
   searchCode,
   getImpactAnalysis,
@@ -289,6 +292,135 @@ describe('askCodebaseQuestionStream', () => {
     await expect(
       askCodebaseQuestionStream(1, 'No body', {}, onEvent)
     ).rejects.toThrow('does not support streamed responses');
+  });
+});
+
+// ============================================
+// Cold start: retry with backoff while the free-tier backend wakes up
+// ============================================
+describe('fetchWithWakeRetry / askCodebaseQuestionStream — backend cold start', () => {
+  const NO_WAIT = [0, 0, 0]; // test hook: no real waiting between attempts
+
+  function sseOk() {
+    const encoder = new TextEncoder();
+    let sent = false;
+    return {
+      ok: true,
+      status: 200,
+      body: {
+        getReader: () => ({
+          read: () => {
+            if (!sent) {
+              sent = true;
+              return Promise.resolve({ value: encoder.encode('data: {"type":"done"}\n\n'), done: false });
+            }
+            return Promise.resolve({ value: undefined, done: true });
+          },
+        }),
+      },
+      headers: new Headers({ 'Content-Type': 'text/event-stream' }),
+    };
+  }
+
+  it('retries a gateway 502 (non-JSON body) and then streams the answer', async () => {
+    mockFetch
+      .mockResolvedValueOnce(textResponse(502, 'Bad Gateway'))
+      .mockResolvedValueOnce(textResponse(502, 'Bad Gateway'))
+      .mockResolvedValueOnce(sseOk());
+    const onEvent = vi.fn();
+    const onWaking = vi.fn();
+
+    await askCodebaseQuestionStream(1, 'q', {}, onEvent, 7, { onWaking, retryDelaysMs: NO_WAIT });
+
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(onWaking).toHaveBeenCalledTimes(2);
+    expect(onWaking).toHaveBeenNthCalledWith(1, { attempt: 1, maxAttempts: 3, delayMs: 0 });
+    expect(onEvent).toHaveBeenCalledWith({ type: 'done' });
+  });
+
+  it('retries a 504 Gateway Timeout', async () => {
+    mockFetch.mockResolvedValueOnce(textResponse(504, 'Timeout')).mockResolvedValueOnce(sseOk());
+    await askCodebaseQuestionStream(1, 'q', {}, vi.fn(), null, { retryDelaysMs: NO_WAIT });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a network failure ("Failed to fetch")', async () => {
+    mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(sseOk());
+    const onWaking = vi.fn();
+    await askCodebaseQuestionStream(1, 'q', {}, vi.fn(), null, { onWaking, retryDelaysMs: NO_WAIT });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(onWaking).toHaveBeenCalledOnce();
+  });
+
+  it('does NOT retry a 502 that the backend itself sent as JSON (AI provider failure)', async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(502, { detail: 'The AI provider timed out.' }, { 'content-type': 'application/json' })
+    );
+    const onWaking = vi.fn();
+    await expect(
+      askCodebaseQuestionStream(1, 'q', {}, vi.fn(), null, { onWaking, retryDelaysMs: NO_WAIT })
+    ).rejects.toThrow('The AI provider timed out.');
+    expect(mockFetch).toHaveBeenCalledOnce();
+    expect(onWaking).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 404, 409, 429, 503])('does not retry HTTP %i', async (status) => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(status, { detail: 'nope' }));
+    await expect(
+      askCodebaseQuestionStream(1, 'q', {}, vi.fn(), null, { retryDelaysMs: NO_WAIT })
+    ).rejects.toThrow();
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
+  it('gives up after the last delay with a readable "did not wake up" error', async () => {
+    mockFetch.mockResolvedValue(textResponse(502, 'Bad Gateway'));
+    const err = await askCodebaseQuestionStream(1, 'q', {}, vi.fn(), null, { retryDelaysMs: NO_WAIT }).catch(
+      (e) => e
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(NO_WAIT.length + 1);
+    expect(err.code).toBe(BACKEND_WAKING_CODE);
+    expect(err.message).toContain('did not wake up in time');
+    expect(err.message).not.toContain('AI provider');
+  });
+
+  it('uses exponential backoff delays by default', async () => {
+    const delays = [];
+    mockFetch.mockResolvedValue(textResponse(504, 'Timeout'));
+    await fetchWithWakeRetry('/x', {}, { retryDelaysMs: [1, 2, 4], onWaking: (i) => delays.push(i.delayMs) }).catch(() => {});
+    expect(delays).toEqual([1, 2, 4]);
+  });
+
+  it('stops waiting when the caller aborts', async () => {
+    mockFetch.mockResolvedValue(textResponse(502, 'Bad Gateway'));
+    const controller = new AbortController();
+    const promise = fetchWithWakeRetry('/x', {}, {
+      retryDelaysMs: [60000],
+      signal: controller.signal,
+      onWaking: () => controller.abort(),
+    });
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
+  it('never repeats the request once the stream has started', async () => {
+    mockFetch.mockResolvedValueOnce(sseOk());
+    await askCodebaseQuestionStream(1, 'q', {}, vi.fn(), null, { retryDelaysMs: NO_WAIT });
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe('warmUpBackend', () => {
+  it('pings /health, tries again after a failure, then only once per page load', async () => {
+    mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect(await warmUpBackend()).toBe(false);
+
+    mockFetch.mockResolvedValueOnce(jsonResponse(200, { status: 'ok' }));
+    expect(await warmUpBackend()).toBe(true);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[1][0]).toMatch(/\/health$/);
+
+    expect(await warmUpBackend()).toBe(true); // cached: no third request
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });
 
