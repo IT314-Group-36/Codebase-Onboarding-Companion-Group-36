@@ -385,30 +385,10 @@ export default function QAPage() {
 
         <div className="cv-qa-header__actions">
           {/* Mode Switch: AI Q&A vs Hybrid Search */}
-          <div
-            style={{
-              display: 'inline-flex',
-              background: 'var(--bg-surface-hover)',
-              padding: '2px',
-              borderRadius: 'var(--cv-radius-md)',
-              border: '1px solid var(--border-default)',
-              marginRight: '0.5rem',
-            }}
-          >
+          <div className="cv-qa-mode-switch" role="group" aria-label="Codebase query mode">
             <button
               type="button"
-              style={{
-                padding: '6px 12px',
-                fontSize: '0.8125rem',
-                border: 'none',
-                borderRadius: 'var(--cv-radius-sm)',
-                background: mode === 'ask' ? 'var(--cv-primary)' : 'transparent',
-                color: mode === 'ask' ? '#fff' : 'var(--cv-text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
+              aria-pressed={mode === 'ask'}
               onClick={() => setMode('ask')}
             >
               <Sparkles size={13} />
@@ -416,18 +396,7 @@ export default function QAPage() {
             </button>
             <button
               type="button"
-              style={{
-                padding: '6px 12px',
-                fontSize: '0.8125rem',
-                border: 'none',
-                borderRadius: 'var(--cv-radius-sm)',
-                background: mode === 'search' ? 'var(--cv-primary)' : 'transparent',
-                color: mode === 'search' ? '#fff' : 'var(--cv-text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
+              aria-pressed={mode === 'search'}
               onClick={() => setMode('search')}
             >
               <Search size={13} />

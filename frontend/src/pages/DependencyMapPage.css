@@ -739,6 +739,20 @@
 
   .cv-depmap-controls__search {
     width: 100%;
+    flex-basis: auto;
+  }
+
+  .cv-depmap-header__left,
+  .cv-depmap-header__title-box,
+  .cv-depmap-header__stats,
+  .cv-depmap-viewport-tools {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .cv-depmap-header__repo-line {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
   }
 
   .cv-depmap-inspector {
