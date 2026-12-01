@@ -1,5 +1,8 @@
 # Frontend testing ownership and follow-ups
 
+The GUI suite is now separate from the white-box work described below. See the
+[current GUI coverage map](docs/testing/GUI_TESTING.md) for its cases and commands.
+
 ## Implemented scope: white-box testing only
 
 The executable suite is centralized in `tests/services/`, `tests/utils/`, and `tests/graph/`.

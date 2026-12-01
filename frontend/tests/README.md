@@ -1,6 +1,6 @@
 # Frontend white-box testing
 
-This suite belongs only to the **white-box assignment**. It examines implementation decisions in
+The Vitest suite described here belongs only to the **white-box assignment**. It examines implementation decisions in
 JavaScript functions. It does not render components, interact with a GUI, start a server, run system
 or acceptance scenarios, measure non-functional qualities, or mutate production code.
 
@@ -27,6 +27,7 @@ Each API test substitutes `fetch`; tests never intentionally contact a backend.
 
 ```text
 tests/
+├── browser/           separate Playwright GUI suite (not part of Vitest)
 ├── graph/
 │   └── graphAdapter.test.js
 ├── services/
@@ -40,8 +41,8 @@ tests/
 └── README.md
 ```
 
-All test files import the implementation from `src/`. The shared setup restores spies, substituted
-globals, and timers after each test. There are no rendered-component/page tests or browser-test directories.
+The unit test files import the implementation from `src/`. The shared setup restores spies, substituted
+globals, and timers after each test. For rendered-page tests, see the [GUI coverage map](../docs/testing/GUI_TESTING.md).
 
 ## White-box design and traceability
 

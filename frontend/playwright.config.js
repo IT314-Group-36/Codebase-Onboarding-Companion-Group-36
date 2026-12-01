@@ -4,9 +4,12 @@ export default defineConfig({
   testDir: './tests/browser',
   fullyParallel: true,
   workers: 2,
+  projects: ['chromium', 'firefox', 'webkit'].map((browserName) => ({
+    name: browserName,
+    use: { browserName },
+  })),
   use: {
     baseURL: 'http://127.0.0.1:4175',
-    browserName: 'chromium',
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },

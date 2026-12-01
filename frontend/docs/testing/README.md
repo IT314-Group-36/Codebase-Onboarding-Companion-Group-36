@@ -1,8 +1,7 @@
 # Frontend testing handoff guides
 
-**Planning documents only.** This branch implements white-box tests, not the assignments below.
-Suggested tools and cases in these documents are not installed, configured, executed, or marked complete
-by the white-box assignment.
+The linked GUI coverage map documents the implemented Playwright suite. The other links are handoff
+guides, not proof of complete implementation or execution.
 
 | Separate assignment | Owner's guide | Main question |
 |---|---|---|

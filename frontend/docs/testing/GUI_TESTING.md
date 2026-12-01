@@ -1,6 +1,22 @@
-# GUI testing — implementation guide for its owner
+# GUI testing
 
-**Guidance only: not implemented or executed by the white-box assignment.**
+The [Playwright suite](../../tests/browser/) runs the real React pages with deterministic API fixtures.
+Run `npm run test:browser` from `frontend/` for the same Chromium suite as PR CI, or
+`npm run test:browser:cross` for local Firefox and WebKit. See the [frontend README](../../README.md#gui-tests)
+for browser installation.
+
+| Coverage | Specs |
+|---|---|
+| Protected routes, sign-in availability and callback, session expiry, repository picker and indexing | [`account-connect.spec.js`](../../tests/browser/account-connect.spec.js) |
+| Explorer citations, keyboard tree navigation, source fallback, editor preference, and map interactions | [`explorer-map.spec.js`](../../tests/browser/explorer-map.spec.js) |
+| Incremental Q&A, follow-up, clarification, retry, Code Search, and chat confirmation | [`qa.spec.js`](../../tests/browser/qa.spec.js) |
+| Task edits and failed saves, issue sync and guides, History filters, Settings confirmations and keyboard focus | [`tasks-history-settings.spec.js`](../../tests/browser/tasks-history-settings.spec.js) |
+| Narrow viewports, contrast, focus rings, Explorer palettes, and chart visibility | [`theme.spec.js`](../../tests/browser/theme.spec.js) |
+
+These are GUI regression tests, not an exhaustive visual or accessibility audit, and they do not
+verify OAuth with live GitHub, stored data in PostgreSQL, or the full browser-to-backend stack.
+The scenarios below are a checklist for future additions; the spec files are the source of truth for
+exact assertions.
 
 ## Scope
 
@@ -8,17 +24,14 @@ Verify what a user sees and interacts with: controls, layout, navigation, visibl
 responsiveness, and keyboard operation. Do not inspect internal branch coverage to decide GUI success.
 Coordinate formal accessibility audits with the non-functional owner.
 
-## Suggested setup
+## Extending the suite
 
-1. Create a separate GUI-testing branch.
-2. Choose a real-browser runner such as Playwright or Cypress, or document a manual protocol.
-3. Install/configure it in that branch only. Keep browser specs separate from white-box `tests/`.
-4. Use a production frontend build for representative CSS/layout. Declare browser versions and viewports.
-5. For focused GUI behavior, control API responses at the network boundary. Include delayed, empty,
+1. Keep browser specs in `tests/browser/`, separate from the Vitest unit tests.
+2. For focused GUI behavior, control API responses at the network boundary. Include delayed, empty,
    failed, and successful responses. Unexpected requests must not fall through to production.
-6. Use isolated storage/session state per case. Fix dates/data where needed for repeatable screenshots.
-7. Prefer roles and accessible names over fragile CSS selectors. Use condition-based waits, not arbitrary sleeps.
-8. Save failure screenshots and traces; a separate CI job can be added by this assignment's owner.
+3. Use isolated storage/session state per case. Fix dates/data where needed for repeatable screenshots.
+4. Prefer roles and accessible names over fragile CSS selectors. Use condition-based waits, not arbitrary sleeps.
+5. Use the retained failure traces to diagnose navigation, request, or rendering failures.
 
 ## Priority cases
 
@@ -46,9 +59,8 @@ Coordinate formal accessibility audits with the non-functional owner.
 
 ## Particular areas to inspect
 
-- The confirmation dialog focuses itself, but a complete focus trap/restoration should be verified.
-  Its current backdrop invokes cancellation even while loading; agree expected behavior and file a defect
-  if that violates the requirement. Do not silently approve it.
+- Shared confirmation dialogs start on Cancel, trap keyboard focus, and restore focus on dismissal.
+  Escape and the backdrop cannot dismiss a request in progress; the Settings test covers that behavior.
 - A graph algorithm unit test does not verify actual React Flow sizing, pointer interaction, or camera behavior.
 - A page shown with mocked progress does not demonstrate persistence in a real backend.
 - Test slow responses and navigation away/switching repositories; stale content must not overwrite current context.
