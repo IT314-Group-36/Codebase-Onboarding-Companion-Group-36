@@ -20,7 +20,7 @@
   background: var(--bg-header);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid rgba(118, 130, 142, 0.16);
+  border-bottom: 1px solid rgb(var(--line-rgb) / 0.16);
   gap: 1.5rem;
   flex-shrink: 0;
   position: relative;
@@ -33,7 +33,7 @@
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(2, 54, 97, 0.45) 0%, rgba(118, 130, 142, 0.2) 50%, rgba(219, 82, 39, 0.3) 100%);
+  background: linear-gradient(90deg, rgb(var(--brand-rgb) / 0.45) 0%, rgb(var(--line-rgb) / 0.2) 50%, rgb(var(--accent-rgb) / 0.3) 100%);
   pointer-events: none;
 }
 
@@ -51,7 +51,7 @@
   height: 34px;
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
-  border: 1px solid rgba(118, 130, 142, 0.22);
+  border: 1px solid rgb(var(--line-rgb) / 0.22);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-default);
@@ -91,8 +91,8 @@
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--text-secondary);
-  background: rgba(2, 54, 97, 0.3);
-  border: 1px solid rgba(2, 54, 97, 0.3);
+  background: rgb(var(--brand-rgb) / 0.3);
+  border: 1px solid rgb(var(--brand-rgb) / 0.3);
   padding: 0.15rem 0.55rem;
   border-radius: var(--radius-xs);
 }
@@ -156,7 +156,7 @@
 
 .cv-qa-chip {
   background: var(--bg-surface);
-  border: 1px solid rgba(118, 130, 142, 0.18);
+  border: 1px solid rgb(var(--line-rgb) / 0.18);
   border-radius: var(--radius-full);
   padding: 0.28rem 0.8rem;
   font-size: 0.76rem;
@@ -166,8 +166,8 @@
 }
 
 .cv-qa-chip:hover:not(:disabled) {
-  background: rgba(2, 54, 97, 0.35);
-  border-color: rgba(2, 54, 97, 0.45);
+  background: rgb(var(--brand-rgb) / 0.35);
+  border-color: rgb(var(--brand-rgb) / 0.45);
   color: var(--text-primary);
 }
 
@@ -211,16 +211,16 @@
 }
 
 .cv-qa-msg--user .cv-qa-msg__avatar {
-  background: rgba(219, 82, 39, 0.18);
-  border: 1px solid rgba(219, 82, 39, 0.35);
+  background: rgb(var(--accent-rgb) / 0.18);
+  border: 1px solid rgb(var(--accent-rgb) / 0.35);
   color: var(--primary);
 }
 
 .cv-qa-msg--assistant .cv-qa-msg__avatar {
-  background: rgba(2, 54, 97, 0.35);
-  border: 1px solid rgba(2, 54, 97, 0.4);
+  background: rgb(var(--brand-rgb) / 0.35);
+  border: 1px solid rgb(var(--brand-rgb) / 0.4);
   color: var(--text-secondary);
-  box-shadow: 0 0 12px rgba(2, 54, 97, 0.25);
+  box-shadow: 0 0 12px rgb(var(--brand-rgb) / 0.25);
 }
 
 .cv-qa-msg__content {
@@ -237,16 +237,16 @@
   background: var(--bg-header);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(118, 130, 142, 0.18);
+  border: 1px solid rgb(var(--line-rgb) / 0.18);
   border-radius: var(--radius-md);
   padding: 1.1rem 1.35rem;
   box-shadow: 0 8px 24px -8px var(--bg-surface);
 }
 
 .cv-qa-msg--user .cv-qa-msg__bubble {
-  background: rgba(2, 54, 97, 0.22);
-  border: 1px solid rgba(2, 54, 97, 0.5);
-  box-shadow: 0 8px 24px -8px var(--bg-surface), 0 0 16px rgba(2, 54, 97, 0.18);
+  background: rgb(var(--brand-rgb) / 0.22);
+  border: 1px solid rgb(var(--brand-rgb) / 0.5);
+  box-shadow: 0 8px 24px -8px var(--bg-surface), 0 0 16px rgb(var(--brand-rgb) / 0.18);
 }
 
 .cv-qa-msg__text {
@@ -260,7 +260,7 @@
 .cv-qa-msg__files {
   margin-top: 0.9rem;
   padding-top: 0.8rem;
-  border-top: 1px solid rgba(118, 130, 142, 0.14);
+  border-top: 1px solid rgb(var(--line-rgb) / 0.14);
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -287,7 +287,7 @@
   gap: 0.4rem;
   padding: 0.25rem 0.65rem;
   background: var(--bg-elevated);
-  border: 1px solid rgba(118, 130, 142, 0.2);
+  border: 1px solid rgb(var(--line-rgb) / 0.2);
   border-radius: var(--radius-xs);
   color: var(--primary);
   font-size: 0.76rem;
@@ -296,8 +296,8 @@
 }
 
 .cv-qa-file-chip:hover {
-  background: rgba(2, 54, 97, 0.4);
-  border-color: rgba(2, 54, 97, 0.5);
+  background: rgb(var(--brand-rgb) / 0.4);
+  border-color: rgb(var(--brand-rgb) / 0.5);
   color: var(--text-primary);
 }
 
@@ -341,7 +341,7 @@
   height: 6px;
   border-radius: 50%;
   background: var(--primary);
-  box-shadow: 0 0 6px rgba(219, 82, 39, 0.6);
+  box-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.6);
   animation: cv-typing 1.4s infinite ease-in-out both;
 }
 
@@ -365,7 +365,7 @@
   background: var(--bg-header);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(118, 130, 142, 0.2);
+  border: 1px solid rgb(var(--line-rgb) / 0.2);
   border-radius: var(--radius-md);
   padding: 0.5rem 0.5rem 0.5rem 1.1rem;
   box-shadow: 0 8px 24px -8px var(--bg-surface);
@@ -373,8 +373,8 @@
 }
 
 .cv-qa-input-box:focus-within {
-  border-color: rgba(2, 54, 97, 0.6);
-  box-shadow: 0 0 16px rgba(2, 54, 97, 0.25);
+  border-color: rgb(var(--brand-rgb) / 0.6);
+  box-shadow: 0 0 16px rgb(var(--brand-rgb) / 0.25);
 }
 
 .cv-qa-input-field {

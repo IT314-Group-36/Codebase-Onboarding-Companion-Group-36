@@ -24,40 +24,40 @@
 }
 
 .cv-badge--analyzed {
-  background-color: rgba(67, 197, 158, 0.12);
-  color: #34D399;
-  border-color: rgba(67, 197, 158, 0.28);
+  background-color: rgb(var(--success-rgb) / 0.12);
+  color: var(--status-success);
+  border-color: rgb(var(--success-rgb) / 0.28);
 }
 
 .cv-badge--analyzing {
-  background-color: rgba(219, 82, 39, 0.14);
-  color: #DB5227;
-  border-color: rgba(219, 82, 39, 0.35);
+  background-color: rgb(var(--accent-rgb) / 0.14);
+  color: var(--primary);
+  border-color: rgb(var(--accent-rgb) / 0.35);
 }
 
 .cv-badge--connected {
-  background-color: rgba(2, 54, 97, 0.14);
-  color: #9AA9B8;
-  border-color: rgba(118, 130, 142, 0.25);
+  background-color: rgb(var(--brand-rgb) / 0.14);
+  color: var(--text-secondary);
+  border-color: rgb(var(--line-rgb) / 0.25);
 }
 
 .cv-badge--error {
-  background-color: rgba(240, 113, 113, 0.14);
-  color: #F07171;
-  border-color: rgba(240, 113, 113, 0.30);
+  background-color: rgb(var(--danger-rgb) / 0.14);
+  color: var(--status-error);
+  border-color: rgb(var(--danger-rgb) / 0.30);
 }
 
 .cv-badge--pending {
   background-color: rgba(133, 139, 152, 0.12);
-  color: #A9B4BF;
-  border-color: rgba(118, 130, 142, 0.18);
+  color: var(--text-secondary);
+  border-color: rgb(var(--line-rgb) / 0.18);
 }
 
 .cv-badge__pulse {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background-color: #DB5227;
+  background-color: var(--primary);
   animation: cvBadgePulse 1.8s ease-in-out infinite;
 }
 

@@ -5,15 +5,15 @@
   justify-content: center;
   text-align: center;
   padding: 48px 24px;
-  background: linear-gradient(180deg, rgba(14, 32, 52, 0.65) 0%, rgba(10, 22, 36, 0.85) 100%);
+  background: linear-gradient(180deg, rgb(var(--surface-rgb) / 0.65) 0%, rgb(var(--surface-rgb) / 0.85) 100%);
   backdrop-filter: blur(12px);
-  border: 1px dashed rgba(118, 130, 142, 0.28);
+  border: 1px dashed rgb(var(--line-rgb) / 0.28);
   border-radius: var(--radius-md);
-  box-shadow: 0 4px 20px rgba(10, 12, 18, 0.6);
+  box-shadow: 0 4px 20px rgb(var(--shadow-rgb) / 0.6);
 }
 
 .cv-empty-state__icon {
-  color: #9AA9B8;
+  color: var(--text-secondary);
   margin-bottom: 14px;
   opacity: 0.85;
 }
@@ -21,13 +21,13 @@
 .cv-empty-state__title {
   font-size: 1.05rem;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--text-strong);
   margin-bottom: 6px;
 }
 
 .cv-empty-state__desc {
   font-size: 0.84rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   max-width: 420px;
   line-height: 1.5;
   margin-bottom: 20px;

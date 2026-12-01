@@ -12,8 +12,8 @@ for search, and (with an LLM key) writes a module map and summary. A React app l
 |---|---|---|
 | Connect a GitHub repo, public or private | Done | Sign in with GitHub (OAuth); private repos your account can access are cloned with your saved, encrypted token. Connect page has a picker of your GitHub repos and a real branch dropdown (paste-a-URL and token fallback still work) |
 | Map of modules and responsibilities | Done | Searchable, expandable dependency map with repository-aware module filters, horizontal/vertical layouts, accurate cycle/depth metrics, minimap, and a reopenable details inspector |
-| Code Explorer diagrams and editor themes | Done | Each supported source file has Code, Control Flow, and Data Flow views; interactive diagrams use static source analysis and editor themes are saved in the browser |
-| Light and dark appearance | Done | App-wide color mode control in the top bar; preference is saved in the browser |
+| Code Explorer and editor themes | Done | Browse file source and extracted symbols; the editor theme is saved in the browser |
+| App appearance | Done | Fixed Lunexa-inspired light palette; the Code Explorer's editor palette can still be changed |
 | Plain-English explanations | Done | Repo summary, module purposes, architecture paragraph, and per-file / per-function explanations (`/explain`) |
 | Ask "where is the payment logic handled?" | Done | Answers stream, retain recent conversation context, and link to exact source lines at the indexed commit |
 | "What would break if I change this function?" | Done | `/impact` plus plain-English impact questions in the Ask box |
@@ -61,7 +61,7 @@ The API returns immediately when you register a repo; a background job in the AP
 1. **Sign in with GitHub.** The app uses OAuth so it can list repositories and read repositories the signed-in user can access.
 2. **Choose a repository and branch.** Public repositories can be cloned anonymously; private repositories use the encrypted GitHub credential saved for the signed-in user.
 3. **Wait for indexing.** A background job clones and analyzes the selected revision. The dashboard reports queued, indexing, ready, or failed status and the current processing stage.
-4. **Explore the codebase.** Open the module map to see dependencies, or use the Code Explorer to browse files, inspect extracted symbols, and switch between source code, a control flow diagram, and a data flow diagram. Diagrams support Python, JavaScript, JSX, TypeScript, and TSX and are static approximations.
+4. **Explore the codebase.** Open the module map to see dependencies, or use the Code Explorer to browse source files and inspect extracted symbols and relationships.
 5. **Ask grounded questions.** Ask Codebase Q&A for explanations and source references, or ask what may be affected by changing a function or file.
 6. **Review project context.** Browse recent Git history and contribution activity, and use the onboarding task list as a starting point for a first contribution.
 
@@ -154,7 +154,7 @@ docker compose up --build
 | Web app | http://localhost:5173 (change the port with `WEB_PORT` in a root `.env`) |
 | API docs (Swagger) | http://localhost:8000/docs (only with the development override, or `ENABLE_DOCS=true` in `backend/.env`; off by default) |
 
-The compose credentials (`onboard` / `onboard`) and the published database (`127.0.0.1:5432`) and API (`127.0.0.1:8000`) ports are for\
+The compose credentials (`onboard` / `onboard`) and the default published database (`127.0.0.1:5432`) and API (`127.0.0.1:8000`) ports are for\
 local development only. They are reachable from your own machine only, not from other devices on your network. Do not reuse them on a server.\
 To change the database password set `POSTGRES_PASSWORD` in a root `.env`; it applies when the database volume is created\
 (for an existing volume run `docker compose down -v`, which deletes local data).
@@ -223,7 +223,7 @@ Other frontend testing assignments have guidance only in
 
 | Symptom | Likely cause and fix |
 |---|---|
-| Port 5173, 8000 or 5432 already in use | Stop the other process, or set `WEB_PORT` for the web app |
+| Port 5173, 8000 or 5432 already in use | Stop the other process, or set `WEB_PORT` or `DB_PORT` in the root `.env` for a web or database conflict. If the backend runs outside Docker, match its `DATABASE_URL` to the chosen `DB_PORT`. |
 | `/ask` returns 503 | `LLM_API_KEY` is not set in `backend/.env` (restart the stack after adding it) |
 | Login button says GitHub sign-in is not set up | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` or `SESSION_SECRET` is missing or invalid in `backend/.env`; restart after editing. `http://localhost:8000/auth/config` shows the state |
 | GitHub says "redirect_uri is not associated with this application" | The OAuth app's callback URL must be exactly `http://localhost:5173/api/auth/github/callback` (or your `GITHUB_REDIRECT_URI`) |

@@ -70,6 +70,7 @@ class Settings(BaseSettings):
 
     max_chunks: int = 5000
     max_file_bytes: int = 200_000
+    max_request_body_bytes: int = Field(128 * 1024, ge=1024)  # maximum body accepted by any HTTP endpoint
     # Git guardrails apply BEFORE analysis; sizes are bytes, not MiB.
     max_clone_bytes: int = Field(200 * 1024 * 1024, ge=1024 * 1024)
     max_checkout_bytes: int = Field(100 * 1024 * 1024, ge=1024 * 1024)

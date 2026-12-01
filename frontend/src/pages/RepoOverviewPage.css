@@ -12,10 +12,10 @@
 
 /* Header */
 .cv-ro-header {
-  background: rgba(10, 22, 36, 0.78);
+  background: rgb(var(--surface-rgb) / 0.78);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(118, 130, 142, 0.18);
+  border: 1px solid rgb(var(--line-rgb) / 0.18);
   border-radius: var(--radius-md);
   padding: 26px 28px;
   display: flex;
@@ -25,7 +25,7 @@
   flex-wrap: wrap;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 16px 36px -12px rgba(10, 12, 18, 0.7), 0 0 24px rgba(2, 54, 97, 0.22);
+  box-shadow: 0 16px 36px -12px rgb(var(--shadow-rgb) / 0.7), 0 0 24px rgb(var(--brand-rgb) / 0.22);
 }
 
 /* Dark Aurora specular top highlight */
@@ -36,7 +36,7 @@
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(2, 54, 97, 0.45) 0%, rgba(118, 130, 142, 0.2) 50%, rgba(219, 82, 39, 0.3) 100%);
+  background: linear-gradient(90deg, rgb(var(--brand-rgb) / 0.45) 0%, rgb(var(--line-rgb) / 0.2) 50%, rgb(var(--accent-rgb) / 0.3) 100%);
   pointer-events: none;
 }
 
@@ -62,7 +62,7 @@
 .cv-ro-name {
   font-size: 1.65rem;
   font-weight: 700;
-  color: #FFFFFF;
+  color: var(--text-strong);
   letter-spacing: -0.025em;
 }
 
@@ -90,15 +90,15 @@
 }
 
 .cv-ro-meta-item svg {
-  color: #9AA9B8;
+  color: var(--text-secondary);
 }
 
 .cv-ro-meta-item code {
-  color: #DB5227;
-  background: rgba(219, 82, 39, 0.12);
+  color: var(--primary);
+  background: rgb(var(--accent-rgb) / 0.12);
   padding: 2px 7px;
   border-radius: var(--radius-xs);
-  border: 1px solid rgba(219, 82, 39, 0.22);
+  border: 1px solid rgb(var(--accent-rgb) / 0.22);
   font-family: var(--font-mono);
   font-size: 0.76rem;
 }
@@ -118,10 +118,10 @@
 }
 
 .cv-ro-metric-cell {
-  background: rgba(10, 22, 36, 0.72);
+  background: rgb(var(--surface-rgb) / 0.72);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(118, 130, 142, 0.16);
+  border: 1px solid rgb(var(--line-rgb) / 0.16);
   border-radius: var(--radius-md);
   padding: 16px 20px;
   display: flex;
@@ -129,7 +129,7 @@
   align-items: center;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 8px 24px -8px rgba(10, 12, 18, 0.5);
+  box-shadow: 0 8px 24px -8px rgb(var(--shadow-rgb) / 0.5);
   transition: all var(--duration-fast) var(--ease-default);
 }
 
@@ -140,15 +140,15 @@
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(2, 54, 97, 0.3) 0%, transparent 100%);
+  background: linear-gradient(90deg, rgb(var(--brand-rgb) / 0.3) 0%, transparent 100%);
   pointer-events: none;
 }
 
 .cv-ro-metric-cell:hover {
-  border-color: rgba(2, 54, 97, 0.45);
-  background: rgba(14, 32, 52, 0.85);
+  border-color: rgb(var(--brand-rgb) / 0.45);
+  background: rgb(var(--surface-rgb) / 0.85);
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px -8px rgba(10, 12, 18, 0.6), 0 0 18px rgba(2, 54, 97, 0.2);
+  box-shadow: 0 12px 28px -8px rgb(var(--shadow-rgb) / 0.6), 0 0 18px rgb(var(--brand-rgb) / 0.2);
 }
 
 .cv-ro-metric-cell__label {
@@ -160,13 +160,13 @@
 }
 
 .cv-ro-metric-cell__label svg {
-  color: #9AA9B8;
+  color: var(--text-secondary);
 }
 
 .cv-ro-metric-cell__value {
   font-size: 1.45rem;
   font-weight: 700;
-  color: #FFFFFF;
+  color: var(--text-strong);
   font-family: var(--font-mono);
   letter-spacing: -0.02em;
 }
@@ -179,10 +179,10 @@
 }
 
 .cv-ro-card {
-  background: rgba(10, 22, 36, 0.72);
+  background: rgb(var(--surface-rgb) / 0.72);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(118, 130, 142, 0.16);
+  border: 1px solid rgb(var(--line-rgb) / 0.16);
   border-radius: var(--radius-md);
   padding: 22px 24px;
   display: flex;
@@ -190,7 +190,7 @@
   gap: 16px;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 12px 28px -10px rgba(10, 12, 18, 0.6);
+  box-shadow: 0 12px 28px -10px rgb(var(--shadow-rgb) / 0.6);
 }
 
 /* Metallic specular top highlight on cards */
@@ -201,7 +201,7 @@
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(2, 54, 97, 0.35) 0%, rgba(118, 130, 142, 0.15) 50%, rgba(219, 82, 39, 0.25) 100%);
+  background: linear-gradient(90deg, rgb(var(--brand-rgb) / 0.35) 0%, rgb(var(--line-rgb) / 0.15) 50%, rgb(var(--accent-rgb) / 0.25) 100%);
   pointer-events: none;
 }
 
@@ -218,7 +218,7 @@
 .cv-ro-card__title {
   font-size: 1rem;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--text-strong);
   letter-spacing: -0.01em;
 }
 
@@ -252,7 +252,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 500;
-  color: #FFFFFF;
+  color: var(--text-strong);
 }
 
 .cv-ro-lang-item__dot {
@@ -273,10 +273,10 @@
 .cv-ro-lang-track {
   width: 100%;
   height: 6px;
-  background-color: rgba(14, 32, 52, 0.8);
+  background-color: rgb(var(--surface-rgb) / 0.8);
   border-radius: 3px;
   overflow: hidden;
-  border: 1px solid rgba(118, 130, 142, 0.14);
+  border: 1px solid rgb(var(--line-rgb) / 0.14);
 }
 
 .cv-ro-lang-fill {
@@ -289,7 +289,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border-top: 1px solid rgba(118, 130, 142, 0.14);
+  border-top: 1px solid rgb(var(--line-rgb) / 0.14);
   padding-top: 14px;
 }
 
@@ -310,17 +310,17 @@
 .cv-ro-tech-tag {
   font-size: 0.76rem;
   font-weight: 500;
-  color: #9AA9B8;
-  background-color: rgba(14, 32, 52, 0.75);
-  border: 1px solid rgba(118, 130, 142, 0.22);
+  color: var(--text-secondary);
+  background-color: rgb(var(--surface-rgb) / 0.75);
+  border: 1px solid rgb(var(--line-rgb) / 0.22);
   padding: 3px 10px;
   border-radius: var(--radius-xs);
   transition: border-color var(--duration-fast) var(--ease-default);
 }
 
 .cv-ro-tech-tag:hover {
-  border-color: rgba(2, 54, 97, 0.5);
-  color: #FFFFFF;
+  border-color: rgb(var(--brand-rgb) / 0.5);
+  color: var(--text-strong);
 }
 
 /* Architecture Digest */
@@ -337,7 +337,7 @@
 }
 
 .cv-ro-arch-para strong {
-  color: #FFFFFF;
+  color: var(--text-strong);
 }
 
 .cv-ro-arch-points {
@@ -352,16 +352,16 @@
   color: var(--text-secondary);
   line-height: 1.5;
   padding-left: 14px;
-  border-left: 2px solid rgba(2, 54, 97, 0.4);
+  border-left: 2px solid rgb(var(--brand-rgb) / 0.4);
 }
 
 .cv-ro-arch-points li strong {
-  color: #FFFFFF;
+  color: var(--text-strong);
 }
 
 .cv-ro-arch-points li code {
-  color: #9AA9B8;
-  background: rgba(2, 54, 97, 0.25);
+  color: var(--text-secondary);
+  background: rgb(var(--brand-rgb) / 0.25);
   padding: 1px 6px;
   border-radius: var(--radius-xs);
   font-size: 0.78rem;
@@ -371,10 +371,10 @@
   display: inline-flex;
   align-items: center;
   padding: 8px 12px;
-  background: rgba(2, 54, 97, 0.2);
-  border: 1px solid rgba(2, 54, 97, 0.3);
+  background: rgb(var(--brand-rgb) / 0.2);
+  border: 1px solid rgb(var(--brand-rgb) / 0.3);
   border-radius: var(--radius-xs);
-  color: #9AA9B8;
+  color: var(--text-secondary);
   font-size: 0.76rem;
   font-weight: 500;
 }
@@ -392,18 +392,18 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 16px;
-  background: rgba(10, 22, 36, 0.65);
-  border: 1px solid rgba(118, 130, 142, 0.14);
+  background: rgb(var(--surface-rgb) / 0.65);
+  border: 1px solid rgb(var(--line-rgb) / 0.14);
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-default);
 }
 
 .cv-ro-file-row:hover {
-  background: rgba(14, 32, 52, 0.85);
-  border-color: rgba(2, 54, 97, 0.45);
+  background: rgb(var(--surface-rgb) / 0.85);
+  border-color: rgb(var(--brand-rgb) / 0.45);
   transform: translateX(3px);
-  box-shadow: 0 4px 16px rgba(10, 12, 18, 0.4), 0 0 12px rgba(2, 54, 97, 0.15);
+  box-shadow: 0 4px 16px rgb(var(--shadow-rgb) / 0.4), 0 0 12px rgb(var(--brand-rgb) / 0.15);
 }
 
 .cv-ro-file-row__title {
@@ -414,12 +414,12 @@
 }
 
 .cv-ro-file-row__icon {
-  color: #9AA9B8;
+  color: var(--text-secondary);
   flex-shrink: 0;
 }
 
 .cv-ro-file-row__title code {
-  color: #FFFFFF;
+  color: var(--text-strong);
   font-family: var(--font-mono);
   font-size: 0.82rem;
   font-weight: 500;
@@ -429,8 +429,8 @@
   font-size: 0.7rem;
   font-weight: 500;
   color: var(--text-secondary);
-  background-color: rgba(14, 32, 52, 0.7);
-  border: 1px solid rgba(118, 130, 142, 0.2);
+  background-color: rgb(var(--surface-rgb) / 0.7);
+  border: 1px solid rgb(var(--line-rgb) / 0.2);
   padding: 2px 7px;
   border-radius: var(--radius-xs);
 }
@@ -448,7 +448,7 @@
   align-items: center;
   gap: 5px;
   font-size: 0.78rem;
-  color: #DB5227;
+  color: var(--primary);
   font-weight: 500;
   opacity: 0.85;
   transition: all var(--duration-fast) var(--ease-default);
@@ -473,17 +473,17 @@
   gap: 14px;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: rgba(10, 22, 36, 0.6);
-  border: 1px solid rgba(118, 130, 142, 0.14);
+  background: rgb(var(--surface-rgb) / 0.6);
+  border: 1px solid rgb(var(--line-rgb) / 0.14);
   transition: border-color var(--duration-fast) var(--ease-default);
 }
 
 .cv-ro-timeline__item:hover {
-  border-color: rgba(2, 54, 97, 0.35);
+  border-color: rgb(var(--brand-rgb) / 0.35);
 }
 
 .cv-ro-timeline__point {
-  color: #DB5227;
+  color: var(--primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -491,8 +491,8 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: rgba(219, 82, 39, 0.12);
-  border: 1px solid rgba(219, 82, 39, 0.25);
+  background: rgb(var(--accent-rgb) / 0.12);
+  border: 1px solid rgb(var(--accent-rgb) / 0.25);
 }
 
 .cv-ro-timeline__content {
@@ -516,15 +516,15 @@
 .cv-repo-not-found {
   text-align: center;
   padding: 60px 24px;
-  background: rgba(10, 22, 36, 0.72);
-  border: 1px solid rgba(118, 130, 142, 0.16);
+  background: rgb(var(--surface-rgb) / 0.72);
+  border: 1px solid rgb(var(--line-rgb) / 0.16);
   border-radius: var(--radius-md);
   margin: 40px auto;
   max-width: 500px;
 }
 
 .cv-repo-not-found h2 {
-  color: #FFFFFF;
+  color: var(--text-strong);
   margin-bottom: 12px;
 }
 
@@ -552,7 +552,7 @@
   background: var(--bg-surface);
   border-color: var(--border-default);
   color: var(--text-primary);
-  box-shadow: 0 8px 24px rgba(35, 54, 78, .08);
+  box-shadow: 0 8px 24px rgb(var(--surface-rgb) / .08);
 }
 :root[data-color-mode="light"] .cv-ro-name,
 :root[data-color-mode="light"] .cv-ro-card__title { color: var(--text-primary); }

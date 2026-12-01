@@ -16,9 +16,6 @@ import {
   ShieldAlert,
   Zap,
   Sparkles,
-  Code2,
-  GitBranch,
-  Workflow,
 } from 'lucide-react';
 import SearchInput from '../components/SearchInput';
 import Button from '../components/Button';
@@ -26,7 +23,6 @@ import LoadingState from '../components/LoadingState';
 import ErrorState from '../components/ErrorState';
 import ExplanationCard from '../components/ExplanationCard';
 import ImpactReport from '../components/ImpactReport';
-import FileFlowDiagrams from '../components/FileFlowDiagrams';
 import {
   getRepositoryById,
   getFileTree,
@@ -102,10 +98,9 @@ export default function ExplorerPage() {
   const [showHiddenFiles, setShowHiddenFiles] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [editorTheme, setEditorTheme] = useState(() => localStorage.getItem('codeverse_editor_theme') || 'dark-plus');
+  const [editorTheme, setEditorTheme] = useState(() => localStorage.getItem('codeverse_editor_theme') || 'github-light');
 
   const [currentFileContent, setCurrentFileContent] = useState('');
-  const [fileView, setFileView] = useState('code');
   const [fileContentLoading, setFileContentLoading] = useState(false);
   const [fileContentError, setFileContentError] = useState('');
   const [currentFileDetails, setCurrentFileDetails] = useState(null);
@@ -183,7 +178,6 @@ export default function ExplorerPage() {
     async function loadFileDetails() {
       setCurrentFileContent('');
       setCurrentFileDetails(null);
-      setFileView('code');
       setFileContentError('');
       setFileContentLoading(true);
       try {
@@ -468,11 +462,6 @@ export default function ExplorerPage() {
             </div>
 
             <div className="cv-code-head__actions">
-              <div className="cv-file-view-tabs" role="tablist" aria-label="File view">
-                <button type="button" role="tab" aria-selected={fileView === 'code'} className={fileView === 'code' ? 'is-active' : ''} onClick={() => setFileView('code')}><Code2 size={14} /> Code</button>
-                <button type="button" role="tab" aria-selected={fileView === 'control'} className={fileView === 'control' ? 'is-active' : ''} onClick={() => setFileView('control')}><Workflow size={14} /> Control flow</button>
-                <button type="button" role="tab" aria-selected={fileView === 'data'} className={fileView === 'data' ? 'is-active' : ''} onClick={() => setFileView('data')}><GitBranch size={14} /> Data flow</button>
-              </div>
               <div className="cv-code-head__tools">
           <Button
                   variant="secondary"
@@ -506,11 +495,11 @@ export default function ExplorerPage() {
               </div>
               <label className="cv-editor-theme-control" title="Choose the colours used to show the code">
                 <span className="cv-editor-theme-control__label">Theme</span>
-                <select aria-label="Theme" value={editorTheme} onChange={(e) => setEditorTheme(e.target.value)}>
-                  <option value="dark-plus">Dark (default)</option>
+                <select aria-label="Editor theme" value={editorTheme} onChange={(e) => setEditorTheme(e.target.value)}>
+                  <option value="github-light">GitHub Light (default)</option>
+                  <option value="dark-plus">Dark+</option>
                   <option value="monokai">Monokai</option>
                   <option value="dracula">Dracula</option>
-                  <option value="github-light">Light</option>
                 </select>
               </label>
               <button
@@ -525,8 +514,7 @@ export default function ExplorerPage() {
             </div>
           </div>
 
-          {fileView === 'code' ? (
-            <div className="cv-code-viewport">
+          <div className="cv-code-viewport">
               {fileContentLoading ? <div className="cv-file-content-state">Loading source code…</div> : fileContentError ? <div className="cv-file-content-state cv-file-content-state--error">Unable to load source: {fileContentError}</div> : currentFileContent ? <>
                 <div className="cv-code-line-numbers" aria-hidden="true">
                   {codeLines.map((_, i) => <span key={i}>{i + 1}</span>)}
@@ -537,8 +525,7 @@ export default function ExplorerPage() {
                   return <span id={`cv-source-line-${lineNumber}`} key={lineNumber} className={isCitationLine ? 'cv-source-line cv-source-line--citation' : 'cv-source-line'}>{highlightLine(line)}{'\n'}</span>;
                 })}</code></pre>
               </> : <div className="cv-file-content-state">No source content is available for this file.</div>}
-            </div>
-          ) : <FileFlowDiagrams filePath={selectedFileId} source={currentFileContent} mode={fileView} />}
+          </div>
 
           <div className="cv-code-footer-banner">
             <span>

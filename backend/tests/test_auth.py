@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from app.core import security
 from app.db.session import SessionLocal
 from app.main import app
-from app.models import User
+from app.models import Repository, User
 from tests.conftest import FakeQueue, api_client
 
 
@@ -165,4 +165,16 @@ async def test_users_cannot_see_or_touch_each_others_repos(db, make_user, git_re
         theirs = (await b.post("/repos", json={"url": str(git_repo)})).json()["id"]      # same repo, separate copy
         assert theirs != mine
         assert [r["id"] for r in (await b.get("/repos")).json()] == [theirs]
+        assert (await a.delete(f"/repos/{mine}")).status_code == 409
+        # The fake queue records jobs but never runs them. Model completed indexing
+        # before testing who can delete a repository.
+        async with SessionLocal() as session:
+            repo = await session.get(Repository, mine)
+            repo.status = "ready"
+            await session.commit()
+        assert (await b.delete(f"/repos/{mine}")).status_code == 404
+        assert (await a.get(f"/repos/{mine}")).status_code == 200
+        assert (await a.delete(f"/repos/{mine}")).status_code == 204
+        assert (await a.get(f"/repos/{mine}")).status_code == 404
+        assert (await b.get(f"/repos/{theirs}")).status_code == 200
         assert len(app.state.queue.jobs) == 2

@@ -1,21 +1,20 @@
 /* ===================================================
-   CODEVERSE Codebase Edge Styles — Dark Aurora Theme
+   CODEVERSE Codebase Edge Styles
    =================================================== */
 
 .cv-graph-edge {
   transition: stroke 180ms ease, stroke-width 180ms ease, opacity 180ms ease;
 }
 
-/* Inactive edge: Subtle Dark Aurora Blue */
+/* Unselected dependencies still need to be visible on the canvas. */
 .cv-graph-edge--inactive {
-  stroke: rgba(118, 130, 142, 0.25) !important;
+  stroke: var(--cv-graph-edge) !important;
   stroke-width: 1.4px !important;
-  opacity: 0.65;
 }
 
-/* Active edge: Warm Amber (#DB5227) with smooth flowing animation */
+/* Active edges have a stronger stroke and motion. */
 .cv-graph-edge--active {
-  stroke: #DB5227 !important;
+  stroke: var(--primary) !important;
   stroke-width: 2.2px !important;
   opacity: 1 !important;
   stroke-dasharray: 6 4;
@@ -23,7 +22,7 @@
 }
 
 .cv-graph-edge--incoming {
-  stroke: #9AA9B8 !important;
+  stroke: var(--text-secondary) !important;
   stroke-width: 2px !important;
 }
 
@@ -38,18 +37,18 @@
 
 /* Floating Edge Label Pill */
 .cv-graph-edge-label {
-  background-color: rgba(14, 32, 52, 0.92);
+  background-color: rgb(var(--surface-rgb) / 0.92);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(118, 130, 142, 0.3);
+  border: 1px solid rgb(var(--line-rgb) / 0.3);
   border-radius: var(--radius-xs);
-  color: #FFFFFF;
+  color: var(--text-strong);
   font-family: var(--font-sans);
   font-size: 0.8rem;
   padding: 2px 7px;
   line-height: 1.4;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(10, 12, 18, 0.8), 0 0 8px rgba(2, 54, 97, 0.2);
+  box-shadow: 0 4px 12px rgb(var(--shadow-rgb) / 0.8), 0 0 8px rgb(var(--brand-rgb) / 0.2);
   user-select: none;
   animation: cvFadeIn 180ms ease;
 }

@@ -8,17 +8,17 @@
 .cv-search__icon {
   position: absolute;
   left: 10px;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   pointer-events: none;
 }
 
 .cv-search__input {
   width: 100%;
   padding: 6px 28px 6px 32px;
-  background-color: #080F18;
-  border: 1px solid rgba(118, 130, 142, 0.22);
+  background-color: var(--bg-input);
+  border: 1px solid rgb(var(--line-rgb) / 0.22);
   border-radius: var(--radius-sm);
-  color: #FFFFFF;
+  color: var(--text-strong);
   font-size: 0.82rem;
   font-family: var(--font-sans);
   height: 32px;
@@ -26,8 +26,8 @@
 }
 
 .cv-search__input:focus {
-  border-color: #76828E;
-  box-shadow: 0 0 12px rgba(2, 54, 97, 0.35);
+  border-color: var(--text-muted);
+  box-shadow: 0 0 12px rgb(var(--brand-rgb) / 0.35);
   outline: none;
 }
 
@@ -35,7 +35,7 @@
   position: absolute;
   right: 8px;
   padding: 3px;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -44,6 +44,6 @@
 }
 
 .cv-search__clear:hover {
-  color: #DB5227;
-  background-color: rgba(219, 82, 39, 0.15);
+  color: var(--primary);
+  background-color: rgb(var(--accent-rgb) / 0.15);
 }

@@ -3,10 +3,10 @@
    =================================================== */
 
 .cv-repo-card {
-  background: linear-gradient(180deg, rgba(14, 32, 52, 0.70) 0%, rgba(10, 22, 36, 0.88) 100%);
+  background: linear-gradient(180deg, rgb(var(--surface-rgb) / 0.70) 0%, rgb(var(--surface-rgb) / 0.88) 100%);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(118, 130, 142, 0.20);
+  border: 1px solid rgb(var(--line-rgb) / 0.20);
   border-radius: var(--radius-md);
   padding: 18px 20px;
   display: flex;
@@ -17,13 +17,13 @@
   transition: all var(--duration-fast) var(--ease-default);
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 18px rgba(10, 12, 18, 0.6);
+  box-shadow: 0 4px 18px rgb(var(--shadow-rgb) / 0.6);
 }
 
 .cv-repo-card:hover {
-  background: linear-gradient(180deg, rgba(20, 32, 50, 0.80) 0%, rgba(12, 20, 34, 0.92) 100%);
-  border-color: rgba(2, 54, 97, 0.55);
-  box-shadow: 0 8px 26px rgba(10, 12, 18, 0.8), 0 0 18px rgba(2, 54, 97, 0.24);
+  background: var(--gradient-card);
+  border-color: rgb(var(--brand-rgb) / 0.55);
+  box-shadow: 0 8px 26px rgb(var(--shadow-rgb) / 0.8), 0 0 18px rgb(var(--brand-rgb) / 0.24);
   transform: translateY(-1.5px);
 }
 
@@ -46,21 +46,21 @@
 
 .cv-repo-card__owner {
   font-size: 0.74rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   font-family: var(--font-mono);
 }
 
 .cv-repo-card__name {
   font-size: 1rem;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--text-strong);
   letter-spacing: -0.01em;
   margin-top: 1px;
 }
 
 .cv-repo-card__desc {
   font-size: 0.82rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   line-height: 1.45;
   margin: 0;
   display: -webkit-box;
@@ -74,9 +74,9 @@
   align-items: center;
   justify-content: space-between;
   padding-top: 10px;
-  border-top: 1px solid rgba(118, 130, 142, 0.14);
+  border-top: 1px solid rgb(var(--line-rgb) / 0.14);
   font-size: 0.74rem;
-  color: #B9C2CB;
+  color: var(--text-secondary);
 }
 
 .cv-repo-card__lang {
@@ -84,7 +84,7 @@
   align-items: center;
   gap: 6px;
   font-weight: 500;
-  color: #E2E8F0;
+  color: var(--text-strong);
 }
 
 .cv-repo-card__lang-color {
@@ -106,7 +106,7 @@
 }
 
 .cv-repo-card__arrow {
-  color: #DB5227;
+  color: var(--primary);
   opacity: 0.8;
   transition: all var(--duration-fast) var(--ease-default);
 }

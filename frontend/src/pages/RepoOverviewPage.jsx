@@ -368,7 +368,7 @@ export default function RepoOverviewPage() {
             )}
 
             {repo.summary?.how_to_run && repo.summary.how_to_run !== 'n/a' && (
-              <div style={{ marginTop: '0.875rem', padding: '0.75rem', background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--cv-radius-sm)', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div style={{ marginTop: '0.875rem', padding: '0.75rem', background: 'var(--bg-surface-hover)', borderRadius: 'var(--cv-radius-sm)', border: '1px solid var(--border-subtle)' }}>
                 <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--cv-text-muted)', display: 'block', marginBottom: '0.25rem' }}>
                   How to run it:
                 </span>

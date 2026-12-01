@@ -15,16 +15,16 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 2px solid rgba(118, 130, 142, 0.22);
-  border-top-color: #76828E;
-  border-right-color: #DB5227;
+  border: 2px solid rgb(var(--line-rgb) / 0.22);
+  border-top-color: var(--text-muted);
+  border-right-color: var(--primary);
   animation: cv-spin 0.8s linear infinite;
-  box-shadow: 0 0 14px rgba(2, 54, 97, 0.35);
+  box-shadow: 0 0 14px rgb(var(--brand-rgb) / 0.35);
 }
 
 .cv-loading__message {
   font-size: 0.84rem;
-  color: #A9B4BF;
+  color: var(--text-secondary);
   font-family: var(--font-mono);
 }
 
