@@ -287,6 +287,28 @@
 }
 
 @media (max-width: 640px) {
+  .cv-topbar__left,
+  .cv-topbar__breadcrumbs,
+  .cv-topbar__crumb-item:last-child {
+    min-width: 0;
+  }
+
+  .cv-topbar__right,
+  .cv-topbar__menu-toggle {
+    flex-shrink: 0;
+  }
+
+  .cv-topbar__crumb-item:not(:last-child),
+  .cv-topbar__crumb-sep {
+    display: none;
+  }
+
+  .cv-topbar__crumb-current {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .cv-topbar__user-info {
     display: none;
   }

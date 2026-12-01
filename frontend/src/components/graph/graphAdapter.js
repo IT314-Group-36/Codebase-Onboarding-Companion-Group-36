@@ -152,7 +152,8 @@ export function normalizeGraphData(raw) {
   let rawNodes;
   let rawEdges;
   let rawStats;
-  const entryPaths = (raw.entry_points || raw.data?.entry_points || []).map((entry) => String(entry.path || entry));
+  const entryPaths = (raw.entryPoints ?? raw.entry_points ?? raw.data?.entry_points ?? [])
+    .map((entry) => String(entry.path || entry));
   const modulePayload = raw.modules || raw.data?.modules || [];
   const moduleByPath = new Map(
     (Array.isArray(modulePayload) ? modulePayload : [])
