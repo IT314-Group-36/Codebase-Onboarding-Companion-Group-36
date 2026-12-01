@@ -49,7 +49,7 @@ jobs:
           with create_engine(os.environ["DATABASE_URL"]).connect() as conn:
               conn.execute(text("SELECT 1"))
           PY
-      - run: uv run --locked pytest -ra
+      - run: uv run --locked pytest -ra -o faulthandler_timeout=60
 
   frontend:
     name: Frontend checks
