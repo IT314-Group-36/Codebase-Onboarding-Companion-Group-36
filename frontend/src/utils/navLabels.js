@@ -5,6 +5,7 @@ export const NAV = {
   connect: 'Connect a repo',
   overview: 'Overview',
   explore: 'Explore code',
+  featureExplorer: 'Feature Explorer',
   deps: 'Dependency Map',
   ask: 'Ask a question',
   tasks: 'Tasks',
@@ -16,6 +17,7 @@ export const NAV = {
 export const SECTION_LABEL = {
   repository: NAV.overview,
   explorer: NAV.explore,
+  'feature-explorer': NAV.featureExplorer,
   dependencies: NAV.deps,
   qa: NAV.ask,
   onboarding: NAV.tasks,

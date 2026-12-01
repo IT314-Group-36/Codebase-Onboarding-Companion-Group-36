@@ -15,6 +15,7 @@ import {
   ExternalLink,
   History,
   Compass,
+  Route as RouteIcon,
 } from 'lucide-react';
 import { getRepositories } from '../services/api';
 import { NAV } from '../utils/navLabels';
@@ -47,7 +48,7 @@ export default function Sidebar({
   }, [location.pathname]);
 
   const urlRepoId = location.pathname.match(
-    /\/(?:repository|explorer|dependencies|onboarding|qa|history)\/([^/?]+)/
+    /\/(?:repository|explorer|feature-explorer|dependencies|onboarding|qa|history)\/([^/?]+)/
   )?.[1];
   let lastRepoId = null;
   try {
@@ -77,6 +78,7 @@ export default function Sidebar({
     { to: '/connect', label: NAV.connect, icon: <GitBranch size={18} strokeWidth={1.8} /> },
     { to: repoLink('repository'), label: NAV.overview, icon: <Compass size={18} strokeWidth={1.8} /> },
     { to: repoLink('explorer'), label: NAV.explore, icon: <FolderTree size={18} strokeWidth={1.8} /> },
+    { to: repoLink('feature-explorer'), label: NAV.featureExplorer, icon: <RouteIcon size={18} strokeWidth={1.8} /> },
     { to: repoLink('dependencies'), label: NAV.deps, icon: <Boxes size={18} strokeWidth={1.8} /> },
     { to: repoLink('qa'), label: NAV.ask, icon: <MessageSquare size={18} strokeWidth={1.8} /> },
     { to: repoLink('onboarding'), label: NAV.tasks, icon: <CheckSquare size={18} strokeWidth={1.8} /> },

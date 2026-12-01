@@ -20,6 +20,7 @@ from app.core.request_limits import RequestBodyLimitMiddleware
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.session import engine
 from app.services.jobs import InProcessQueue, recover_interrupted_jobs
+from app.features.feature_explorer import router as feature_explorer_router
 
 logging.basicConfig(level=logging.INFO)
 
@@ -55,7 +56,7 @@ app.include_router(history_router)
 app.include_router(repos_router)
 app.include_router(tasks_router)
 app.include_router(managed_tasks_router)
-
+app.include_router(feature_explorer_router)
 
 @app.get("/health")
 async def health():
