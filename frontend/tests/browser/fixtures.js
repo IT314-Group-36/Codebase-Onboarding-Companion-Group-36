@@ -21,6 +21,7 @@ export const task = {
 };
 
 const defaultResponses = {
+  'GET /api/health': { status: 'ok' },
   'GET /api/auth/me': user,
   'GET /api/auth/config': { github_login_enabled: true },
   'GET /api/repos': [repo],
