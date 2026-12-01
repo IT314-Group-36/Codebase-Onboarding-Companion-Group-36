@@ -83,8 +83,6 @@ const COMPLEXITY_TEXT = { high: 'Complex Â· take your time', medium: 'Moderate Â
 export default function ExplorerPage() {
   const { repoId } = useParams();
   const [searchParams] = useSearchParams();
-  const targetLine = Number(searchParams.get('line')) || null;
-  const targetEndLine = Number(searchParams.get('end')) || targetLine;
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -92,6 +90,9 @@ export default function ExplorerPage() {
   const [repo, setRepo] = useState(null);
   const [tree, setTree] = useState([]);
   const [selectedFileId, setSelectedFileId] = useState('');
+  const targetLine = selectedFileId === searchParams.get('file') && Number(searchParams.get('line')) > 0
+    ? Number(searchParams.get('line')) : null;
+  const targetEndLine = Number(searchParams.get('end')) || targetLine;
   const [expandedFolders, setExpandedFolders] = useState(new Set());
   const [treeSearch, setTreeSearch] = useState('');
   const [detailsPanelOpen, setDetailsPanelOpen] = useState(false);
@@ -371,6 +372,7 @@ export default function ExplorerPage() {
                     role="treeitem"
                     tabIndex={0}
                     aria-expanded={isFolder ? isExpanded : undefined}
+                    aria-selected={isFolder ? undefined : isSelected}
                     onClick={() => {
                       if (isFolder) {
                         toggleFolder(node.id);
