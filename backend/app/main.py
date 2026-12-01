@@ -19,8 +19,8 @@ from app.core.config import get_settings
 from app.core.request_limits import RequestBodyLimitMiddleware
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.session import engine
-from app.services.jobs import InProcessQueue, recover_interrupted_jobs
 from app.features.feature_explorer import router as feature_explorer_router
+from app.services.jobs import InProcessQueue, recover_interrupted_jobs
 
 logging.basicConfig(level=logging.INFO)
 

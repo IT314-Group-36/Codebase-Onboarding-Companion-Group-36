@@ -1,7 +1,8 @@
 """Add feature_walkthroughs table for Interactive Feature Explorer."""
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "0011_feature_walkthroughs"
 down_revision = "0010_task_duration_range"

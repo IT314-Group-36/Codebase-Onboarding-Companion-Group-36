@@ -1,5 +1,5 @@
 """Unit and API tests for Interactive Feature Explorer."""
-from app.features.feature_explorer.service import _LLMStep, _ground_steps
+from app.features.feature_explorer.service import _ground_steps, _LLMStep
 from app.features.feature_explorer.trace_engine import (
     TraceContext,
     TracedUnit,
