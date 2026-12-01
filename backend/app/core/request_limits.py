@@ -27,12 +27,10 @@ class RequestBodyLimitMiddleware:
 
         chunks = []
         body_size = 0
-        disconnected = False
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
-                disconnected = True
-                break
+                return
             chunk = message.get("body", b"")
             body_size += len(chunk)
             if body_size > self.max_body_bytes:
@@ -50,9 +48,8 @@ class RequestBodyLimitMiddleware:
             if not delivered:
                 delivered = True
                 return {"type": "http.request", "body": pending, "more_body": False}
-            if disconnected:
-                return {"type": "http.disconnect"}
-            return {"type": "http.request", "body": b"", "more_body": False}
+            # Streaming responses also use receive() to wait for a client disconnect.
+            return await receive()
 
         await self.app(scope, replay_body, send)
 

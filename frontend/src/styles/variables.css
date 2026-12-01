@@ -1,6 +1,5 @@
 /* CODEVERSE design tokens.
-   Green accents, near-black dark surfaces, and mint-white light surfaces.
-   Components read these tokens; none should hard-code a colour.
+   Green accents and mint-white surfaces for the app's fixed palette.
    Legacy names (--cv-*, --bg-*) are aliased at the bottom so old CSS keeps working. */
 
 /* Fixed Lunexa inspired palette: deep teal, warm white, and soft neutrals. */
@@ -37,7 +36,7 @@
   --text-strong: #17332f;
   --text-primary: #263d39;
   --text-secondary: #566d68;
-  --text-muted: #788a85;
+  --text-muted: #5f746e;
   --text-inverse: #ffffff;
   --on-primary: #ffffff;
 
@@ -81,6 +80,7 @@
   --cv-graph-bg: #f1f5f1;
   --cv-graph-grid: rgb(44 83 75 / 0.13);
   --cv-graph-panel: rgb(255 255 255 / 0.96);
+  --cv-graph-edge: #78908a;
 }
 
 :root {

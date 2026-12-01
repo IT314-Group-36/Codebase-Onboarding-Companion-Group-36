@@ -1,15 +1,9 @@
-/* CODEVERSE theme layer. Loads after page CSS, reads only tokens from variables.css,
-   so dark and light share one set of rules. Selectors start with "html" to win cascade ties. */
+/* Shared rules for the fixed Lunexa palette in variables.css. */
 
-/* ---------- Page + smooth theme switch ---------- */
+/* ---------- Page ---------- */
 html body { background: var(--bg-main); color: var(--text-primary); }
 html body .cv-app-shell { background: var(--page-bg); background-attachment: fixed; }
 html body .cv-app-shell__content { padding: 0 32px 56px; }
-html.cv-theme-switching *,
-html.cv-theme-switching *::before,
-html.cv-theme-switching *::after {
-  transition: background-color 320ms ease, border-color 320ms ease, color 320ms ease, box-shadow 320ms ease !important;
-}
 
 /* ---------- Type: display face for headings ---------- */
 html h1, html h2, html h3,
@@ -78,7 +72,7 @@ html .cv-topbar__profile-btn, html .cv-topbar__user-btn {
 }
 html .cv-topbar__dropdown { background: var(--bg-elevated); border: 1px solid var(--border-default); box-shadow: var(--shadow-lg); border-radius: var(--radius-lg); }
 
-/* ---------- Buttons: one brand gradient, readable in both modes ---------- */
+/* ---------- Buttons ---------- */
 html .cv-btn { border-radius: var(--radius-full); font-weight: 600; transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-normal) var(--ease-default), background var(--duration-fast) ease, border-color var(--duration-fast) ease; }
 html .cv-btn:active:not(:disabled) { transform: scale(0.97); }
 html .cv-btn--primary {
@@ -187,8 +181,8 @@ html body .cv-history-toolbar,
 html body .cv-ro-header,
 html body .cv-ro-card,
 html body .cv-connect-card,
-html body .cv-onboarding-hero,
-html body .cv-onboarding-progress,
+html body .cv-onboarding-header,
+html body .cv-onboarding-progress-card,
 html body .cv-explorer-tree-pane,
 html body .cv-explorer-details-pane,
 html body .cv-file-intro,
@@ -201,8 +195,8 @@ html body .cv-need-repo__icon {
   border-color: var(--border-default);
 }
 html body .cv-history-card,
-html body .cv-onboarding-hero,
-html body .cv-onboarding-progress,
+html body .cv-onboarding-header,
+html body .cv-onboarding-progress-card,
 html body .cv-connect-card { background: var(--gradient-card); }
 html body .cv-history-subtitle,
 html body .cv-history-toolbar label,
@@ -219,7 +213,6 @@ html body .cv-history-refresh { background: var(--bg-secondary); color: var(--te
 html body .cv-history-error { background: var(--status-error-subtle); color: var(--text-primary); }
 html body .cv-repo-card:hover { background: var(--gradient-card); }
 html body .cv-node-card--selected { background: var(--bg-elevated) !important; color: var(--text-primary); }
-html body select, html body option { color-scheme: light; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) { html .cv-dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

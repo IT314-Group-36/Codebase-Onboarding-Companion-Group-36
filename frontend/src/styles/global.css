@@ -1,6 +1,6 @@
 /* ===================================================
    CODEVERSE — Clean Global Styles & Reset
-   Dark Aurora Foundation
+   Lunexa Foundation
    =================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
@@ -78,7 +78,6 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus {
   border-color: var(--border-focus);
   box-shadow: 0 0 0 4px rgb(var(--brand-rgb) / 0.18);
-  outline: none;
 }
 
 input::placeholder, textarea::placeholder {
@@ -98,7 +97,7 @@ code {
   color: var(--text-strong);
 }
 
-/* Custom Scrollbar (Compact & Dark Aurora) */
+/* Compact scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

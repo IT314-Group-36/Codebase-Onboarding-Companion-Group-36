@@ -1,6 +1,6 @@
 /* ===================================================
    CODEVERSE Codebase Graph Workspace & React Flow Canvas
-   Dark Aurora Theme
+   Lunexa Theme
    =================================================== */
 
 .cv-graph-wrapper {
@@ -18,7 +18,7 @@
   background-color: var(--cv-graph-bg, var(--bg-main)) !important;
 }
 
-/* Subtle Graph-Paper Grid Background with Dark Aurora ambient blue hint */
+/* Graph-paper background */
 .cv-graph-grid-bg {
   background-color: var(--cv-graph-bg, var(--bg-main));
 }
@@ -27,14 +27,14 @@
   stroke: var(--cv-graph-grid, rgb(var(--brand-rgb) / 0.16));
 }
 
-/* MiniMap Styled to Match Dark Aurora Palette */
+/* Minimap */
 .cv-graph-minimap {
   background-color: var(--cv-graph-panel, rgb(var(--surface-rgb) / 0.92)) !important;
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
   border: 1px solid rgb(var(--line-rgb) / 0.22) !important;
   border-radius: var(--radius-sm) !important;
-  box-shadow: 0 8px 24px rgb(var(--shadow-rgb) / 0.8) !important;
+  box-shadow: var(--shadow-md) !important;
   bottom: 16px !important;
   left: 16px !important;
   width: 156px !important;
@@ -42,7 +42,7 @@
 }
 
 .cv-graph-minimap .react-flow__minimap-mask {
-  fill: rgb(var(--shadow-rgb) / 0.75) !important;
+  fill: rgb(var(--shadow-rgb) / 0.16) !important;
   stroke: var(--primary) !important;
   stroke-width: 1.5px !important;
 }
@@ -52,7 +52,7 @@
   transition: opacity 220ms ease, transform 220ms ease;
 }
 
-/* React Flow node focus outline removal */
-.react-flow__node:focus {
-  outline: none !important;
+.cv-reactflow-instance .react-flow__node:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 3px;
 }
