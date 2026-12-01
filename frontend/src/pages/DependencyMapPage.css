@@ -761,3 +761,14 @@
 @media (max-height: 720px) { .cv-depmap-page { height: calc(100dvh - 150px); min-height: 460px; } }
 @media (max-width: 1100px) { .cv-depmap-header { align-items: flex-start; } .cv-depmap-header__stats { flex-wrap: wrap; justify-content: flex-end; } }
 @media (max-width: 700px) { .cv-depmap-page { height: auto; min-height: calc(100dvh - 136px); overflow: visible; } .cv-depmap-workspace { min-height: 520px; } .cv-depmap-header__stats { justify-content: flex-start; } .cv-depmap-filters { min-width: 0; flex-basis: 100%; } .cv-depmap-viewport-tools { justify-content: flex-start; } }
+
+
+/* Clearer graph hierarchy, focus states, and gentle entrance motion. */
+.cv-depmap-page { box-shadow: 0 18px 48px rgb(var(--shadow-rgb) / .12), 0 0 0 1px rgb(var(--brand-rgb) / .06); }
+.cv-depmap-workspace { background-image: radial-gradient(ellipse at 50% 0%, rgb(var(--brand-rgb) / .08), transparent 58%); }
+.cv-depmap-controls, .cv-depmap-inspector { box-shadow: 0 10px 28px rgb(var(--shadow-rgb) / .12); }
+.cv-depmap-viewport-tools button { transition: transform .16s ease, color .16s ease, background .16s ease, box-shadow .16s ease; }
+.cv-depmap-viewport-tools button:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.cv-depmap-inspector { animation: depmap-panel-in .28s ease-out both; }
+@keyframes depmap-panel-in { from { opacity: .5; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .cv-depmap-inspector, .cv-depmap-viewport-tools button { animation: none; transition: none; } }

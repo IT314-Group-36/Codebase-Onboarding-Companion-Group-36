@@ -194,3 +194,10 @@
   transform: scale(1.25);
   box-shadow: 0 0 8px rgb(var(--accent-rgb) / 0.6);
 }
+
+
+.react-flow__node-codebaseNode { animation: depmap-node-in .34s cubic-bezier(.2,.8,.2,1) both; }
+.cv-node-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease; }
+.cv-node-card:hover { transform: translateY(-2px); }
+@keyframes depmap-node-in { from { opacity: 0; transform: translateY(7px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .react-flow__node-codebaseNode, .cv-node-card { animation: none; transition: none; } }
