@@ -47,6 +47,29 @@ describe('formatBytes', () => {
     expect(formatBytes(1024 * 1024)).toBe('1.0 MB');
     expect(formatBytes(2.5 * 1024 * 1024)).toBe('2.5 MB');
   });
+
+  // ---- Boundary handling (white-box branch analysis) ----
+  it.each([null, undefined, NaN, 'abc', '', {}, Infinity, -Infinity])(
+    'returns "0 B" for invalid input %p',
+    (input) => {
+      expect(formatBytes(input)).toBe('0 B');
+    }
+  );
+
+  it.each([-1, -50, -1024, '-5'])('returns "0 B" for negative value %p', (input) => {
+    expect(formatBytes(input)).toBe('0 B');
+  });
+
+  it('coerces numeric strings to numbers', () => {
+    expect(formatBytes('512')).toBe('512 B');
+    expect(formatBytes('2048')).toBe('2.0 KB');
+  });
+
+  it('never outputs "null" or "NaN"', () => {
+    for (const v of [null, NaN, 'x', undefined]) {
+      expect(formatBytes(v)).not.toMatch(/null|NaN/);
+    }
+  });
 });
 
 // ============================================================================
@@ -191,7 +214,62 @@ describe('parseIndexingError', () => {
     expect(result.title).toBe('Indexing Failed');
     expect(result.message).toBe('Something totally unexpected');
     expect(result.isRetryable).toBe(true);
-    expect(result.technicalDetails).toBe(raw);
+    expect(result.technicalDetails).toBe('Something totally unexpected');
+  });
+
+  // ---- Sanitization of the generic fallback (no [SQL: marker) ----
+  it('does not leak the rest of a multi-line internal traceback', () => {
+    const raw = [
+      'Traceback (most recent call last):',
+      '  File "/app/app/services/indexing.py", line 88, in run',
+      '    await session.execute(stmt)',
+      'RuntimeError: worker crashed',
+    ].join('\n');
+    const result = parseIndexingError(raw);
+    expect(result.title).toBe('Indexing Failed');
+    expect(result.message).not.toMatch(/Traceback|\/app\/|indexing\.py|session\.execute/);
+    expect(result.technicalDetails || '').not.toMatch(/\/app\/|indexing\.py/);
+  });
+
+  it('masks internal server paths in the message', () => {
+    const result = parseIndexingError('Failed to read /var/www/app/secrets/config.py during run');
+    expect(result.message).not.toContain('/var/www');
+    expect(result.message).toContain('[internal-path]');
+  });
+
+  it('masks SQL statements and connection strings', () => {
+    const sql = parseIndexingError('worker error: INSERT INTO chunks (id, content) VALUES (1, \'x\')');
+    expect(sql.message).not.toMatch(/INSERT INTO|VALUES/);
+    const uri = parseIndexingError('cannot connect to postgresql://admin:hunter2@db.internal:5432/app');
+    expect(uri.message).not.toMatch(/hunter2|admin|db\.internal/);
+  });
+
+  it('masks credentials passed as key=value', () => {
+    const result = parseIndexingError('request failed token=ghp_abcdefghijklmnop');
+    expect(result.message).not.toContain('ghp_abcdefghijklmnop');
+  });
+
+  it('does not mangle relative paths or branch names', () => {
+    const result = parseIndexingError('Could not parse src/lib/utils.py');
+    expect(result.message).toBe('Could not parse src/lib/utils.py');
+  });
+
+  it('falls back to a generic message when nothing user-readable is left', () => {
+    const result = parseIndexingError('Traceback (most recent call last):\n  File "/app/x.py", line 1');
+    expect(result.message).toBe('Background indexing encountered an error in the worker process.');
+  });
+
+  it('truncates very long first lines to 250 characters', () => {
+    const result = parseIndexingError('E'.repeat(1000));
+    expect(result.message.length).toBeLessThanOrEqual(250);
+  });
+
+  it('keeps the SQL statement and parameters out of Database Storage Error messages and details', () => {
+    const raw = '(psycopg.DataError) bad value\n[SQL: INSERT INTO chunks (content) VALUES (%(c)s)]\n[parameters: {\'c\': \'secret\'}]';
+    const result = parseIndexingError(raw);
+    expect(result.title).toBe('Database Storage Error');
+    expect(result.message).not.toMatch(/INSERT|parameters|secret/);
+    expect(result.technicalDetails || '').not.toMatch(/INSERT|parameters|secret/);
   });
 });
 
