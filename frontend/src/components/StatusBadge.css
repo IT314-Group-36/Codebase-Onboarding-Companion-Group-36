@@ -24,9 +24,9 @@
 }
 
 .cv-badge--analyzed {
-  background-color: rgb(var(--success-rgb) / 0.12);
+  background-color: var(--status-success-subtle);
   color: var(--status-success);
-  border-color: rgb(var(--success-rgb) / 0.28);
+  border-color: var(--status-success-border);
 }
 
 .cv-badge--analyzing {

@@ -108,9 +108,9 @@
   font-family: var(--font-sans);
   padding: 2px 7px;
   border-radius: var(--radius-xs);
-  background: rgb(var(--brand-rgb) / 0.3);
-  border: 1px solid rgb(var(--brand-rgb) / 0.3);
-  color: var(--text-secondary);
+  background: var(--primary-subtle);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-text);
 }
 
 .cv-depmap-subtitle {
@@ -171,7 +171,7 @@
   gap: 6px;
   padding: 5px 12px;
   background-color: var(--primary);
-  color: var(--text-strong);
+  color: var(--on-primary);
   font-weight: 600;
   font-size: 0.9rem;
   font-family: var(--font-sans);
@@ -230,8 +230,7 @@
 }
 
 .cv-depmap-search-input:focus {
-  outline: none;
-  border-color: rgb(var(--brand-rgb) / 0.5);
+  border-color: var(--border-focus);
   box-shadow: 0 0 8px rgb(var(--brand-rgb) / 0.3);
 }
 
@@ -536,16 +535,6 @@
 
 .cv-depmap-open-explorer-btn {
   width: 100%;
-  background-color: var(--primary) !important;
-  color: var(--text-strong) !important;
-  font-weight: 600 !important;
-  border: none !important;
-  box-shadow: 0 0 16px rgb(var(--accent-rgb) / 0.3) !important;
-}
-
-.cv-depmap-open-explorer-btn:hover {
-  background-color: #b8774c !important;
-  box-shadow: 0 0 20px rgb(var(--accent-rgb) / 0.45) !important;
 }
 
 /* Section titles & lists */

@@ -415,7 +415,7 @@ export default function ExplorerPage() {
                 );
               })
             ) : (
-              <p style={{ color: 'var(--cv-text-muted)', padding: '1.5rem', fontSize: '0.8125rem' }}>
+              <p style={{ color: 'var(--text-muted)', padding: '1.5rem', fontSize: '0.8125rem' }}>
                 No files found matching filter.
               </p>
             )}
@@ -628,7 +628,7 @@ export default function ExplorerPage() {
                       {impactData.explanation ||
                         (impactData.report?.summary ? impactData.report.summary.split('\n')[0] : impactData.caveat)}
                     </p>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--cv-text-muted)' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                       Affected Files: {impactData.affectedFiles?.length || 0} · Affected Symbols:{' '}
                       {impactData.affectedSymbols?.length || 0}
                     </span>
@@ -657,7 +657,7 @@ export default function ExplorerPage() {
                         </ul>
                       </div>
                     ) : (
-                      <span style={{ fontSize: '0.8125rem', color: 'var(--cv-text-muted)' }}>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                         No internal imports detected.
                       </span>
                     )}
@@ -675,7 +675,7 @@ export default function ExplorerPage() {
                         </span>
                       ))
                     ) : (
-                      <span style={{ fontSize: '0.8125rem', color: 'var(--cv-text-muted)' }}>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                         No incoming imports detected.
                       </span>
                     )}
@@ -701,7 +701,7 @@ export default function ExplorerPage() {
                         </button>
                       ))
                     ) : (
-                      <span style={{ fontSize: '0.8125rem', color: 'var(--cv-text-muted)' }}>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                         No symbols extracted for this file.
                       </span>
                     )}
@@ -721,7 +721,7 @@ export default function ExplorerPage() {
                 )}
               </div>
             ) : (
-              <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--cv-text-muted)' }}>
+              <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                 Select a file to inspect AST symbols and dependency relations.
               </div>
             )}

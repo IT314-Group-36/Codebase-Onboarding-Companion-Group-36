@@ -92,9 +92,9 @@
   gap: 0.3rem;
   font-family: var(--font-sans);
   font-size: 0.88rem;
-  color: var(--text-secondary);
-  background: rgb(var(--brand-rgb) / 0.3);
-  border: 1px solid rgb(var(--brand-rgb) / 0.3);
+  color: var(--primary-text);
+  background: var(--primary-subtle);
+  border: 1px solid var(--primary-border);
   padding: 0.18rem 0.55rem;
   border-radius: var(--radius-xs);
 }
@@ -402,20 +402,20 @@
 
 .cv-onboarding-diff--easy {
   color: var(--status-success);
-  background: rgb(var(--success-rgb) / 0.12);
-  border: 1px solid rgb(var(--success-rgb) / 0.25);
+  background: var(--status-success-subtle);
+  border: 1px solid var(--status-success-border);
 }
 
 .cv-onboarding-diff--medium {
-  color: var(--primary);
-  background: rgb(var(--accent-rgb) / 0.14);
-  border: 1px solid rgb(var(--accent-rgb) / 0.28);
+  color: var(--status-warning);
+  background: var(--status-warning-subtle);
+  border: 1px solid var(--status-warning-border);
 }
 
 .cv-onboarding-diff--hard {
   color: var(--status-error);
-  background: rgb(var(--danger-rgb) / 0.12);
-  border: 1px solid rgb(var(--danger-rgb) / 0.25);
+  background: var(--status-error-subtle);
+  border: 1px solid var(--status-error-border);
 }
 
 .cv-onboarding-cat-tag {
@@ -656,7 +656,6 @@
   padding: 0 0.9rem;
   font-size: 0.88rem;
   color: var(--text-strong);
-  outline: none;
   transition: border-color var(--duration-fast) var(--ease-default);
 }
 
@@ -832,7 +831,6 @@
 .cv-task-filters { display:flex; flex-wrap:wrap; gap:16px; align-items:end; margin-bottom:20px; }
 .cv-task-filters label { min-width:160px; flex:1; }
 .cv-task-form-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
-.cv-onboarding-diff--hard { color:#f8b7b7; background:rgba(190,50,55,.13); }
 
 .cv-task-difficulty-filter { display:flex; align-items:center; gap:12px; padding:8px 0; color:var(--text-muted); }
 .cv-task-difficulty-filter select { min-width:155px; background:var(--bg-input); color: var(--text-primary); color-scheme:light; padding:8px 10px; border-radius:9px; border:1px solid rgb(var(--veil-rgb) / .12); }
@@ -850,4 +848,3 @@
 .cv-task-checklist input[type="checkbox"] { margin-top:3px; accent-color:var(--status-success,#22c55e); width:16px; height:16px; flex:none; cursor:pointer; }
 .cv-task-checklist input:disabled { cursor:wait; opacity:.6; }
 .cv-task-check--done span { text-decoration:line-through; color:var(--text-muted); }
-

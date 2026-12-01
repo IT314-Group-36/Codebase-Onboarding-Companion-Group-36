@@ -369,7 +369,7 @@ export default function RepoOverviewPage() {
 
             {repo.summary?.how_to_run && repo.summary.how_to_run !== 'n/a' && (
               <div style={{ marginTop: '0.875rem', padding: '0.75rem', background: 'var(--bg-surface-hover)', borderRadius: 'var(--cv-radius-sm)', border: '1px solid var(--border-subtle)' }}>
-                <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--cv-text-muted)', display: 'block', marginBottom: '0.25rem' }}>
+                <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>
                   How to run it:
                 </span>
                 <span style={{ fontSize: '0.875rem', color: 'var(--cv-text-secondary)', fontFamily: 'var(--cv-font-mono)' }}>
@@ -415,7 +415,7 @@ export default function RepoOverviewPage() {
                 </div>
               ))
             ) : (
-              <p style={{ color: 'var(--cv-text-muted)', padding: '1rem' }}>
+              <p style={{ color: 'var(--text-muted)', padding: '1rem' }}>
                 No entrypoint files flagged during static analysis.
               </p>
             )}

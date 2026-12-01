@@ -28,7 +28,6 @@
 .cv-search__input:focus {
   border-color: var(--text-muted);
   box-shadow: 0 0 12px rgb(var(--brand-rgb) / 0.35);
-  outline: none;
 }
 
 .cv-search__clear {

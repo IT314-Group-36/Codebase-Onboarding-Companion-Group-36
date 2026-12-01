@@ -262,11 +262,11 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--brand) 0%, var(--text-muted) 100%);
+  background: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-strong);
+  color: var(--primary-text);
   font-size: 0.72rem;
   font-weight: 700;
   border: 1px solid rgb(var(--line-rgb) / 0.3);

@@ -89,7 +89,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.cv-node-card__entry-badge { padding:1px 5px; border-radius:999px; color:#8fe2c8; background:rgb(var(--success-rgb) / .13); font-size:.58rem; font-weight:800; letter-spacing:.06em; }
+.cv-node-card__entry-badge { padding:1px 5px; border-radius:999px; color:var(--status-success); background:var(--status-success-subtle); font-size:.58rem; font-weight:800; letter-spacing:.06em; }
 
 /* Expand / Collapse Button */
 .cv-node-expand-btn {
