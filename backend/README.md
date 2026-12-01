@@ -22,7 +22,7 @@ Without Docker for the backend itself (uv only, no pip/venv/requirements.txt): s
 cd backend
 uv sync                                   # creates .venv from uv.lock
 uv run alembic upgrade head
-uv run uvicorn app.main:app --reload      # terminal 1
+uv run uvicorn app.main:app --reload --no-server-header      # terminal 1
 ```
 Add a dependency with `uv add <pkg>`; commit `pyproject.toml` and `uv.lock` together.
 
