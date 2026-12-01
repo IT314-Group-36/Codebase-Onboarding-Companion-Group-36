@@ -66,11 +66,25 @@ want to change the API base URL.
 
 Start the backend first, for example from the repository root: `docker compose up db redis api worker`.
 
-### Browser regression tests
+### GUI tests
 
-Run `npx playwright install chromium` once, then `npm run test:browser`. These tests start Vite and mock the API,
-so no backend or GitHub sign-in is needed. They cover mobile header clipping, keyboard focus, and contrast on
-the fixed Lunexa UI and the Explorer's separate editor palettes.
+From `frontend/` with Node 22:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:browser
+```
+
+The Chromium suite runs in the existing **Frontend checks** CI job. It starts Vite and intercepts API requests,
+so no backend, database, GitHub sign-in, or AI credentials are needed. It covers major user actions, loading,
+failure and retry states, mobile layout, keyboard focus, and theme contrast. On a CI failure, the job uploads
+the Playwright traces and failure context.
+
+To run the same suite in Firefox and WebKit locally, use `npx playwright install firefox webkit` followed by
+`npm run test:browser:cross`. On Linux, add `--with-deps` to the install command if browser system libraries
+are missing. Use `npm run test:browser -- --headed` to watch a Chromium run. See the
+[GUI coverage map](docs/testing/GUI_TESTING.md) for scope and limits.
 
 ## Run with Docker
 

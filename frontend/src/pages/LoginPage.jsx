@@ -150,8 +150,8 @@ export default function LoginPage() {
                 <Button
                   variant="primary"
                   size="lg"
-                  loading={redirecting || loading}
-                  disabled={githubEnabled === false}
+                  loading={redirecting || loading || githubEnabled === null}
+                  disabled={githubEnabled !== true}
                   icon={<GithubIcon size={18} />}
                   onClick={handleGitHubAuth}
                   className="cv-auth-submit-btn"

@@ -71,6 +71,8 @@ export default function QAPage() {
   const [mode, setMode] = useState('ask'); // 'ask' | 'search'
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [searchedQuery, setSearchedQuery] = useState('');
+  const [searchError, setSearchError] = useState('');
   const [deleteChatTarget, setDeleteChatTarget] = useState(null);
   const [deletingChat, setDeletingChat] = useState(false);
 
@@ -177,21 +179,26 @@ export default function QAPage() {
     // hints: { symbol | file, label } when the user picked one of the candidates offered for an ambiguous question
     async (queryText, hints = null) => {
       const q = (queryText || inputQuery).trim();
-      if (!q || isAsking || loadingConversation || !conversationId) return;
+      if (!q || isAsking) return;
 
       if (mode === 'search') {
+        if (searching) return;
         setSearching(true);
+        setSearchedQuery(q);
+        setSearchError('');
+        setSearchResults([]);
         try {
           const res = await searchCode(repoId, q, 8);
           setSearchResults(res.hits || []);
-        } catch {
-          setSearchResults([]);
+        } catch (error) {
+          setSearchError(error.message || 'Try searching again.');
         } finally {
           setSearching(false);
         }
         return;
       }
 
+      if (loadingConversation || !conversationId) return;
       messageSeqRef.current += 1;
       const currentSeq = messageSeqRef.current;
       const assistantId = `ai-${currentSeq}`;
@@ -269,6 +276,7 @@ export default function QAPage() {
       isAsking,
       repoId,
       mode,
+      searching,
       conversationId,
       loadingConversation,
     ]
@@ -483,7 +491,12 @@ export default function QAPage() {
               </span>
             </div>
 
-            {searchResults.length > 0 ? (
+            {searchError ? (
+              <div role="alert">
+                <p>Could not search this codebase. {searchError}</p>
+                <Button variant="secondary" onClick={() => handleSend(searchedQuery)}>Try search again</Button>
+              </div>
+            ) : searchResults.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
                 {searchResults.map((hit, idx) => (
                   <div
@@ -509,7 +522,9 @@ export default function QAPage() {
                           alignItems: 'center',
                           gap: '6px',
                         }}
-                        onClick={() => navigate(`/explorer/${repoId}?file=${encodeURIComponent(hit.file_path)}`)}
+                        onClick={() => navigate(`/explorer/${repoId}?${new URLSearchParams({
+                          file: hit.file_path, line: hit.start_line, end: hit.end_line,
+                        })}`)}
                       >
                         <FileCode size={14} />
                         <span>{hit.file_path}</span>
@@ -543,9 +558,9 @@ export default function QAPage() {
                   </div>
                 ))}
               </div>
-            ) : inputQuery && !searching ? (
+            ) : searchedQuery && !searching ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                No code chunks matched "{inputQuery}".
+                No code chunks matched "{searchedQuery}".
               </div>
             ) : null}
           </div>

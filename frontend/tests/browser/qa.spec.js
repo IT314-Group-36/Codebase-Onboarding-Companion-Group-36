@@ -1,0 +1,145 @@
+import { expect, test } from '@playwright/test';
+import { fail, mockApi, stream } from './fixtures';
+
+const questionBox = (page) => page.getByRole('textbox', { name: 'Ask a question about this codebase' });
+const answerFeed = (page) => page.getByRole('log', { name: 'Conversation' });
+const citation = { path: 'src/app.js', start_line: 2, end_line: 3 };
+
+async function ask(page, question) {
+  await questionBox(page).fill(question);
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+}
+
+test('Q&A renders partial SSE output, preserves a long Unicode answer on follow-up, and opens citations', async ({ page }) => {
+  await mockApi(page);
+  // Playwright route.fulfill buffers the body. A controlled ReadableStream lets us
+  // verify the UI before the first token, between chunks, and after completion.
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch;
+    const requests = [];
+    let controller;
+    window.guiStream = {
+      requests,
+      send(events, close) {
+        const bytes = new TextEncoder().encode(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''));
+        const split = bytes.findIndex((byte) => byte === 0xf0) + 1;
+        if (split > 0) controller.enqueue(bytes.subarray(0, split));
+        controller.enqueue(bytes.subarray(split));
+        if (close) controller.close();
+      },
+    };
+    window.fetch = (input, init) => {
+      if (new URL(input, window.location.href).pathname !== '/api/repos/1/ask/stream') return originalFetch(input, init);
+      requests.push(JSON.parse(init.body));
+      const body = new ReadableStream({ start(streamController) { controller = streamController; } });
+      return Promise.resolve(new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }));
+    };
+  });
+  await page.goto('/qa/1');
+  await ask(page, 'How is the app started?');
+  await expect(page.getByText('Searching the codebase…')).toBeVisible();
+  const opening = 'The entry point is in the application module. 🚀 ';
+  await page.evaluate((text) => window.guiStream.send([{ type: 'token', text }], false), opening);
+  await expect(answerFeed(page)).toContainText(opening.trim());
+  await expect(page.getByText('Generating answer…')).toBeVisible();
+  const fullAnswer = `${opening}${'module '.repeat(600)}End of entry-point explanation.`;
+  await page.evaluate(({ tail, citation }) => window.guiStream.send([
+    { type: 'token', text: tail }, { type: 'sources', citations: [citation] }, { type: 'done' },
+  ], true), { tail: fullAnswer.slice(opening.length), citation });
+  await expect(page.getByText(fullAnswer, { exact: true })).toBeVisible();
+  await expect(page.getByText('Generating answer…')).toBeHidden();
+
+  await ask(page, 'Which function does that call?');
+  await expect.poll(() => page.evaluate(() => window.guiStream.requests)).toEqual([
+    { question: 'How is the app started?', conversation_id: 7 },
+    { question: 'Which function does that call?', conversation_id: 7 },
+  ]);
+  await page.evaluate(() => window.guiStream.send([{ type: 'token', text: 'It calls start().' }, { type: 'done' }], true));
+  await expect(answerFeed(page)).toContainText('It calls start().');
+  await expect(page.getByText(fullAnswer, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'src/app.js:2-3' }).click();
+  await expect(page.locator('.cv-source-line--citation')).toHaveCount(2);
+});
+
+test('an ambiguous impact question can be clarified and retried without duplicate failed turns', async ({ page }) => {
+  let picked = 0;
+  await mockApi(page, {
+    'POST /api/repos/1/ask/stream': (route) => {
+      const { symbol } = route.request().postDataJSON();
+      if (!symbol) return stream(route, [{ type: 'result', payload: {
+        intent: 'impact', answer: 'Which entry function do you mean?', needs_clarification: true,
+        candidates: [{ uid: 'app:start', qualname: 'app.start', file_path: 'src/app.js' }],
+      } }, { type: 'done' }]);
+      expect(symbol).toBe('app:start');
+      if (++picked === 1) return stream(route, [{ type: 'error', message: 'Index temporarily unavailable.' }]);
+      return stream(route, [{ type: 'token', text: 'Impact analysis recovered.' }, { type: 'done' }]);
+    },
+  });
+  await page.goto('/qa/1');
+  await ask(page, 'What breaks if I change start?');
+  await page.getByRole('group', { name: 'Choose what you mean' }).getByRole('button', { name: /app\.start/ }).click();
+  await expect(answerFeed(page)).toContainText('Index temporarily unavailable');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(answerFeed(page)).toContainText('Impact analysis recovered.');
+  await expect(answerFeed(page).getByText('Use app.start', { exact: true })).toHaveCount(1);
+  await expect(answerFeed(page)).not.toContainText('Index temporarily unavailable');
+});
+
+test('Code Search is available without AI, distinguishes empty results from errors, and opens a result', async ({ page }) => {
+  let failed = false;
+  await mockApi(page, {
+    'POST /api/repos/1/ask/stream': (route) => fail(route, 503, 'LLM is not configured'),
+    'POST /api/repos/1/search': (route) => {
+      if (route.request().postDataJSON().query === 'nothing') return route.fulfill({ json: { hits: [] } });
+      if (!failed) {
+        failed = true;
+        return fail(route, 502, 'Search temporarily unavailable.');
+      }
+      return route.fulfill({ json: { hits: [{ file_path: citation.path, start_line: 2, end_line: 3, content: 'const greeting = "hello";' }] } });
+    },
+  });
+  await page.goto('/qa/1');
+  await ask(page, 'Where is the greeting?');
+  await page.getByRole('button', { name: 'Switch to Code Search' }).click();
+  const searchBox = page.getByPlaceholder(/Search across all indexed code/);
+  const search = page.getByRole('button', { name: 'Search', exact: true });
+  await searchBox.fill('nothing');
+  await expect(page.getByText(/No code chunks matched/)).toBeHidden();
+  await search.click();
+  await expect(page.getByText('No code chunks matched "nothing".')).toBeVisible();
+  await searchBox.fill('greeting');
+  await search.click();
+  await expect(page.getByRole('alert')).toContainText('Search temporarily unavailable');
+  await page.getByRole('button', { name: 'Try search again' }).click();
+  await page.getByRole('button', { name: /src\/app\.js lines 2-3/ }).click();
+  await expect(page.locator('#cv-source-line-2')).toHaveClass(/--citation/);
+});
+
+test('New chat preserves earlier chats and delete requires explicit confirmation', async ({ page }) => {
+  const deletedIds = [];
+  let created = 0;
+  await mockApi(page, {
+    'GET /api/repos/1/conversations/7/messages': [{ id: 10, role: 'assistant', content: 'An earlier saved answer.' }],
+    'POST /api/repos/1/conversations': (route) => route.fulfill({ status: 201, json: { id: 8 + created++ } }),
+    'DELETE /api/repos/1/conversations/8': (route) => {
+      deletedIds.push(8);
+      return route.fulfill({ status: 204 });
+    },
+  });
+  await page.goto('/qa/1');
+  await expect(answerFeed(page)).toContainText('An earlier saved answer.');
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await expect(answerFeed(page)).toContainText('Your earlier chats have not been deleted.');
+  const deleteChat = page.getByRole('button', { name: 'Delete chat', exact: true });
+  const dialog = page.getByRole('alertdialog', { name: 'Delete this chat?' });
+  await deleteChat.click();
+  await expect(dialog).toHaveAccessibleDescription(/Other chats are kept/);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(deletedIds).toEqual([]);
+  await deleteChat.click();
+  await dialog.getByRole('button', { name: 'Delete chat', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('alert').filter({ hasText: 'Chat and its saved messages deleted.' })).toBeVisible();
+  expect(deletedIds).toEqual([8]);
+  expect(created).toBe(2);
+});
