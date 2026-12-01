@@ -282,7 +282,7 @@ export default function ConnectRepoPage() {
       const parsed = parseIndexingError(err.message);
       setFailedDetails(parsed);
       setErrorMessage(err.message || 'Error communicating with backend service.');
-      showToast(err.message || 'Connection error', 'error');
+      showToast(parsed.message || 'Connection error', 'error');
     }
   };
 

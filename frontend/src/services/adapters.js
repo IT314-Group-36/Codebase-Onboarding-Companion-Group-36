@@ -7,13 +7,16 @@
  */
 
 /**
- * Format bytes into human-readable string (e.g. 1.2 KB, 450 B)
+ * Format bytes into human-readable string (e.g. 1.2 KB, 450 B).
+ * Input is coerced to a number; null, undefined, NaN, non-numeric strings,
+ * non-finite values and anything <= 0 return '0 B'.
  */
 export function formatBytes(bytes = 0) {
-  if (bytes === 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const value = typeof bytes === 'number' ? bytes : Number(bytes);
+  if (bytes === null || bytes === '' || !Number.isFinite(value) || value <= 0) return '0 B';
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**
@@ -34,6 +37,42 @@ export function mapBackendStatus(backendStatus = '') {
     default:
       return 'pending';
   }
+}
+
+const MAX_SAFE_MESSAGE_LENGTH = 250;
+const GENERIC_ERROR_MESSAGE = 'Background indexing encountered an error in the worker process.';
+// Lines that belong to a stack trace or a SQL dump rather than a user-readable reason.
+const TRACE_LINE = /^\s*(Traceback \(most recent call last\)|File\s+["']|at\s+\S+\s*\(|at\s+\/|\[SQL:|\[parameters:|\[cached since|\(Background on this error)/i;
+
+/**
+ * Masks internal details in a raw backend error string so it is safe to show in the UI:
+ * connection strings and credentials, SQL statements, filesystem paths and stack-trace lines.
+ * Multi-line input is reduced to its first user-readable line.
+ *
+ * @param {unknown} raw
+ * @returns {string} sanitized single-line text (may be empty)
+ */
+export function sanitizeErrorText(raw) {
+  if (typeof raw !== 'string') return '';
+
+  const rawLines = raw.split(/\r?\n/).filter((l) => l.trim());
+  const isTrace = rawLines.some((l) => /^\s*Traceback \(most recent call last\)/i.test(l));
+  // Stack-trace bodies are indented (file/code lines); only unindented lines are reasons.
+  const readable = rawLines.filter((l) => !TRACE_LINE.test(l) && !(isTrace && /^\s/.test(l)));
+  // In a Python traceback the exception summary is the last line; otherwise the first line leads.
+  const firstReadable = ((isTrace ? readable[readable.length - 1] : readable[0]) || '').trim();
+
+  return firstReadable
+    // credential-bearing URIs, e.g. postgresql://user:pass@host/db
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s'"]*@[^\s'"]*/gi, '[redacted-uri]')
+    // key=value / key: value secrets
+    .replace(/\b(password|passwd|pwd|token|secret|api[_-]?key|authorization)\b\s*[=:]\s*\S+/gi, '$1=[redacted]')
+    // SQL statements
+    .replace(/\b(SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+TABLE|ALTER\s+TABLE|DROP\s+TABLE)\b[^;]*/gi, '[redacted-sql]')
+    // absolute unix / windows paths (internal server paths)
+    .replace(/(?<![\w.@~-])(?:[A-Za-z]:\\|\/)(?:[\w.@~-]+[\\/])+[\w.@~-]*/g, '[internal-path]')
+    .slice(0, MAX_SAFE_MESSAGE_LENGTH)
+    .trim();
 }
 
 /**
@@ -64,6 +103,8 @@ export function parseIndexingError(rawError) {
   }
 
   const clean = rawError.trim();
+  // Anything shown in the UI (message or technical details) must come from sanitized text.
+  const safeDetails = sanitizeErrorText(clean) || null;
 
   // 1. PostgreSQL NUL (0x00) byte error (psycopg.DataError)
   if (clean.includes('NUL (0x00)') || clean.includes('cannot contain NUL') || clean.includes('0x00')) {
@@ -83,7 +124,7 @@ export function parseIndexingError(rawError) {
       advisory: failingFile
         ? `The failure occurred in '${failingFile}'. Retrying will re-fetch this file and fail again unless the file is cleaned or excluded upstream on GitHub.`
         : 'Retrying without changes to upstream files containing null bytes will likely produce the same error.',
-      technicalDetails: clean,
+      technicalDetails: safeDetails,
     };
   }
 
@@ -97,7 +138,7 @@ export function parseIndexingError(rawError) {
       failingFile: null,
       isRetryable: false,
       advisory: 'Select an existing remote branch (e.g. main, master) from the branch selector before trying again.',
-      technicalDetails: clean,
+      technicalDetails: safeDetails,
     };
   }
 
@@ -113,7 +154,7 @@ export function parseIndexingError(rawError) {
       advisory: clean.includes('Sign in with GitHub again')
         ? 'Use the "Sign in with GitHub again" button below to refresh your access, then retry.'
         : 'Private repositories your GitHub account can access are cloned automatically. Otherwise provide a Personal Access Token with repository read permission.',
-      technicalDetails: clean,
+      technicalDetails: safeDetails,
     };
   }
 
@@ -125,7 +166,7 @@ export function parseIndexingError(rawError) {
       failingFile: null,
       isRetryable: false,
       advisory: 'The repository might contain only binary assets or unsupported file formats.',
-      technicalDetails: clean,
+      technicalDetails: safeDetails,
     };
   }
 
@@ -140,23 +181,23 @@ export function parseIndexingError(rawError) {
 
     return {
       title: 'Database Storage Error',
-      message: firstPart || 'Database rejected an index record during ingestion.',
+      message: sanitizeErrorText(firstPart) || 'Database rejected an index record during ingestion.',
       failingFile,
       isRetryable: true,
       advisory: failingFile ? `Related file: ${failingFile}` : null,
-      technicalDetails: clean,
+      technicalDetails: safeDetails,
     };
   }
 
   // 6. Generic clean error
-  const firstLine = clean.split('\n')[0].slice(0, 250);
+  const safeMessage = sanitizeErrorText(clean);
   return {
     title: 'Indexing Failed',
-    message: firstLine || 'Background indexing encountered an error in the worker process.',
+    message: safeMessage || GENERIC_ERROR_MESSAGE,
     failingFile: null,
     isRetryable: true,
     advisory: null,
-    technicalDetails: clean,
+    technicalDetails: safeDetails,
   };
 }
 
