@@ -45,8 +45,15 @@ def _headers(user_headers):
 
 async def _send(c, method, path_template, **ids):
     """Call an operation, filling its path parameters from `ids`. Unknown parameters fail the test on purpose."""
-    values = {"repo_id": ids["repo_id"], "conversation_id": ids["conversation_id"], "task_key": ids["task_key"],
-              "path": SOURCE_FILE, "index": 0, "sha": COMMIT_SHA}
+    values = {
+    "repo_id": ids["repo_id"],
+    "conversation_id": ids["conversation_id"],
+    "task_key": ids["task_key"],
+    "walkthrough_id": 1,
+    "path": SOURCE_FILE,
+    "index": 0,
+    "sha": COMMIT_SHA,
+}
     url = path_template
     for name in [seg[1:-1] for seg in path_template.split("/") if seg.startswith("{")]:
         assert name in values, f"Add a value for the new path parameter {{{name}}} in {__file__}"
