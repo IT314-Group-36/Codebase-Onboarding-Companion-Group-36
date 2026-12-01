@@ -490,6 +490,7 @@
 .cv-depmap-inspector__content {
   padding: 16px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -743,15 +744,6 @@
     flex-wrap: wrap;
     overflow-wrap: anywhere;
   }
-
-  .cv-depmap-inspector {
-    position: fixed;
-    inset: auto 0 0 0;
-    width: auto;
-    height: 60vh;
-    border-radius: 12px 12px 0 0;
-    animation: none;
-  }
 }
 
 /* Legend sits at the top left of the graph so the details panel on the right never hides it */
@@ -764,13 +756,28 @@
 
 @media (max-height: 720px) { .cv-depmap-page { height: calc(100dvh - 150px); min-height: 460px; } }
 @media (max-width: 1100px) { .cv-depmap-header { align-items: flex-start; } .cv-depmap-header__stats { flex-wrap: wrap; justify-content: flex-end; } }
+.cv-depmap-tool-btn--inline-details { display: none; }
 @media (max-width: 700px) {
   .cv-depmap-page:not(.cv-depmap-page--fullscreen) {
     height: auto;
     min-height: calc(100dvh - 136px);
     overflow: visible;
   }
-  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-workspace { min-height: 520px; }
+  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-graph-wrapper {
+    position: relative;
+    height: 520px;
+  }
+  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-inspector {
+    position: static;
+    width: auto;
+    margin: 12px;
+    scroll-margin-top: 88px;
+    animation: none;
+  }
+  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-inspector__content { overflow: visible; }
+  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-tool-btn--inline-details { display: inline-flex; }
+  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .react-flow__pane { touch-action: pan-y; }
+  .cv-depmap-page--fullscreen { min-height: 0; }
   .cv-depmap-header__stats { justify-content: flex-start; }
   .cv-depmap-filters { min-width: 0; flex-basis: 100%; }
   .cv-depmap-viewport-tools { justify-content: flex-start; }

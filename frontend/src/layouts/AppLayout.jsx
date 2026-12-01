@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useMatch, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Topbar from '../components/Topbar';
 import CosmicBackground from '../components/CosmicBackground';
@@ -14,6 +14,9 @@ import './AppLayout.css';
  */
 export default function AppLayout() {
   const navigate = useNavigate();
+  const isQA = useMatch('/qa/:repoId');
+  const isExplorer = useMatch('/explorer/:repoId');
+  const workspaceClass = isQA ? ' cv-app-shell--qa' : isExplorer ? ' cv-app-shell--explorer' : '';
   const { logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -29,7 +32,7 @@ export default function AppLayout() {
   };
 
   return (
-    <div className={`cv-app-shell ${collapsed ? 'cv-app-shell--collapsed' : ''}`}>
+    <div className={`cv-app-shell${workspaceClass}${collapsed ? ' cv-app-shell--collapsed' : ''}`}>
       <CosmicBackground intensity="medium" />
 
       <Sidebar

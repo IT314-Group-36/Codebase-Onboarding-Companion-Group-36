@@ -182,9 +182,9 @@ class GitHubClient:
 
 
     async def list_commits(self, token: str | None, full_name: str, *, branch: str | None = None,
-                          path: str | None = None, per_page: int = 50) -> list[dict]:
+                          path: str | None = None, per_page: int = 50, page: int = 1) -> tuple[list[dict], bool]:
         """Read a bounded recent commit sample, optionally scoped to a branch and file/folder path."""
-        params: dict[str, str | int] = {"per_page": min(max(per_page, 1), 100)}
+        params: dict[str, str | int] = {"per_page": min(max(per_page, 1), 100), "page": page}
         if branch:
             params["sha"] = branch
         if path:
@@ -193,9 +193,9 @@ class GitHubClient:
             r = await self._get(f"/repos/{full_name}/commits", token, params)
         except GitHubError as e:
             if e.kind == "empty":
-                return []
+                return [], False
             raise
-        return r.json()
+        return r.json(), "next" in r.links
 
     async def get_commit(self, token: str, full_name: str, sha: str) -> dict:
         """Fetch one commit's changed-file summary for the evolution timeline."""

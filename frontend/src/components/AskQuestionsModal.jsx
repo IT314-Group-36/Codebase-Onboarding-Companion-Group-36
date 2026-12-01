@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sparkles, Send, X, FileText, CheckCircle2 } from 'lucide-react';
 import Button from './Button';
+import AnswerMarkdown from './AnswerMarkdown';
 import ImpactReport, { ImpactAnswerExtras } from './ImpactReport';
 import { useNavigate } from 'react-router-dom';
 import { askCodebaseQuestion } from '../services/api';
@@ -119,9 +120,13 @@ export default function AskQuestionsModal({ open, onClose, repo }) {
                 className={`cv-ask-msg cv-ask-msg--${msg.sender}`}
               >
                 <div className="cv-ask-msg__bubble" style={msg.isError ? { borderColor: 'rgba(235, 87, 87, 0.4)' } : undefined}>
-                  <p style={msg.impact ? { whiteSpace: 'pre-line' } : undefined}>
-                    {msg.impact && msg.text === msg.impact.summary ? msg.text.split('\n')[0] : msg.text}
-                  </p>
+                  {msg.sender === 'assistant' && !msg.isError && (!msg.impact || msg.text !== msg.impact.summary) ? (
+                    <AnswerMarkdown text={msg.text} />
+                  ) : (
+                    <p style={msg.impact ? { whiteSpace: 'pre-line' } : undefined}>
+                      {msg.impact && msg.text === msg.impact.summary ? msg.text.split('\n')[0] : msg.text}
+                    </p>
+                  )}
                   {msg.impact && <ImpactReport report={msg.impact} onOpenFile={openFile} />}
                   {msg.intent === 'impact' && (
                     <ImpactAnswerExtras

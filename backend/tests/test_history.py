@@ -59,6 +59,29 @@ async def test_empty_repository_gives_empty_history_not_an_error(db, make_user, 
     assert r.json()["commits"] == [] and r.json()["contributors"] == [] and r.json()["sample_size"] == 0
 
 
+async def test_history_pages_without_eager_commit_details(db, make_user, fake_github):
+    user, headers = await make_user(token="gho_testtoken")
+    fake_github.branches["o/r"] = ["main"]
+    fake_github.commits = [_commit("a", "Newest"), _commit("b", "Older")]
+    sha = fake_github.commits[1]["sha"]
+    fake_github.commit_details[sha] = {"files": [{"filename": "src/app.py", "status": "modified", "additions": 2}]}
+    rid = await _ready_repo(user)
+    async with api_client(headers) as c:
+        first = await c.get(f"/repos/{rid}/history?limit=1&include_files=false")
+        older = await c.get(f"/repos/{rid}/history?path=src&limit=1&page=2&include_files=false")
+        assert [req.url.path for req in fake_github.requests] == ["/repos/o/r/commits", "/repos/o/r/commits"]
+        assert fake_github.requests[-1].url.params["path"] == "src"
+        files = await c.get(f"/repos/{rid}/history/commits/{sha}/files")
+        invalid = await c.get(f"/repos/{rid}/history/commits/main/files")
+
+    assert first.status_code == older.status_code == files.status_code == 200
+    assert first.json()["has_more"] is True and first.json()["commits"][0]["message"] == "Newest"
+    assert older.json()["page"] == 2 and older.json()["has_more"] is False
+    assert older.json()["commits"][0]["sha"] == sha
+    assert files.json()["changed_files"] == [{"path": "src/app.py", "status": "modified", "additions": 2, "deletions": 0}]
+    assert invalid.status_code == 422
+
+
 async def test_revoked_token_uses_the_reauth_error_shape_of_the_github_routes(db, make_user, fake_github):
     user, headers = await make_user(token="gho_revoked")             # FakeGitHub only accepts gho_testtoken
     rid = await _ready_repo(user)

@@ -47,6 +47,30 @@ test('Explorer shows source loading and explains when source is unavailable', as
   }
 });
 
+test('Explorer scrolls the code and line numbers together and keeps the gutter visible', async ({ page }) => {
+  const content = Array.from({ length: 120 }, (_, i) => `const line${i} = '${'x'.repeat(220)}';`).join('\n');
+  await mockApi(page, { 'GET /api/repos/1/source/src/app.js': { content } });
+  await page.goto('/explorer/1?file=src%2Fapp.js&line=100');
+  const viewport = page.getByRole('region', { name: 'Source code' });
+  const line = page.locator('#cv-source-line-100');
+  const number = line.locator('.cv-code-line-number');
+  const alignment = () => line.evaluate((el) => (
+    el.querySelector('.cv-source-line__text').getBoundingClientRect().y -
+    el.querySelector('.cv-code-line-number').getBoundingClientRect().y
+  ));
+  await expect(line).toBeInViewport();
+  expect(await alignment()).toBe(0);
+  const before = await viewport.evaluate((el) => el.scrollTop);
+  await viewport.hover();
+  await page.mouse.wheel(0, 80);
+  await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+  await page.mouse.wheel(220, 0);
+  await expect.poll(() => viewport.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  expect(await alignment()).toBe(0);
+  expect((await number.boundingBox()).x).toBeGreaterThanOrEqual((await viewport.boundingBox()).x);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('Dependency Map expands modules, finds a match, operates the viewport, and opens the selected file', async ({ page }) => {
   await mockApi(page, {
     'GET /api/repos/1/map': {
@@ -91,4 +115,25 @@ test('Dependency Map expands modules, finds a match, operates the viewport, and 
   await inspector.getByRole('button', { name: 'Open in Explorer' }).click();
   await expect(page).toHaveURL(/\/explorer\/1\?file=lib%2Fformat\.js$/);
   await expect(page.locator('.cv-code-syntax')).toContainText('export const format');
+});
+
+test('Dependency Map lets the page scroll over the graph and shows mobile details in the page', async ({ page }) => {
+  await mockApi(page, {
+    'GET /api/repos/1/map': {
+      entry_points: [{ path: 'src/app.js' }],
+      graph: { nodes: [{ id: 'app', name: 'Application', path: 'src/app.js' }], edges: [] },
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto('/dependencies/1');
+  const graph = page.locator('.react-flow__pane');
+  await graph.hover({ position: { x: 25, y: 145 } });
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 180);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
+  const inspector = page.getByRole('complementary', { name: 'Module Details Inspector' });
+  await expect(inspector).toHaveCSS('position', 'static');
+  await expect(inspector.locator('.cv-depmap-inspector__content')).toHaveCSS('overflow-y', 'visible');
+  await page.getByRole('button', { name: 'Open module details' }).click();
+  await expect(inspector.getByRole('heading', { name: 'Application' })).toBeInViewport();
 });

@@ -26,7 +26,7 @@ import LoadingState from '../components/LoadingState';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { showToast } from '../utils/toast';
-import useReducedMotion from '../hooks/useReducedMotion';
+import AnswerMarkdown from '../components/AnswerMarkdown';
 import { TypingIndicator, StreamingLabel, AnswerError, QAAnnouncer, WakingBanner } from '../components/QAStates';
 import ImpactReport, { ImpactAnswerExtras } from '../components/ImpactReport';
 import './QAPage.css';
@@ -58,7 +58,6 @@ const SUGGESTED_QUESTIONS = [
 export default function QAPage() {
   const { repoId } = useParams();
   const navigate = useNavigate();
-  const { reduced } = useReducedMotion();
 
   const [loading, setLoading] = useState(true);
   const [repo, setRepo] = useState(null);
@@ -76,7 +75,8 @@ export default function QAPage() {
   const [deleteChatTarget, setDeleteChatTarget] = useState(null);
   const [deletingChat, setDeletingChat] = useState(false);
 
-  const messagesEndRef = useRef(null);
+  const feedRef = useRef(null);
+  const followMessages = useRef(true);
   const messageSeqRef = useRef(1);
   const askAbortRef = useRef(null);
 
@@ -172,8 +172,15 @@ export default function QAPage() {
 }, [repoId]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-  }, [messages, isAsking, reduced]);
+    followMessages.current = true;
+  }, [conversationId, mode]);
+
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (feed && followMessages.current && messages.length > 1) {
+      feed.scrollTop = feed.scrollHeight;
+    }
+  }, [messages, isAsking, wakeNotice, loading, mode]);
 
   const handleSend = useCallback(
     // hints: { symbol | file, label } when the user picked one of the candidates offered for an ambiguous question
@@ -199,6 +206,7 @@ export default function QAPage() {
       }
 
       if (loadingConversation || !conversationId) return;
+      followMessages.current = true;
       messageSeqRef.current += 1;
       const currentSeq = messageSeqRef.current;
       const assistantId = `ai-${currentSeq}`;
@@ -463,8 +471,8 @@ export default function QAPage() {
       <div className="cv-qa-body">
         {mode === 'search' ? (
           /* CODE SEARCH VIEW */
-          <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+          <div className="cv-qa-search" role="region" aria-label="Code Search" tabIndex={0}>
+            <div className="cv-qa-search__controls">
               <input
                 type="text"
                 className="cv-qa-input-field"
@@ -508,7 +516,7 @@ export default function QAPage() {
                       padding: '1rem',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                    <div className="cv-qa-search__hit">
                       <button
                         type="button"
                         style={{
@@ -518,10 +526,8 @@ export default function QAPage() {
                           fontFamily: 'var(--cv-font-mono)',
                           fontSize: '0.875rem',
                           cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
                         }}
+                        className="cv-qa-search__hit-link"
                         onClick={() => navigate(`/explorer/${repoId}?${new URLSearchParams({
                           file: hit.file_path, line: hit.start_line, end: hit.end_line,
                         })}`)}
@@ -549,8 +555,8 @@ export default function QAPage() {
                         fontFamily: 'var(--cv-font-mono)',
                         fontSize: '0.8125rem',
                         color: 'var(--cv-text-secondary)',
-                        overflowX: 'auto',
                         whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere',
                       }}
                     >
                       <code>{hit.content}</code>
@@ -567,32 +573,42 @@ export default function QAPage() {
         ) : (
           /* AI Q&A CHAT VIEW */
           <>
-            {/* Suggested Prompt Chips: shown only until the first question is asked */}
-            {messages.length <= 1 && (
-            <div className="cv-qa-suggestions">
-              <span className="cv-qa-suggestions__title">
-                <Sparkles size={13} />
-                <span>Suggested Inquiries:</span>
-              </span>
-              <div className="cv-qa-suggestions__chips">
-                {SUGGESTED_QUESTIONS.map((q, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    className="cv-qa-chip"
-                    onClick={() => handleSend(q)}
-                    disabled={isAsking}
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-            )}
-
-            {/* Message Feed (status changes are announced by QAAnnouncer, so words are not read out one by one) */}
             <QAAnnouncer text={announcement} />
-            <div className="cv-qa-feed" role="log" aria-label="Conversation" aria-live="off">
+            <div
+              ref={feedRef}
+              className="cv-qa-feed"
+              role="log"
+              aria-label="Conversation"
+              aria-live="off"
+              tabIndex={0}
+              onScroll={(event) => {
+                const feed = event.currentTarget;
+                followMessages.current = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
+              }}
+            >
+              {/* Suggested Prompt Chips: shown only until the first question is asked */}
+              {messages.length <= 1 && (
+                <div className="cv-qa-suggestions">
+                  <span className="cv-qa-suggestions__title">
+                    <Sparkles size={13} />
+                    <span>Suggested Inquiries:</span>
+                  </span>
+                  <div className="cv-qa-suggestions__chips">
+                    {SUGGESTED_QUESTIONS.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        className="cv-qa-chip"
+                        onClick={() => handleSend(q)}
+                        disabled={isAsking}
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {messages.map((msg) => {
                 const isUser = msg.sender === 'user';
                 // The empty placeholder bubble is hidden; the typing indicator below stands in for it
@@ -617,13 +633,12 @@ export default function QAPage() {
                             onRetry={() => handleRetry(msg)}
                             onUseSearch={() => setMode('search')}
                           />
-                        ) : (
-                        <p className="cv-qa-msg__text" style={msg.impact ? { whiteSpace: 'pre-line' } : undefined}>
-                          {/* Without an LLM the answer is the structured summary; the report below lists the same
-                              items, so only its headline sentence is shown here. */}
-                          {msg.impact && msg.text === msg.impact.summary ? msg.text.split('\n')[0] : msg.text}
-                        </p>
-                        )}
+                        ) : isUser || (msg.impact && msg.text === msg.impact.summary) ? (
+                          <p className="cv-qa-msg__text">
+                            {/* The impact report already lists the items from its structured summary. */}
+                            {msg.impact && msg.text === msg.impact.summary ? msg.text.split('\n')[0] : msg.text}
+                          </p>
+                        ) : <AnswerMarkdown text={msg.text} />}
 
                         {/* Impact analysis: affected functions/files/tests with reasons, or "which one do you mean?" */}
                         {msg.impact && (
@@ -719,7 +734,6 @@ export default function QAPage() {
               {isAsking && wakeNotice && <WakingBanner {...wakeNotice} />}
               {waitingForFirstToken && !wakeNotice && <TypingIndicator />}
 
-              <div ref={messagesEndRef} />
             </div>
 
             {/* Input Bar */}

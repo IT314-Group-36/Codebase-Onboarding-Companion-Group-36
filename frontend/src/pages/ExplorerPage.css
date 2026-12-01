@@ -7,9 +7,6 @@
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  /* The app top bar and content padding already use viewport space. */
-  height: calc(100vh - var(--topbar-height) - 72px);
-  height: calc(100dvh - var(--topbar-height) - 72px);
   min-height: 0;
   max-width: 1560px;
   margin: 0 auto;
@@ -314,34 +311,19 @@
 
 .cv-code-viewport {
   flex: 1;
+  min-height: 0;
   display: flex;
   overflow: auto;
   background-color: var(--bg-surface);
-}
-
-.cv-code-line-numbers {
-  display: flex;
-  flex-direction: column;
-  padding: 16px 12px;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  line-height: 1.65;
-  color: #5A677D;
-  text-align: right;
-  user-select: none;
-  border-right: 1px solid rgb(var(--line-rgb) / 0.12);
-  background-color: var(--bg-secondary);
+  font: 0.82rem/1.65 var(--font-mono);
 }
 
 .cv-code-syntax {
-  flex: 1;
-  padding: 16px 20px;
+  flex: 1 0 auto;
+  padding-block: 16px;
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  line-height: 1.65;
+  font: inherit;
   color: #D1D8E5;
-  overflow-x: auto;
   tab-size: 2;
 }
 
@@ -350,7 +332,33 @@
   border: none;
   color: inherit;
   padding: 0;
-  font-size: inherit;
+  font: inherit;
+}
+
+.cv-source-line {
+  display: flex;
+  min-height: 1lh;
+}
+
+.cv-code-line-number {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  width: calc(var(--line-number-digits) * 1ch + 25px);
+  padding-inline: 12px;
+  text-align: right;
+  user-select: none;
+  color: var(--editor-muted);
+  background: var(--editor-gutter);
+  border-right: 1px solid var(--editor-border);
+}
+
+.cv-code-line-number::before { content: attr(data-line-number); }
+.cv-source-line__text { flex: 1; padding-inline: 20px; }
+.cv-source-line--citation .cv-source-line__text {
+  background: rgb(var(--warn-rgb) / 0.2);
+  box-shadow: inset 3px 0 var(--status-warning);
 }
 
 .cv-code-footer-banner {
@@ -584,17 +592,13 @@
     display: flex;
   }
 
-  .cv-explorer-code-pane {
-    height: 460px;
-  }
 }
-.cv-source-line{display:block;min-height:1.45em}.cv-source-line--citation{background:rgb(var(--warn-rgb) / .2);box-shadow:inset 3px 0 var(--status-warning)}
 .cv-explorer-code-pane[data-editor-theme]{--editor-bg:#1e1e1e;--editor-gutter:#1e1e1e;--editor-fg:#d4d4d4;--editor-header:#252526;--editor-border:#333;--editor-muted:#a0a0a0;--editor-keyword:#569cd6;--editor-string:#ce9178;--editor-comment:#6a9955;--editor-number:#b5cea8;--editor-function:#dcdcaa;--editor-class:#4ec9b0;--editor-tag:#569cd6;--editor-selection:rgba(38,79,120,.5);background:var(--editor-bg);color:var(--editor-fg)}
 .cv-explorer-code-pane[data-editor-theme="monokai"]{--editor-bg:#272822;--editor-gutter:#20211c;--editor-fg:#f8f8f2;--editor-header:#303128;--editor-border:#49483e;--editor-muted:#a9a99f;--editor-keyword:#ff75a4;--editor-string:#e6db74;--editor-comment:#b0ab96;--editor-number:#ae81ff;--editor-function:#a6e22e;--editor-class:#66d9ef;--editor-tag:var(--editor-keyword);--editor-selection:rgba(73,72,62,.8)}
 .cv-explorer-code-pane[data-editor-theme="dracula"]{--editor-bg:#282a36;--editor-gutter:#232530;--editor-fg:#f8f8f2;--editor-header:#30323f;--editor-border:#44475a;--editor-muted:#a9abbd;--editor-keyword:#ff79c6;--editor-string:#f1fa8c;--editor-comment:#9daae0;--editor-number:#bd93f9;--editor-function:#50fa7b;--editor-class:#8be9fd;--editor-tag:#ff79c6;--editor-selection:rgba(68,71,90,.85)}
 .cv-explorer-code-pane[data-editor-theme="github-light"]{--editor-bg:#fff;--editor-gutter:#f6f8fa;--editor-fg:#24292f;--editor-header:#f6f8fa;--editor-border:#d0d7de;--editor-muted:#59636d;--editor-keyword:#cf222e;--editor-string:#0a3069;--editor-comment:var(--editor-muted);--editor-number:#0550ae;--editor-function:#8250df;--editor-class:#953800;--editor-tag:#116329;--editor-selection:rgba(9,105,218,.14)}
 .cv-explorer-code-pane .cv-code-head{background:var(--editor-header);border-color:var(--editor-border);backdrop-filter:none;-webkit-backdrop-filter:none}
-.cv-explorer-code-pane .cv-code-head__path{color:var(--editor-fg)}.cv-explorer-code-pane .cv-code-viewport{background:var(--editor-bg)}.cv-explorer-code-pane .cv-code-line-numbers{color:var(--editor-muted);background:var(--editor-gutter);border-color:var(--editor-border)}.cv-explorer-code-pane .cv-code-syntax{color:var(--editor-fg)}.cv-explorer-code-pane .cv-code-footer-banner{color:var(--editor-muted);background:var(--editor-header);border-color:var(--editor-border)}
+.cv-explorer-code-pane .cv-code-head__path{color:var(--editor-fg)}.cv-explorer-code-pane .cv-code-viewport{background:var(--editor-bg)}.cv-explorer-code-pane .cv-code-syntax{color:var(--editor-fg)}.cv-explorer-code-pane .cv-code-footer-banner{color:var(--editor-muted);background:var(--editor-header);border-color:var(--editor-border)}
 .cv-explorer-code-pane .cv-code-head__lines { color: var(--editor-fg); }
 .cv-explorer-code-pane[data-editor-theme] { --editor-error: #ef8e8e; }
 .cv-explorer-code-pane[data-editor-theme="github-light"] { --editor-error: var(--status-error); }

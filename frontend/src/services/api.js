@@ -795,10 +795,16 @@ export async function getIssueSyncStatus(repoId) {
 
 
 /** Recent GitHub commits and contributor activity, optionally scoped to a file or folder. */
-export async function getRepositoryHistory(repoId, { path = '', limit = 50 } = {}) {
+export async function getRepositoryHistory(repoId, { path = '', limit = 50, page = 1, includeFiles = true, signal } = {}) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (path) params.set('path', path);
-  return request(`/repos/${encodeURIComponent(repoId)}/history?${params.toString()}`);
+  if (page > 1) params.set('page', String(page));
+  if (!includeFiles) params.set('include_files', 'false');
+  return request(`/repos/${encodeURIComponent(repoId)}/history?${params.toString()}`, { signal });
+}
+
+export async function getCommitFiles(repoId, sha) {
+  return request(`/repos/${encodeURIComponent(repoId)}/history/commits/${encodeURIComponent(sha)}/files`);
 }
 
 // Persistent task inventory (independent of the legacy five-day plan).
