@@ -22,3 +22,36 @@ html[data-motion='reduce'] .cv-qa-typing-dot {
   transform: none;
   opacity: 0.85;
 }
+
+.cv-qa-waking {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--status-warning);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--status-warning) 10%, transparent);
+  color: var(--text-primary, inherit);
+}
+
+.cv-qa-waking__icon {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--status-warning);
+  animation: cv-qa-waking-spin 1.2s linear infinite;
+}
+
+.cv-qa-waking__text {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+@keyframes cv-qa-waking-spin {
+  to { transform: rotate(360deg); }
+}
+
+html[data-motion='reduce'] .cv-qa-waking__icon {
+  animation: none;
+}

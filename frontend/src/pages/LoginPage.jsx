@@ -13,7 +13,7 @@ import CosmicBackground from '../components/CosmicBackground';
 import Button from '../components/Button';
 import GithubIcon from '../components/GithubIcon';
 import { useAuth } from '../context/useAuth';
-import { getAuthConfig } from '../services/api';
+import { getAuthConfig, warmUpBackend } from '../services/api';
 import './LoginPage.css';
 
 /**
@@ -25,6 +25,11 @@ export default function LoginPage() {
   const { login, isAuthenticated, loading } = useAuth();
   const [githubEnabled, setGithubEnabled] = useState(null); // null = still checking
   const [redirecting, setRedirecting] = useState(false);
+
+  // Start waking a sleeping free-tier backend right away, before the user reaches the Q&A page
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   useEffect(() => {
     let alive = true;

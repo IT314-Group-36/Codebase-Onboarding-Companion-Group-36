@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Loader2 } from 'lucide-react';
 import ErrorState from './ErrorState';
 import './QAStates.css';
 
@@ -57,6 +57,20 @@ export function QAAnnouncer({ text }) {
   return (
     <div className="cv-sr-only" role="status" aria-live="polite">
       {text}
+    </div>
+  );
+}
+
+/** Shown while a sleeping free-tier backend starts up and the question is being retried. */
+export function WakingBanner({ attempt, maxAttempts }) {
+  return (
+    <div className="cv-qa-waking" role="status" aria-live="polite">
+      <Loader2 size={15} className="cv-qa-waking__icon" aria-hidden="true" />
+      <p className="cv-qa-waking__text">
+        The backend server is waking up (takes ~30-45s on free hosting). Your question is queued and will be
+        sent automatically
+        {attempt && maxAttempts ? ` (attempt ${attempt} of ${maxAttempts})` : ''}.
+      </p>
     </div>
   );
 }

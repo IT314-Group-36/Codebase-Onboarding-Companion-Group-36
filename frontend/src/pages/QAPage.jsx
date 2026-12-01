@@ -27,7 +27,7 @@ import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { showToast } from '../utils/toast';
 import useReducedMotion from '../hooks/useReducedMotion';
-import { TypingIndicator, StreamingLabel, AnswerError, QAAnnouncer } from '../components/QAStates';
+import { TypingIndicator, StreamingLabel, AnswerError, QAAnnouncer, WakingBanner } from '../components/QAStates';
 import ImpactReport, { ImpactAnswerExtras } from '../components/ImpactReport';
 import './QAPage.css';
 
@@ -64,6 +64,7 @@ export default function QAPage() {
   const [repo, setRepo] = useState(null);
   const [inputQuery, setInputQuery] = useState('');
   const [isAsking, setIsAsking] = useState(false);
+  const [wakeNotice, setWakeNotice] = useState(null); // { attempt, maxAttempts } while the backend is waking up
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [conversationId, setConversationId] = useState(null);
   const [loadingConversation, setLoadingConversation] = useState(true);
@@ -75,6 +76,10 @@ export default function QAPage() {
 
   const messagesEndRef = useRef(null);
   const messageSeqRef = useRef(1);
+  const askAbortRef = useRef(null);
+
+  // Leaving the page cancels a question that is still waiting for the backend to wake up
+  useEffect(() => () => askAbortRef.current?.abort(), []);
 
   useEffect(() => {
     let isMounted = true;
@@ -204,6 +209,9 @@ export default function QAPage() {
       }]);
       setInputQuery('');
       setIsAsking(true);
+      setWakeNotice(null);
+      const abortController = new AbortController();
+      askAbortRef.current = abortController;
 
       try {
         await askCodebaseQuestionStream(
@@ -211,6 +219,7 @@ export default function QAPage() {
             q,
             hints || {},
             (event) => {
+          setWakeNotice(null); // the backend is answering: hide the waking-up banner
           if (event.type === 'conversation') {
   setConversationId(event.conversation_id);
 }
@@ -235,9 +244,14 @@ export default function QAPage() {
             } : m));
           }
         },
-        conversationId
+        conversationId,
+        {
+          signal: abortController.signal,
+          onWaking: ({ attempt, maxAttempts }) => setWakeNotice({ attempt, maxAttempts }),
+        }
       );
       } catch (err) {
+        if (err?.name === 'AbortError') return; // the user left the page
         const isLlmUnconfigured = err.message && err.message.includes('LLM is not configured');
         const errorText = isLlmUnconfigured
             ? 'The backend LLM is not configured (LLM_API_KEY is not set in backend/.env). You can switch to the "Code Search" tab above to perform hybrid vector and keyword search over all indexed chunks without an LLM!'
@@ -246,6 +260,7 @@ export default function QAPage() {
           ...m, text: errorText, isError: true, errorKind: isLlmUnconfigured ? 'llm-unconfigured' : 'failed', retryQuery: q, retryHints: hints,
         } : m));
       } finally {
+        setWakeNotice(null);
         setIsAsking(false);
       }
     },
@@ -277,7 +292,8 @@ export default function QAPage() {
   const lastMsg = messages[messages.length - 1];
   const waitingForFirstToken = isAsking && lastMsg?.sender === 'assistant' && !lastMsg.text;
   let announcement = '';
-  if (isAsking) announcement = 'Answering your question.';
+  if (isAsking && wakeNotice) announcement = 'The backend server is waking up. Your question is queued.';
+  else if (isAsking) announcement = 'Answering your question.';
   else if (lastMsg?.isError) announcement = 'The answer failed. Use the Try again button to ask again.';
   else if (messages.length > 1 && lastMsg?.sender === 'assistant') announcement = 'Answer ready.';
 
@@ -685,7 +701,8 @@ export default function QAPage() {
               })}
 
               {/* Typing indicator: only until the first words of the answer arrive */}
-              {waitingForFirstToken && <TypingIndicator />}
+              {isAsking && wakeNotice && <WakingBanner {...wakeNotice} />}
+              {waitingForFirstToken && !wakeNotice && <TypingIndicator />}
 
               <div ref={messagesEndRef} />
             </div>
