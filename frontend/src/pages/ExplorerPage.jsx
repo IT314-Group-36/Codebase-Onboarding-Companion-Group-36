@@ -495,11 +495,11 @@ export default function ExplorerPage() {
               </div>
               <label className="cv-editor-theme-control" title="Choose the colours used to show the code">
                 <span className="cv-editor-theme-control__label">Theme</span>
-                <select aria-label="Theme" value={editorTheme} onChange={(e) => setEditorTheme(e.target.value)}>
-                  <option value="dark-plus">Dark (default)</option>
+                <select aria-label="Editor theme" value={editorTheme} onChange={(e) => setEditorTheme(e.target.value)}>
+                  <option value="github-light">GitHub Light (default)</option>
+                  <option value="dark-plus">Dark+</option>
                   <option value="monokai">Monokai</option>
                   <option value="dracula">Dracula</option>
-                  <option value="github-light">Light</option>
                 </select>
               </label>
               <button

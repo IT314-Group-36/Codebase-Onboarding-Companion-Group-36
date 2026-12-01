@@ -8,9 +8,6 @@ import './styles/theme.css'
 
 initMotionPreference()
 
-// The interface uses one fixed Lunexa inspired color palette.
-document.documentElement.dataset.colorMode = 'light'
-
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />
