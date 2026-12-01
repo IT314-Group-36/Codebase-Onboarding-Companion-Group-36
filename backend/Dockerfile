@@ -28,5 +28,6 @@ RUN groupadd --system --gid 10001 app \
     && mkdir -p /tmp/onboarding_work && chown app:app /tmp/onboarding_work
 USER app
 # Apply database migrations, then start the API. Hosts such as Render set $PORT; locally it falls back to 8000.
+# --no-server-header: do not announce "Server: uvicorn" on every response.
 # One uvicorn process on purpose: indexing jobs run inside it, and small hosts have little RAM.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --no-server-header --host 0.0.0.0 --port ${PORT:-8000}"]

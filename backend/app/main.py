@@ -17,6 +17,7 @@ from app.api.repos import router as repos_router
 from app.api.tasks import router as tasks_router
 from app.core.config import get_settings
 from app.core.request_limits import RequestBodyLimitMiddleware
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.session import engine
 from app.services.jobs import InProcessQueue, recover_interrupted_jobs
 
@@ -47,6 +48,7 @@ app = FastAPI(title="Codebase Onboarding Companion", version="0.2.0", lifespan=l
 app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=get_settings().max_request_body_bytes)
 app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins,
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])   # credentials: the session cookie
+app.add_middleware(SecurityHeadersMiddleware, hsts=get_settings().cookie_secure)   # last = outermost: covers every response
 app.include_router(auth_router)
 app.include_router(github_router)
 app.include_router(history_router)
