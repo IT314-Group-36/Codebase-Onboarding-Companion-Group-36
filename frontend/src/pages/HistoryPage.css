@@ -25,7 +25,7 @@
 .cv-history-chart-grid{stroke:rgb(var(--line-rgb) / .15);stroke-width:1;stroke-dasharray:3 4}
 .cv-history-chart-axis{fill:var(--text-secondary);font:10px var(--font-sans)}
 .cv-history-chart-area{fill:url(#activityFill);fill:rgb(var(--success-rgb) / .13)}
-.cv-history-chart-line{fill:none;stroke:#61c9ae;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.cv-history-chart-point{fill:#61c9ae;stroke:var(--bg-surface);stroke-width:2;vector-effect:non-scaling-stroke}
+.cv-history-chart-line{fill:none;stroke:var(--primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cv-history-chart-point{fill:var(--primary);stroke:var(--bg-surface);stroke-width:2;vector-effect:non-scaling-stroke}
 @media(max-width:850px){.cv-history-grid{grid-template-columns:minmax(0,1fr)}.cv-history-timeline{grid-column:auto}}
 @media(max-width:520px){.cv-history-donut-wrap{grid-template-columns:105px minmax(0,1fr);gap:8px;padding:9px}.cv-history-donut-legend{max-height:150px}.cv-history-activity-chart{height:175px}}

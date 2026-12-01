@@ -385,30 +385,10 @@ export default function QAPage() {
 
         <div className="cv-qa-header__actions">
           {/* Mode Switch: AI Q&A vs Hybrid Search */}
-          <div
-            style={{
-              display: 'inline-flex',
-              background: 'var(--bg-surface-hover)',
-              padding: '2px',
-              borderRadius: 'var(--cv-radius-md)',
-              border: '1px solid var(--border-default)',
-              marginRight: '0.5rem',
-            }}
-          >
+          <div className="cv-qa-mode-switch" role="group" aria-label="Codebase query mode">
             <button
               type="button"
-              style={{
-                padding: '6px 12px',
-                fontSize: '0.8125rem',
-                border: 'none',
-                borderRadius: 'var(--cv-radius-sm)',
-                background: mode === 'ask' ? 'var(--cv-primary)' : 'transparent',
-                color: mode === 'ask' ? '#fff' : 'var(--cv-text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
+              aria-pressed={mode === 'ask'}
               onClick={() => setMode('ask')}
             >
               <Sparkles size={13} />
@@ -416,18 +396,7 @@ export default function QAPage() {
             </button>
             <button
               type="button"
-              style={{
-                padding: '6px 12px',
-                fontSize: '0.8125rem',
-                border: 'none',
-                borderRadius: 'var(--cv-radius-sm)',
-                background: mode === 'search' ? 'var(--cv-primary)' : 'transparent',
-                color: mode === 'search' ? '#fff' : 'var(--cv-text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
+              aria-pressed={mode === 'search'}
               onClick={() => setMode('search')}
             >
               <Search size={13} />
@@ -493,7 +462,7 @@ export default function QAPage() {
             </div>
 
             <div style={{ marginTop: '0.5rem' }}>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--cv-text-muted)' }}>
+              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                 Hybrid Reciprocal Rank Fusion Search (pgvector cosine + full-text TSVector). No LLM key required.
               </span>
             </div>
@@ -528,13 +497,13 @@ export default function QAPage() {
                       >
                         <FileCode size={14} />
                         <span>{hit.file_path}</span>
-                        <span style={{ color: 'var(--cv-text-muted)', fontSize: '0.75rem' }}>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
                           lines {hit.start_line}-{hit.end_line}
                         </span>
                       </button>
 
                       {hit.score && (
-                        <span style={{ fontSize: '0.75rem', color: 'var(--cv-text-muted)', fontFamily: 'var(--cv-font-mono)' }}>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--cv-font-mono)' }}>
                           Score: {hit.score}
                         </span>
                       )}
@@ -559,7 +528,7 @@ export default function QAPage() {
                 ))}
               </div>
             ) : inputQuery && !searching ? (
-              <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--cv-text-muted)' }}>
+              <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                 No code chunks matched "{inputQuery}".
               </div>
             ) : null}
@@ -652,7 +621,7 @@ export default function QAPage() {
                         {/* Citations with line numbers if returned */}
                         {msg.citations && msg.citations.length > 0 && (
                           <div style={{ marginTop: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--cv-text-muted)', display: 'block', marginBottom: '0.25rem' }}>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>
                               Validated Citations:
                             </span>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>

@@ -54,13 +54,13 @@
   --accent-blue-subtle: rgb(18 116 101 / 0.09);
   --accent-subtle-bg: rgb(18 116 101 / 0.09);
 
-  --status-success: #247e5b;
+  --status-success: #1d674b;
   --status-success-subtle: #e7f3ed;
   --status-success-border: #b8d9c8;
-  --status-warning: #a86d20;
+  --status-warning: #885519;
   --status-warning-subtle: #f8f0e2;
   --status-warning-border: #e7d2a8;
-  --status-error: #c2413d;
+  --status-error: #a62f2b;
   --status-error-subtle: #faeaea;
   --status-error-border: #efc1bf;
 

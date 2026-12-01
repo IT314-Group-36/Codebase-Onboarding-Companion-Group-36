@@ -174,7 +174,6 @@
 .cv-dashboard-filter-select select:focus {
   border-color: var(--text-muted);
   box-shadow: 0 0 10px rgb(var(--brand-rgb) / 0.35);
-  outline: none;
 }
 
 .cv-dashboard-repo-cards {
@@ -381,11 +380,12 @@
 .cv-home-step { display: flex; flex-direction: column; align-items: flex-start; transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s; }
 .cv-home-step:hover { border-color: rgb(var(--accent-rgb) / 0.5); box-shadow: 0 14px 38px rgb(var(--brand-rgb) / 0.5); transform: translateY(-3px); }
 .cv-home-step__num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: rgb(var(--veil-rgb) / 0.14); }
-.cv-home-step__num.is-done { background: #3F3A42; }
+.cv-home-step__num.is-done { background: var(--status-success-subtle); color: var(--status-success); }
 .cv-home-step__title { margin: 14px 0 6px; font-size: 1.15rem; }
 .cv-home-step__text { margin: 0 0 16px; color: var(--text-muted); font-size: 0.9rem; line-height: 1.5; flex: 1; }
-.cv-home-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; padding: 5px 12px; border-radius: 999px; background: rgb(var(--brand-rgb) / 0.7); color: var(--text-secondary); border: 1px solid rgb(var(--veil-rgb) / 0.12); }
-.cv-home-chip__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-secondary); }
+.cv-home-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; padding: 5px 12px; border-radius: 999px; background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-default); }
+.cv-home-chip--done { background: var(--status-success-subtle); color: var(--status-success); border-color: var(--status-success-border); }
+.cv-home-chip__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .cv-home-project { display: flex; flex-direction: column; gap: 18px; }
 .cv-home-project__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .cv-home-project__owner { font-size: 0.82rem; color: var(--text-muted); }

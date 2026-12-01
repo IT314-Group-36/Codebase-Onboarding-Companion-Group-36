@@ -191,7 +191,7 @@ export default function DashboardPage() {
                     <h3 className="cv-home-step__title">{step.title}</h3>
                     <p className="cv-home-step__text">{step.text}</p>
                     {done ? (
-                      <span className="cv-home-chip">Done · {project?.name} connected</span>
+                      <span className="cv-home-chip cv-home-chip--done">Done · {project?.name} connected</span>
                     ) : (
                       <Button variant={isCurrent ? 'primary' : 'secondary'} onClick={step.onClick}>
                         {step.cta}

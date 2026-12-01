@@ -14,6 +14,7 @@
 /* Header */
 .cv-qa-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 1.1rem 2rem;
@@ -41,6 +42,8 @@
   display: flex;
   align-items: center;
   gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cv-qa-back-btn {
@@ -90,9 +93,9 @@
   gap: 0.3rem;
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  color: var(--text-secondary);
-  background: rgb(var(--brand-rgb) / 0.3);
-  border: 1px solid rgb(var(--brand-rgb) / 0.3);
+  color: var(--primary-text);
+  background: var(--primary-subtle);
+  border: 1px solid var(--primary-border);
   padding: 0.15rem 0.55rem;
   border-radius: var(--radius-xs);
 }
@@ -105,8 +108,44 @@
 
 .cv-qa-header__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+
+.cv-qa-mode-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 2px;
+  background: var(--bg-surface-hover);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.cv-qa-mode-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.cv-qa-mode-switch button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+@media (max-width: 640px) {
+  .cv-qa-header {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .cv-qa-header__actions {
+    gap: 8px;
+  }
 }
 
 /* Body */
@@ -383,7 +422,6 @@
   border: none;
   color: var(--text-primary);
   font-size: 0.92rem;
-  outline: none;
 }
 
 .cv-qa-input-field::placeholder {

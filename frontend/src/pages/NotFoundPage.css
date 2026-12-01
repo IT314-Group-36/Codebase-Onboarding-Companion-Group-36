@@ -65,9 +65,6 @@
   color: var(--text-strong);
   margin: 0 0 0.85rem;
   letter-spacing: -0.04em;
-  background: linear-gradient(180deg, #FFFFFF 20%, var(--text-secondary) 80%, var(--text-muted) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 
 .cv-notfound-title {

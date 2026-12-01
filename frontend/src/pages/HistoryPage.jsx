@@ -12,7 +12,7 @@ function formatDate(value) {
 }
 
 const MAX_FILE_OPTIONS = 500;
-const CONTRIBUTOR_COLORS = ['#f28b63', '#61c9ae', '#8d8bf6', '#f3bd58', '#62a8ee', '#e179b2', '#91bd6a', '#94a3b8'];
+const CONTRIBUTOR_COLORS = ['#b8502d', '#147963', '#5f5ac5', '#9b6712', '#2b69a8', '#a13f7b', '#557a34', '#5b6980'];
 
 function getContributionSlices(contributors = []) {
   const leaders = contributors.slice(0, 7).map((person, index) => ({

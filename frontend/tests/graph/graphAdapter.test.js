@@ -53,6 +53,15 @@ describe('dependency graph — white-box traversal and normalization paths', () 
     expect(getLayoutedElements([], [])).toEqual({ nodes: [], edges: [] });
   });
 
+  it('marks modules containing entry files from the API client response', () => {
+    const model = normalizeGraphData({
+      entryPoints: [{ path: 'app/main.js' }],
+      graph: { nodes: [{ id: 'app', path: 'app' }, { id: 'apple', path: 'apple' }] },
+    });
+    expect(model.nodesMap.get('app').metadata.isEntryPoint).toBe(true);
+    expect(model.nodesMap.get('apple').metadata.isEntryPoint).toBe(false);
+  });
+
   it('normalizes backend src/dst edges and synthesizes missing endpoints', () => {
     const model = normalizeGraphData({ graph: {
       nodes: [{ id: 'api', path: 'src/services/api.js' }],

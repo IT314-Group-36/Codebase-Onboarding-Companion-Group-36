@@ -150,7 +150,6 @@
 .cv-connect-select:focus {
   border-color: var(--text-muted);
   box-shadow: 0 0 12px rgb(var(--brand-rgb) / 0.35);
-  outline: none;
 }
 
 .cv-connect-input--error {
@@ -575,7 +574,7 @@
 .cv-connect-steps__num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; background: rgb(var(--veil-rgb) / 0.14); color: var(--text-strong); }
 .cv-connect-steps__item.is-current { color: var(--text-strong); }
 .cv-connect-steps__item.is-current .cv-connect-steps__num { background: var(--primary); color: var(--bg-main); }
-.cv-connect-steps__item.is-done .cv-connect-steps__num { background: #3F3A42; }
+.cv-connect-steps__item.is-done .cv-connect-steps__num { background: var(--status-success-subtle); color: var(--status-success); }
 
 .cv-connect-card { border-radius: 28px; background: var(--ember-glass); border: 1px solid var(--ember-glass-line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .cv-connect-tabs { background: transparent; border: 0; padding: 0; gap: 10px; }
