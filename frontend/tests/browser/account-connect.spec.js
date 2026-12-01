@@ -1,0 +1,148 @@
+import { expect, test } from '@playwright/test';
+import { deferred, fail, mockApi, repo } from './fixtures';
+
+test('protected deep link waits for the session and sign-in waits for configuration', async ({ page }) => {
+  const session = deferred();
+  const configuration = deferred();
+  await mockApi(page, {
+    'GET /api/auth/me': async (route) => {
+      await session.promise;
+      await fail(route, 401, 'Not signed in');
+    },
+    'GET /api/auth/config': async (route) => {
+      await configuration.promise;
+      await route.fulfill({ json: { github_login_enabled: false } });
+    },
+  });
+  try {
+    await page.goto('/explorer/1?file=src%2Fapp.js');
+    await expect(page.getByText('Checking your session...')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveCount(0);
+    session.resolve();
+    await expect(page).toHaveURL('/');
+    const signIn = page.getByRole('button', { name: 'Continue with GitHub' });
+    await expect(signIn).toBeDisabled();
+    configuration.resolve();
+    await expect(page.getByRole('alert')).toContainText('Sign-in is not available yet');
+    await expect(signIn).toBeDisabled();
+  } finally {
+    session.resolve();
+    configuration.resolve();
+  }
+});
+
+test('an expired API session returns the user to sign-in', async ({ page }) => {
+  let expired = false;
+  await mockApi(page, {
+    'GET /api/repos': (route) => expired
+      ? fail(route, 401, 'Session expired') : route.fulfill({ json: [repo] }),
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByRole('region', { name: 'Your project' })).toBeVisible();
+  expired = true;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeEnabled();
+  await expect(page.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveCount(0);
+});
+
+test('the OAuth callback distinguishes an error from a completed sign-in', async ({ page }) => {
+  const session = deferred();
+  let signedIn = false;
+  await mockApi(page, {
+    'GET /api/auth/me': async (route) => {
+      if (!signedIn) return fail(route, 401, 'Not signed in');
+      await session.promise;
+      return route.fulfill({ json: { id: 1, login: 'tester' } });
+    },
+  });
+  try {
+    await page.goto('/auth/callback?error=access_denied');
+    await expect(page.getByRole('heading', { name: 'Sign-in Failed' })).toBeVisible();
+    await page.getByRole('link', { name: 'Return to Sign In' }).click();
+    await expect(page).toHaveURL('/');
+    signedIn = true;
+    await page.goto('/auth/callback');
+    await expect(page.getByText('Finishing sign-in with GitHub...')).toBeVisible();
+    session.resolve();
+    await expect(page).toHaveURL('/dashboard');
+  } finally {
+    session.resolve();
+  }
+});
+
+test('repo picker filters, paginates, and keeps the selected private repo', async ({ page }) => {
+  const privateRepo = { full_name: 'example/PrivateProject', url: 'https://github.com/example/PrivateProject', private: true };
+  const publicRepo = { full_name: 'example/public', url: 'https://github.com/example/public' };
+  await mockApi(page, {
+    'GET /api/github/repos': (route, url) => {
+      const second = url.searchParams.get('page') === '2';
+      return route.fulfill({ json: { repos: [second ? publicRepo : privateRepo], page: second ? 2 : 1, has_more: !second } });
+    },
+  });
+  await page.goto('/connect');
+  const filter = page.getByPlaceholder('Filter loaded repositories...');
+  const option = page.getByRole('option', { name: /example\/PrivateProject/i });
+  await filter.fill('PRIVATEPROJECT');
+  await expect(option).toContainText('Private');
+  await option.click();
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+  await filter.clear();
+  await page.getByRole('button', { name: 'Load more repositories' }).click();
+  await expect(page.getByRole('option', { name: /example\/public/i })).toBeVisible();
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+});
+
+test('pasted URLs are validated before registration and optional tokens are masked', async ({ page }) => {
+  let submitted = 0;
+  await mockApi(page, {
+    'POST /api/repos': (route) => {
+      submitted++;
+      expect(route.request().postDataJSON()).toMatchObject({ url: repo.url, access_token: null });
+      return route.fulfill({ status: 202, json: repo });
+    },
+  });
+  await page.goto('/connect');
+  await page.getByRole('tab', { name: 'Paste a URL' }).click();
+  const url = page.getByLabel(/Repository URL/);
+  const connect = page.getByRole('button', { name: 'Connect & analyze' });
+  await connect.click();
+  await expect(page.getByText('Choose a repository or enter its URL.')).toBeVisible();
+  await url.fill('https://example.com/example/workbench');
+  await connect.click();
+  await expect(page.getByText(/Use the form https:\/\/github.com/)).toBeVisible();
+  expect(submitted).toBe(0);
+  await page.getByRole('button', { name: /Use a personal access token/ }).click();
+  await expect(page.getByLabel('GitHub personal access token')).toHaveAttribute('type', 'password');
+  await url.fill(repo.url);
+  await connect.click();
+  await expect(page.getByRole('heading', { name: 'Repository Connected' })).toBeVisible();
+  expect(submitted).toBe(1);
+});
+
+test('Connect polls indexing, shows a failure, and recovers through Retry Indexing', async ({ page }) => {
+  const queued = { ...repo, id: 2, status: 'queued' };
+  let detail = { ...queued, status: 'indexing', stage: 'analyzing' };
+  let retries = 0;
+  await mockApi(page, {
+    'POST /api/repos': (route) => route.fulfill({ status: 202, json: queued }),
+    'GET /api/repos/2': (route) => route.fulfill({ json: detail }),
+    'POST /api/repos/2/reindex': (route) => {
+      retries++;
+      detail = { ...queued, status: 'ready' };
+      return route.fulfill({ status: 202, json: queued });
+    },
+  });
+  await page.goto('/connect');
+  await page.getByRole('tab', { name: 'Paste a URL' }).click();
+  await page.getByLabel(/Repository URL/).fill(repo.url);
+  await page.getByRole('button', { name: 'Connect & analyze' }).click();
+  await expect(page.getByRole('heading', { name: 'Downloading your project' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reading the code and finding how files connect' })).toBeVisible();
+  detail = { ...queued, status: 'failed', error: 'The indexing job timed out.' };
+  await page.getByRole('button', { name: 'Retry Indexing' }).click();
+  await expect(page.getByRole('heading', { name: 'Repository Connected' })).toBeVisible();
+  await page.getByRole('button', { name: 'Repository Overview' }).click();
+  await expect(page).toHaveURL('/repository/2');
+  expect(retries).toBe(1);
+});
