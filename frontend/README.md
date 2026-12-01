@@ -66,6 +66,12 @@ want to change the API base URL.
 
 Start the backend first, for example from the repository root: `docker compose up db redis api worker`.
 
+### Browser regression tests
+
+Run `npx playwright install chromium` once, then `npm run test:browser`. These tests start Vite and mock the API,
+so no backend or GitHub sign-in is needed. They cover mobile header clipping, keyboard focus, and contrast on
+the fixed Lunexa UI and the Explorer's separate editor palettes.
+
 ## Run with Docker
 
 From the repository root:
