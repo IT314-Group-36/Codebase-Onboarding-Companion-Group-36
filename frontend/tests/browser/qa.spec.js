@@ -85,6 +85,31 @@ test('an ambiguous impact question can be clarified and retried without duplicat
   await expect(answerFeed(page)).not.toContainText('Index temporarily unavailable');
 });
 
+test('Q&A renders Markdown and scrolls only the chat feed on a narrow viewport', async ({ page }) => {
+  const sql = `SELECT '${'x'.repeat(180)}' FROM users;`;
+  const text = [
+    '**Example query** with `users`.',
+    `\`\`\`sql\n${sql}\n\`\`\``,
+    ...Array.from({ length: 25 }, (_, i) => `Paragraph ${i}: ${'word '.repeat(18)}`),
+  ].join('\n\n');
+  await mockApi(page, {
+    'POST /api/repos/1/ask/stream': (route) => stream(route, [{ type: 'token', text }, { type: 'done' }]),
+  });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto('/qa/1');
+  await ask(page, 'How can I query the users table?');
+  const feed = answerFeed(page);
+  await expect(feed.locator('strong')).toHaveText('Example query');
+  const pre = feed.getByLabel('Code block');
+  await expect(pre.locator('code.language-sql')).toHaveText(sql);
+  await expect(pre.locator('.hljs-keyword').first()).toHaveText('SELECT');
+  await expect.poll(() => feed.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await feed.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await pre.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
+  await expect(questionBox(page)).toBeInViewport({ ratio: 1 });
+});
+
 test('Code Search is available without AI, distinguishes empty results from errors, and opens a result', async ({ page }) => {
   let failed = false;
   await mockApi(page, {

@@ -45,6 +45,7 @@ const FlowInner = forwardRef(function FlowInner(
     onSelectNode,
     onToggleExpand,
     direction = 'LR',
+    isFullscreen,
   },
   ref
 ) {
@@ -212,6 +213,8 @@ const FlowInner = forwardRef(function FlowInner(
       nodesDraggable={true}
       nodesConnectable={false}
       elementsSelectable={true}
+      zoomOnScroll={isFullscreen}
+      preventScrolling={isFullscreen}
       panOnScroll={false}
       selectionOnDrag={false}
       proOptions={{ hideAttribution: true }}

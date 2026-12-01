@@ -47,6 +47,7 @@ export default function DependencyMapPage() {
   const { repoId } = useParams();
   const navigate = useNavigate();
   const graphRef = useRef(null);
+  const inspectorRef = useRef(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -397,8 +398,19 @@ export default function DependencyMapPage() {
             <span className="cv-depmap-tool-btn-text">{layoutDirection === 'LR' ? 'Vertical' : 'Horizontal'}</span>
           </button>
 
-          {!isInspectorOpen && (
-            <button type="button" className="cv-depmap-tool-btn" onClick={() => setIsInspectorOpen(true)} title="Open module details" aria-label="Open module details">
+          {selectedNode && (
+            <button
+              type="button"
+              className={`cv-depmap-tool-btn${isInspectorOpen ? ' cv-depmap-tool-btn--inline-details' : ''}`}
+              onClick={() => {
+                setIsInspectorOpen(true);
+                if (!isFullscreen && window.matchMedia('(max-width: 700px)').matches) {
+                  requestAnimationFrame(() => inspectorRef.current?.scrollIntoView({ block: 'start' }));
+                }
+              }}
+              title="Open module details"
+              aria-label="Open module details"
+            >
               <Eye size={15} /><span className="cv-depmap-tool-btn-text">Details</span>
             </button>
           )}
@@ -513,7 +525,7 @@ export default function DependencyMapPage() {
 
         {/* Module Details Inspector Drawer (Right Side) */}
         {isInspectorOpen && selectedNode && (
-          <aside className="cv-depmap-inspector" aria-label="Module Details Inspector">
+          <aside ref={inspectorRef} className="cv-depmap-inspector" aria-label="Module Details Inspector">
             <div className="cv-depmap-inspector__header">
               <div className="cv-depmap-inspector__title-box">
                 <FileCode size={18} className="cv-depmap-inspector__icon" />

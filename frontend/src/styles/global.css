@@ -24,7 +24,7 @@ body {
   background-color: var(--bg-main);
   color: var(--text-primary);
   line-height: 1.55;
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow-x: hidden;
   letter-spacing: -0.01em;
 }

@@ -1,0 +1,40 @@
+.cv-answer-markdown {
+  color: var(--text-primary);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-answer-markdown > * + * { margin-top: 0.75em; }
+.cv-answer-markdown :is(ul, ol) { padding-inline-start: 1.5em; }
+.cv-answer-markdown blockquote {
+  border-inline-start: 3px solid var(--border-default);
+  padding-inline-start: 0.8em;
+}
+
+.cv-answer-markdown a { text-decoration: underline; }
+.cv-answer-markdown table { width: 100%; border-collapse: collapse; }
+.cv-answer-markdown :is(th, td) { border: 1px solid var(--border-default); padding: 0.35em; }
+
+.cv-answer-markdown pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.cv-answer-markdown pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.cv-answer-markdown :is(.hljs-keyword, .hljs-selector-tag, .hljs-title) { color: var(--primary-text); font-weight: 600; }
+.cv-answer-markdown :is(.hljs-string, .hljs-regexp) { color: var(--status-success); }
+.cv-answer-markdown :is(.hljs-number, .hljs-literal, .hljs-built_in) { color: var(--status-warning); }
+.cv-answer-markdown :is(.hljs-comment, .hljs-quote) { color: var(--text-muted); font-style: italic; }

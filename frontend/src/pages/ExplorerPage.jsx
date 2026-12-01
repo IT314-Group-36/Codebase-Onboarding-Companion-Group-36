@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   ChevronRight,
@@ -218,10 +218,24 @@ export default function ExplorerPage() {
     };
   }, [repoId, selectedFileId]);
 
+  const codeViewportRef = useRef(null);
+
   useEffect(() => {
-    if (!targetLine) return;
-    document.getElementById(`cv-source-line-${targetLine}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [targetLine, targetEndLine, selectedFileId, currentFileContent]);
+    if (!targetLine || loading || fileContentLoading) return;
+    const frame = requestAnimationFrame(() => {
+      const viewport = codeViewportRef.current;
+      const line = document.getElementById(`cv-source-line-${targetLine}`);
+      if (!viewport || !line) return;
+
+      if (viewport.scrollHeight > viewport.clientHeight) {
+        const offset = line.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+        viewport.scrollTop += offset - (viewport.clientHeight - line.clientHeight) / 2;
+      } else {
+        line.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targetLine, targetEndLine, selectedFileId, currentFileContent, loading, fileContentLoading]);
 
   const handleRunImpact = useCallback(async () => {
     if (!selectedFileId || analyzingImpact) return;
@@ -516,17 +530,23 @@ export default function ExplorerPage() {
             </div>
           </div>
 
-          <div className="cv-code-viewport">
-              {fileContentLoading ? <div className="cv-file-content-state">Loading source code…</div> : fileContentError ? <div className="cv-file-content-state cv-file-content-state--error">Unable to load source: {fileContentError}</div> : currentFileContent ? <>
-                <div className="cv-code-line-numbers" aria-hidden="true">
-                  {codeLines.map((_, i) => <span key={i}>{i + 1}</span>)}
-                </div>
-                <pre className="cv-code-syntax"><code>{codeLines.map((line, index) => {
+          <div className="cv-code-viewport" ref={codeViewportRef} tabIndex={0} role="region" aria-label="Source code">
+              {fileContentLoading ? <div className="cv-file-content-state">Loading source code…</div> : fileContentError ? <div className="cv-file-content-state cv-file-content-state--error">Unable to load source: {fileContentError}</div> : currentFileContent ? (
+                <pre className="cv-code-syntax" style={{ '--line-number-digits': String(codeLines.length).length }}><code>{codeLines.map((line, index) => {
                   const lineNumber = index + 1;
                   const isCitationLine = targetLine && lineNumber >= targetLine && lineNumber <= (targetEndLine || targetLine);
-                  return <span id={`cv-source-line-${lineNumber}`} key={lineNumber} className={isCitationLine ? 'cv-source-line cv-source-line--citation' : 'cv-source-line'}>{highlightLine(line)}{'\n'}</span>;
+                  return (
+                    <span
+                      id={`cv-source-line-${lineNumber}`}
+                      key={lineNumber}
+                      className={isCitationLine ? 'cv-source-line cv-source-line--citation' : 'cv-source-line'}
+                    >
+                      <span className="cv-code-line-number" data-line-number={lineNumber} aria-hidden="true" />
+                      <span className="cv-source-line__text">{highlightLine(line)}{'\n'}</span>
+                    </span>
+                  );
                 })}</code></pre>
-              </> : <div className="cv-file-content-state">No source content is available for this file.</div>}
+              ) : <div className="cv-file-content-state">No source content is available for this file.</div>}
           </div>
 
           <div className="cv-code-footer-banner">

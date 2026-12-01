@@ -93,6 +93,22 @@ test('repo picker filters, paginates, and keeps the selected private repo', asyn
   await expect(option).toHaveAttribute('aria-selected', 'true');
 });
 
+test('the repository picker scrolls with the page and keeps Connect in reach', async ({ page }) => {
+  const repos = Array.from({ length: 24 }, (_, i) => ({
+    full_name: `example/repo-${i}`, url: `https://github.com/example/repo-${i}`,
+  }));
+  await mockApi(page, { 'GET /api/github/repos': { repos } });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto('/connect');
+  const picker = page.getByRole('listbox', { name: 'Your GitHub repositories' });
+  await expect(picker.getByRole('option')).toHaveCount(repos.length);
+  const connect = page.getByRole('button', { name: 'Connect & analyze' });
+  await expect(connect).toBeInViewport({ ratio: 1 });
+  expect(await picker.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect(connect).toBeInViewport({ ratio: 1 });
+});
+
 test('pasted URLs are validated before registration and optional tokens are masked', async ({ page }) => {
   let submitted = 0;
   await mockApi(page, {

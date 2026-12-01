@@ -27,8 +27,37 @@
   flex: 1;
   min-width: 0;
   padding: 24px 32px 48px;
-  overflow-y: auto;
   position: relative;
+}
+
+.cv-app-shell--qa {
+  height: 100dvh;
+  min-height: 0;
+}
+
+.cv-app-shell--qa .cv-app-shell__body,
+.cv-app-shell--qa .cv-app-shell__content {
+  min-height: 0;
+}
+
+.cv-app-shell--qa .cv-app-shell__content {
+  display: flex;
+}
+
+@media (min-width: 769px) and (min-height: 600px) {
+  .cv-app-shell--explorer {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .cv-app-shell--explorer .cv-app-shell__body,
+  .cv-app-shell--explorer .cv-app-shell__content {
+    min-height: 0;
+  }
+
+  .cv-app-shell--explorer .cv-app-shell__content {
+    display: flex;
+  }
 }
 
 @media (max-width: 900px) {
