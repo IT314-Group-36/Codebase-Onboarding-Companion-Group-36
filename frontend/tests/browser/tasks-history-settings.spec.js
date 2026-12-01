@@ -140,6 +140,44 @@ test('History filters whole repo, folder, and file and can retry a failed reques
   expect(requests.slice(-2)).toEqual(['src/app.js', 'src/app.js']);
 });
 
+test('History scrolls a bounded commit page and loads changed files on demand', async ({ page }) => {
+  const params = [];
+  let detailRequests = 0;
+  const commits = Array.from({ length: 15 }, (_, i) => ({
+    sha: `sha${i}`, short_sha: `sha${i}`, message: `Recent commit ${i}`, author: { name: 'GUI Tester' }, date: '2026-02-01',
+  }));
+  await mockApi(page, {
+    'GET /api/repos/1/history': (route, url) => {
+      params.push(Object.fromEntries(url.searchParams));
+      const older = url.searchParams.get('page') === '2';
+      const rows = older ? [{ ...commits[0], sha: 'older', message: 'Older commit' }] : commits;
+      return route.fulfill({ json: { commits: rows, contributors: [], sample_size: rows.length, has_more: !older } });
+    },
+    'GET /api/repos/1/history/commits/sha0/files': (route) => {
+      detailRequests++;
+      return route.fulfill({ json: { changed_files: [{ path: 'src/app.js', status: 'modified' }] } });
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto('/history/1');
+  const timeline = page.getByRole('region', { name: 'Recent changes' });
+  await expect(timeline.getByRole('listitem')).toHaveCount(15);
+  expect(params.at(-1)).toMatchObject({ limit: '15', include_files: 'false' });
+  expect(await timeline.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  expect(detailRequests).toBe(0);
+  await timeline.getByRole('button', { name: 'Show changed files' }).first().click();
+  await expect(timeline.getByLabel('Files changed in this commit')).toContainText('src/app.js');
+  expect(detailRequests).toBe(1);
+  await page.getByRole('button', { name: 'Older commits' }).click();
+  await expect(timeline.getByRole('listitem')).toHaveCount(1);
+  await expect(timeline).toContainText('Older commit');
+  expect(params.at(-1)).toMatchObject({ page: '2', limit: '15', include_files: 'false' });
+  await page.getByLabel('Explore history for').selectOption('src');
+  await expect(timeline.getByRole('listitem')).toHaveCount(15);
+  expect(params.at(-1)).toMatchObject({ path: 'src' });
+  expect(params.at(-1).page).toBeUndefined();
+});
+
 test('repository confirmation traps keyboard focus, restores it on Escape, and only deletes on confirmed success', async ({ page }) => {
   const pending = deferred();
   let deletes = 0;

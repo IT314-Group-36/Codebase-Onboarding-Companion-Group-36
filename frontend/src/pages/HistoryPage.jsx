@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, GitCommit, GitBranch, Users, ExternalLink, RefreshCw } from 'lucide-react';
-import { getRepositoryById, getFileTree, getRepositoryHistory } from '../services/api';
+import { getRepositoryById, getFileTree, getRepositoryHistory, getCommitFiles } from '../services/api';
+import Button from '../components/Button';
 import LoadingState from '../components/LoadingState';
 import './HistoryPage.css';
 
@@ -12,6 +13,7 @@ function formatDate(value) {
 }
 
 const MAX_FILE_OPTIONS = 500;
+const COMMITS_PER_PAGE = 15;
 const CONTRIBUTOR_COLORS = ['#b8502d', '#147963', '#5f5ac5', '#9b6712', '#2b69a8', '#a13f7b', '#557a34', '#5b6980'];
 
 function getContributionSlices(contributors = []) {
@@ -102,11 +104,60 @@ function CommitActivityChart({ commits }) {
   </div>;
 }
 
+function CommitFiles({ repoId, sha }) {
+  const [files, setFiles] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const panelId = `commit-files-${sha}`;
+
+  async function toggle() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    if (files) {
+      setOpen(true);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const result = await getCommitFiles(repoId, sha);
+      setFiles(result.changed_files);
+      setOpen(true);
+    } catch (e) {
+      setError(e.message || 'Could not load changed files.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <>
+      <button className="cv-commit-files-toggle" type="button" onClick={toggle} disabled={loading}
+        aria-expanded={open} aria-controls={panelId}>
+        {loading ? 'Loading changed files…' : open ? 'Hide changed files' : error ? 'Retry changed files' : 'Show changed files'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      <div id={panelId} hidden={!open}>
+        {files?.length ? (
+          <div className="cv-commit-files" aria-label="Files changed in this commit">
+            {files.map((file) => <code key={file.path} title={`${file.status}: +${file.additions} / -${file.deletions}`}>{file.path}</code>)}
+            {files.length === 30 && <small>Showing the first 30 files</small>}
+          </div>
+        ) : open && <p>No changed files were returned.</p>}
+      </div>
+    </>
+  );
+}
+
 export default function HistoryPage() {
   const { repoId } = useParams();
   const navigate = useNavigate();
   const [meta, setMeta] = useState({ key: '', repo: null, files: [], error: '' });
-  const [selectedPath, setSelectedPath] = useState('');
+  const [selection, setSelection] = useState({ repoId, path: '', page: 1 });
+  const { path: selectedPath, page } = selection.repoId === repoId ? selection : { path: '', page: 1 };
   const [reloadTick, setReloadTick] = useState(0);
   const [result, setResult] = useState({ key: '', data: null, error: '' });
 
@@ -125,17 +176,23 @@ export default function HistoryPage() {
 
   // Commits for the selected path. `loading` is derived (the result belongs to an older request),
   // so no state is set synchronously inside the effect and a stale answer can never overwrite a newer one.
-  const requestKey = `${repoId}|${selectedPath}|${reloadTick}`;
+  const requestKey = JSON.stringify([repoId, selectedPath, page, reloadTick]);
   useEffect(() => {
-    let alive = true;
-    getRepositoryHistory(repoId, { path: selectedPath })
-      .then((data) => { if (alive) setResult({ key: requestKey, data, error: '' }); })
-      .catch((e) => { if (alive) setResult({ key: requestKey, data: null, error: e.message || 'Could not load Git history.' }); });
-    return () => { alive = false; };
-  }, [repoId, selectedPath, requestKey]);
+    const controller = new AbortController();
+    getRepositoryHistory(repoId, {
+      path: selectedPath, page, limit: COMMITS_PER_PAGE, includeFiles: false, signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ key: requestKey, repoId, data, error: '' });
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setResult({ key: requestKey, data: null, error: e.message || 'Could not load Git history.' });
+      });
+    return () => controller.abort();
+  }, [repoId, selectedPath, page, requestKey]);
 
   const loading = result.key !== requestKey;
-  const history = result.data;
+  const history = result.repoId === repoId ? result.data : null;
   const activityCommits = useMemo(() => history?.commits || [], [history]);
   const error = loading ? '' : result.error;
   const repo = meta.key === repoId ? meta.repo : null;
@@ -159,6 +216,7 @@ export default function HistoryPage() {
   }, [meta, repoId]);
 
   const retry = () => setReloadTick((t) => t + 1);
+  const goToPage = (nextPage) => setSelection({ repoId, path: selectedPath, page: nextPage });
 
   if (loading && !history && !error) return <LoadingState message="Loading repository history…" />;
 
@@ -174,7 +232,7 @@ export default function HistoryPage() {
 
       <section className="cv-history-toolbar">
         <label htmlFor="history-path">Explore history for</label>
-        <select id="history-path" value={selectedPath} onChange={(e) => setSelectedPath(e.target.value)}>
+        <select id="history-path" value={selectedPath} onChange={(e) => setSelection({ repoId, path: e.target.value, page: 1 })}>
           <option value="">Entire repository</option>
           {folders.length > 0 && <optgroup label="Folders">
             {folders.map((path) => <option key={`d:${path}`} value={path}>{path}/</option>)}
@@ -187,13 +245,13 @@ export default function HistoryPage() {
       </section>
 
       {meta.key === repoId && meta.error && <div className="cv-history-error" role="alert"><span>{meta.error}</span></div>}
-      {error && <div className="cv-history-error" role="alert"><span>{error}</span><button type="button" onClick={retry}>Try again</button></div>}
+      {error && <div className="cv-history-error" role="alert"><span>{error}</span><button type="button" onClick={retry}>Try again</button>{page > 1 && <button type="button" onClick={() => goToPage(page - 1)}>Go to previous page</button>}</div>}
 
-      {history && <div style={loading ? { opacity: 0.6 } : undefined}>
+      {history && <div aria-busy={loading} style={loading ? { opacity: 0.6 } : undefined}>
         <div className="cv-history-grid">
           <section className="cv-history-card cv-history-contributors">
-            <div className="cv-history-card-heading"><div><Users size={17} /><h2>Contribution share</h2></div><span>{history.sample_size} recent commits</span></div>
-            <p className="cv-history-note">Share of commits by author in this sample. Commit counts show activity, not ownership.</p>
+            <div className="cv-history-card-heading"><div><Users size={17} /><h2>Contribution share</h2></div><span>{history.sample_size} commits</span></div>
+            <p className="cv-history-note">Share of commits by author on this page. Commit counts show activity, not ownership.</p>
             {history.contributors.length > 0 && <ContributionDonut contributors={history.contributors} totalCommits={history.sample_size} />}
             {history.contributors.length ? <ol className="cv-contributor-list">
               {history.contributors.map((person) => <li key={`${person.login || ''}|${person.name}`}>
@@ -208,29 +266,36 @@ export default function HistoryPage() {
 
           <section className="cv-history-card cv-history-activity">
             <div className="cv-history-card-heading"><div><GitCommit size={17} /><h2>Commit activity</h2></div><span>{history.commits.length} commits sampled</span></div>
-            <p className="cv-history-note">Changes grouped by day, week, or month according to the sample period.</p>
+            <p className="cv-history-note">Commits on this page grouped by day, week, or month.</p>
             <CommitActivityChart commits={activityCommits} />
           </section>
 
           <section className="cv-history-card cv-history-timeline">
-            <div className="cv-history-card-heading"><div><GitCommit size={17} /><h2>Recent changes</h2></div><span>Latest changes</span></div>
-            {history.commits.length ? <ol className="cv-commit-list">
-              {history.commits.map((commit) => <li key={commit.sha}>
-                <span className="cv-commit-dot" />
-                <div className="cv-commit-content">
-                  <a href={commit.url} target="_blank" rel="noreferrer" className="cv-commit-message">{commit.message}<ExternalLink size={13} /></a>
-                  <p><span>{commit.author.name}</span> · {formatDate(commit.date)} · <code>{commit.short_sha}</code></p>
-                  {commit.changed_files?.length > 0 && <div className="cv-commit-files" aria-label="Files changed in this commit">
-                    <span>{commit.changed_files.length} changed files:</span>
-                    {commit.changed_files.slice(0, 5).map((file) => <code key={file.path} title={`${file.status}: +${file.additions} / -${file.deletions}`}>{file.path}</code>)}
-                    {commit.changed_files.length > 5 && <small>and {commit.changed_files.length - 5} more</small>}
-                  </div>}
-                </div>
-              </li>)}
-            </ol> : <p className="cv-history-empty">No commits were found for this selection.</p>}
+            <div className="cv-history-card-heading"><div><GitCommit size={17} /><h2 id="recent-changes">Recent changes</h2></div></div>
+            {history.commits.length ? (
+              <div key={result.key} className="cv-history-timeline__scroll" role="region" aria-labelledby="recent-changes" tabIndex={0}>
+                <ol className="cv-commit-list">
+                  {history.commits.map((commit) => <li key={commit.sha}>
+                    <span className="cv-commit-dot" />
+                    <div className="cv-commit-content">
+                      <a href={commit.url} target="_blank" rel="noreferrer" className="cv-commit-message">{commit.message}<ExternalLink size={13} /></a>
+                      <p><span>{commit.author.name}</span> · {formatDate(commit.date)} · <code>{commit.short_sha}</code></p>
+                      <CommitFiles repoId={repoId} sha={commit.sha} />
+                    </div>
+                  </li>)}
+                </ol>
+              </div>
+            ) : <p className="cv-history-empty">No commits were found for this selection.</p>}
+            {(page > 1 || history.has_more) && (
+              <nav className="cv-history-pagination" aria-label="Commit pages">
+                <Button variant="secondary" size="sm" disabled={loading || page === 1} onClick={() => goToPage(page - 1)}>Newer commits</Button>
+                <span role="status">{loading ? `Loading page ${page}…` : `Page ${page}`}</span>
+                <Button variant="secondary" size="sm" disabled={loading || !history.has_more} onClick={() => goToPage(page + 1)}>Older commits</Button>
+              </nav>
+            )}
           </section>
         </div>
-        <p className="cv-history-footnote">History is loaded from GitHub when requested and is not retained in the app. Contributor percentages are based on the latest {history.sample_size} commits for this selection.</p>
+        <p className="cv-history-footnote">History is loaded from GitHub when requested and is not retained in the app.</p>
       </div>}
     </main>
   );

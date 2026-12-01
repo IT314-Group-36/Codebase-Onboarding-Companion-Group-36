@@ -124,6 +124,7 @@ class FakeGitHub:
         self.default_branch = "main"
         self.force_status: int | None = None         # answer every API call with this status
         self.commits: list[dict] = []
+        self.commit_details: dict[str, dict] = {}
         self.commits_empty = False
         self.revoke_status = 204                     # answer to DELETE /applications/<client id>/token
         self.revoked: list[str] = []                 # access tokens GitHub accepted for revocation (or already invalid)
@@ -176,7 +177,13 @@ class FakeGitHub:
                         409,
                         json={"message": "Git Repository is empty."},
                     )
-                return httpx.Response(200, json=self.commits)
+                page, per = int(url.params.get("page", 1)), int(url.params.get("per_page", 50))
+                chunk = self.commits[(page - 1) * per: page * per]
+                headers = {"link": f'<{url.copy_set_param("page", page + 1)}>; rel="next"'} if page * per < len(self.commits) else {}
+                return httpx.Response(200, json=chunk, headers=headers)
+            if len(parts) == 5 and parts[3] == "commits" and full in self.branches:
+                if parts[4] in self.commit_details:
+                    return httpx.Response(200, json=self.commit_details[parts[4]])
             if len(parts) >= 5 and parts[3] == "contents":
                 import base64
                 payload = b"# Sample source\nAPI_KEY = 'sk_live_abcdefghijklmnopQR'\nprint('hello')\n"

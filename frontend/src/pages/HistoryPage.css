@@ -15,9 +15,9 @@
 .cv-history-donut{display:block;width:100%;max-width:150px;overflow:visible}
 .cv-history-donut__total{fill:var(--text-primary,var(--text-strong));font:700 22px var(--font-sans)}
 .cv-history-donut__caption{fill:var(--text-secondary);font:700 7px var(--font-sans);letter-spacing:.1em}
-.cv-history-donut-legend{display:flex;flex-direction:column;gap:5px;max-height:170px;overflow:auto;padding-right:3px}
+.cv-history-donut-legend{display:flex;flex-direction:column;gap:5px}
 .cv-history-donut-legend__row{display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:7px;font-size:11px;color:var(--text-secondary);min-width:0}
-.cv-history-donut-legend__row>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-history-donut-legend__row>span:nth-child(2){overflow-wrap:anywhere}
 .cv-history-donut-legend__row strong{color:var(--text-strong);font-size:11px;font-variant-numeric:tabular-nums}
 .cv-history-donut-legend__swatch{width:8px;height:8px;border-radius:50%}
 .cv-history-activity-chart{width:100%;height:210px;margin-top:12px}
@@ -28,4 +28,30 @@
 .cv-history-chart-line{fill:none;stroke:var(--primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .cv-history-chart-point{fill:var(--primary);stroke:var(--bg-surface);stroke-width:2;vector-effect:non-scaling-stroke}
 @media(max-width:850px){.cv-history-grid{grid-template-columns:minmax(0,1fr)}.cv-history-timeline{grid-column:auto}}
-@media(max-width:520px){.cv-history-donut-wrap{grid-template-columns:105px minmax(0,1fr);gap:8px;padding:9px}.cv-history-donut-legend{max-height:150px}.cv-history-activity-chart{height:175px}}
+@media(max-width:520px){.cv-history-donut-wrap{grid-template-columns:105px minmax(0,1fr);gap:8px;padding:9px}.cv-history-activity-chart{height:175px}}
+
+.cv-history-timeline__scroll {
+  max-height: min(55dvh, 36rem);
+  overflow-y: auto;
+  margin-top: 12px;
+  padding: 8px;
+  scrollbar-gutter: stable;
+}
+
+.cv-history-timeline__scroll:focus-visible { outline: 2px solid var(--border-focus); }
+.cv-commit-content { overflow-wrap: anywhere; }
+.cv-commit-files-toggle {
+  margin-top: 5px;
+  color: var(--primary-text);
+  font-size: 0.78rem;
+  text-decoration: underline;
+}
+
+.cv-history-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
