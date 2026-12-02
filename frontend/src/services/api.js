@@ -841,6 +841,23 @@ export async function editManagedTask(repoId, key, data) {
     method: 'PATCH', body: JSON.stringify(data),
   });
 }
+/** Removes any task (AI, manual or GitHub issue) from the list. For an issue task only the list entry goes. DELETE /repos/{id}/tasks/{key} */
 export async function deleteManagedTask(repoId, key) {
   return request(`/repos/${encodeURIComponent(repoId)}/tasks/${encodeURIComponent(key)}`, { method: 'DELETE' });
+}
+
+/** The repository's synced GitHub issues, each flagged `in_todo`. GET /repos/{id}/issues */
+export async function getSyncedIssues(repoId) {
+  return request(`/repos/${encodeURIComponent(repoId)}/issues`);
+}
+
+/**
+ * Adds issues to (action 'add') or removes them from (action 'remove') the signed-in user's to-do list.
+ * The issues themselves are never deleted. POST /repos/{id}/issues/todo   body: { numbers, action }
+ */
+export async function updateIssueTodo(repoId, numbers, action) {
+  return request(`/repos/${encodeURIComponent(repoId)}/issues/todo`, {
+    method: 'POST',
+    body: JSON.stringify({ numbers, action }),
+  });
 }

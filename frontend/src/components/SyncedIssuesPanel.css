@@ -1,0 +1,18 @@
+/* Synced GitHub issues, shown apart from the task list. */
+.cv-issues-panel { margin-top: 2.25rem; padding: 20px; border-radius: 14px; background: var(--surface-card, var(--bg-secondary)); border: 1px solid var(--border-color, var(--border-default)); }
+.cv-issues-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 1rem; }
+.cv-issues-collapse { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border-default); background: transparent; color: var(--text-secondary); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 0.85rem; }
+.cv-issues-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--border-default); border-bottom: 1px solid var(--border-default); }
+.cv-issues-selectall { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 0.9rem; cursor: pointer; }
+.cv-issues-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.cv-issues-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cv-issues-row { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--border-default); }
+.cv-issues-row:last-child { border-bottom: 0; }
+.cv-issues-row--added { background: rgb(var(--brand-rgb) / 0.07); }
+.cv-issues-title { margin: 6px 0 4px; font-size: 1rem; }
+.cv-issues-added { color: var(--status-success); }
+.cv-issues-row-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 720px) {
+  .cv-issues-row { grid-template-columns: auto 1fr; }
+  .cv-issues-row-actions { grid-column: 2; justify-content: flex-start; }
+}

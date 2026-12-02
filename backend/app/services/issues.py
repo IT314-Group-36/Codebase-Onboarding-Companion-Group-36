@@ -116,7 +116,9 @@ async def run_issue_sync(repo_id: int, access_token: str | None = None) -> None:
             await _finish_failed(repo_id, message.replace(token, "***") if token else message)
             return
         rows = [normalize_issue(r) for r in raw]
-        note = None if rows else "No open issues carry any of these labels: " + ", ".join(cfg.issue_labels) + "."
+        note = None if rows else (
+            "No open issues carry any of these labels: " + ", ".join(cfg.issue_labels) + "." if cfg.issue_labels
+            else "This repository has no open issues.")
         await _store(repo_id, rows, note)
     except SavedCredentialError as e:
         await _finish_failed(repo_id, str(e))

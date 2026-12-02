@@ -37,6 +37,7 @@ const defaultResponses = {
   'GET /api/repos/1/conversations/7/messages': [],
   'GET /api/repos/1/tasks': { tasks: [task] },
   'GET /api/repos/1/onboarding-tasks': { tasks: [] },
+  'GET /api/repos/1/issues': { issues: [], sync: { status: 'never', fetched: 0 } },
   'GET /api/github/repos': { repos: [] },
 };
 

@@ -52,6 +52,39 @@ describe('task list helpers (list, add, edit, delete)', () => {
     await api.deleteManagedTask(7, 'manual-1');
     expect(sent()).toEqual({ url: '/api/repos/7/tasks/manual-1', method: 'DELETE', body: undefined });
   });
+
+  it('removes any kind of task through the same call, including an issue task', async () => {
+    returns(null, 204);
+    await api.deleteManagedTask(7, 'issue-12');
+    expect(sent()).toEqual({ url: '/api/repos/7/tasks/issue-12', method: 'DELETE', body: undefined });
+  });
+
+  it('creates a manual task without any related files', async () => {
+    const data = { title: 'Sketch the release checklist', description: 'No files needed', difficulty: 'easy', related_files: [] };
+    returns({ key: 'manual-2', source: 'manual', ...data }, 201);
+    await api.addManagedTask(7, data);
+    expect(sent().body.related_files).toEqual([]);
+  });
+});
+
+describe('synced GitHub issues', () => {
+  it('lists the synced issues with their to-do flag', async () => {
+    returns({ issues: [{ number: 3, in_todo: false }], sync: { status: 'ok' } });
+    const res = await api.getSyncedIssues(7);
+    expect(sent()).toEqual({ url: '/api/repos/7/issues', method: undefined, body: undefined });
+    expect(res.issues[0].number).toBe(3);
+  });
+
+  it('adds and removes the selected issues from the to-do list', async () => {
+    returns({ tasks: [], missing: [] });
+    await api.updateIssueTodo(7, [3, 5], 'add');
+    expect(sent()).toEqual({ url: '/api/repos/7/issues/todo', method: 'POST', body: { numbers: [3, 5], action: 'add' } });
+    fetchStub.mockClear();
+    returns({ removed: ['issue-3'] });
+    const res = await api.updateIssueTodo(7, [3], 'remove');
+    expect(sent().body).toEqual({ numbers: [3], action: 'remove' });
+    expect(res.removed).toEqual(['issue-3']);
+  });
 });
 
 describe('generateManagedTasks', () => {
