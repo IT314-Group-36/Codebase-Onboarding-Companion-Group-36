@@ -4,11 +4,12 @@ import os
 import re
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from ai_pipeline.embeddings import EmbeddingQuotaError
 from app.api.auth import router as auth_router
 from app.api.github import router as github_router
 from app.api.history import router as history_router
@@ -57,6 +58,12 @@ app.include_router(repos_router)
 app.include_router(tasks_router)
 app.include_router(managed_tasks_router)
 app.include_router(feature_explorer_router)
+
+
+@app.exception_handler(EmbeddingQuotaError)
+async def embedding_quota_exhausted(_request: Request, exc: EmbeddingQuotaError):
+    return JSONResponse({"detail": str(exc)}, status_code=503)
+
 
 @app.get("/health")
 async def health():

@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]      # backend/ (holds .env, alembic.ini, ...)
@@ -23,8 +23,13 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
+class CloudflareAccount(BaseModel):
+    account_id: str = Field(pattern=r"^[a-zA-Z0-9]+$")
+    api_token: SecretStr = Field(min_length=1)
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore", hide_input_in_errors=True)
 
     database_url: str = "postgresql+psycopg://onboard:onboard@localhost:5432/onboard"
     db_pool_size: int = 5                    # kept small: free Postgres hosts cap connections
@@ -41,6 +46,7 @@ class Settings(BaseSettings):
     # LLM via LangChain: "<provider>:<model>". Examples: google_genai:gemini-3.6-flash, openai:gpt-5, anthropic:<model>
     llm_model: str = "google_genai:gemini-3.6-flash"   # check availability on your free tier in AI Studio
     llm_api_key: str = Field("", validation_alias=AliasChoices("LLM_API_KEY", "GOOGLE_API_KEY"))
+    llm_api_keys: list[SecretStr] = Field(default_factory=list)
     llm_timeout_seconds: int = 60
     llm_max_retries: int = 4
     llm_min_interval_seconds: float = 4.0    # spacing between calls (LangChain rate limiter) for free-tier limits
@@ -52,6 +58,7 @@ class Settings(BaseSettings):
     # Cloudflare Workers AI credentials and tuning
     cf_account_id: str = Field("", validation_alias=AliasChoices("CF_ACCOUNT_ID", "CLOUDFLARE_ACCOUNT_ID"))
     cf_api_token: str = Field("", validation_alias=AliasChoices("CF_API_TOKEN", "CLOUDFLARE_API_TOKEN"))
+    cf_accounts: list[CloudflareAccount] = Field(default_factory=list)
     embed_cf_batch_size: int = Field(50, ge=1, le=100)   # texts per request (Cloudflare max is 100)
     embed_cf_concurrency: int = Field(4, ge=1, le=16)    # requests in flight at once
     embed_cf_pooling: str = "cls"                        # keep "cls": the pooling bge-small was trained with
@@ -106,6 +113,18 @@ class Settings(BaseSettings):
     conversation_stream_timeout_seconds: int = Field(120, ge=1)
     storage_budget_bytes: int = Field(400 * 1024 * 1024, ge=1)
     storage_chunk_bytes: int = Field(6_000, ge=1)  # minimum planning allowance per code chunk
+
+    @model_validator(mode="after")
+    def _validate_credential_pools(self):
+        if self.llm_api_keys:
+            if not self.llm_model.startswith("google_genai:"):
+                raise ValueError("LLM_API_KEYS is supported only for google_genai models.")
+            keys = [key.get_secret_value() for key in self.llm_api_keys]
+            if any(not key or key.strip() != key for key in keys) or len(set(keys)) != len(keys):
+                raise ValueError("LLM_API_KEYS must contain distinct, nonblank keys without surrounding whitespace.")
+        if len({account.account_id.lower() for account in self.cf_accounts}) != len(self.cf_accounts):
+            raise ValueError("CF_ACCOUNTS must contain distinct account IDs.")
+        return self
 
     @field_validator("database_url")
     @classmethod

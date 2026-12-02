@@ -88,6 +88,31 @@ Rate limits and per-user quotas are on by default and need no variables; see "Ab
 Leave `ALLOW_LOCAL_REPOS` unset (it must stay false in production). Optional: `GITHUB_TOKEN` (higher GitHub API
 rate limit for the issues sync), `MAX_CONCURRENT_INDEXING` (default 1; keep 1 on a 512 MB instance).
 
+### Optional: Gemini and Cloudflare credential failover
+
+Use pools only for projects/accounts that the providers authorize your deployment to use this way. Quotas apply
+to the Gemini project and Cloudflare account, so additional keys for the same project/account do not add capacity.
+
+1. Deploy a revision with credential failover to the Render backend. In **Environment**, add either or both of these
+   variables. Paste each JSON array as one value, with no outer shell quotes and the preferred credential first:
+
+   | Variable | Example value |
+   |---|---|
+   | `LLM_API_KEYS` | `["primary-gemini-key","backup-gemini-key"]` |
+   | `CF_ACCOUNTS` | `[{"account_id":"primaryid","api_token":"primary-token"},{"account_id":"backupid","api_token":"backup-token"}]` |
+
+   A nonempty pool replaces the corresponding single credential. Keep `LLM_MODEL` set to a Gemini model
+   (`google_genai:...`) enabled on every Gemini project. Keep `EMBED_BACKEND=cloudflare` and the existing
+   `EMBED_MODEL`, `EMBED_DIM`, and `EMBED_CF_POOLING` values.
+2. Save and deploy. Check `/ready`, then index a small repository and ask a question through the UI.
+   A failover log entry shows the provider, credential position, and cooldown without printing keys or tokens.
+3. To return to single-credential mode, remove the pool variables and redeploy with the original single credentials.
+
+Gemini switches only before it has sent answer text. A quota error after text has been sent keeps the partial answer
+and asks the user to retry. Each Gemini pool attempt uses one SDK request attempt so a 429 can switch immediately.
+Cloudflare retries only the failed embedding batch on another account. Cooldowns are in memory and reset when
+Render restarts. No Neon, Vercel, or reindexing changes are needed.
+
 ## 3. Vercel (frontend)
 
 1. **Add New > Project**, import the repo.

@@ -17,6 +17,8 @@ from functools import lru_cache
 import httpx
 from langchain_core.embeddings import Embeddings
 
+from ai_pipeline.quota import DEFAULT_COOLDOWN, QuotaCooldowns, retry_after_seconds, seconds_until_midnight
+
 log = logging.getLogger(__name__)
 
 
@@ -25,11 +27,16 @@ class EmbeddingError(RuntimeError):
 
 
 class EmbeddingQuotaError(EmbeddingError):
-    """The provider's free/daily allowance is used up."""
+    """The provider's available quota is used up."""
 
 
 class _BadInput(Exception):
     """HTTP 400-class answer: the text itself was refused (internal signal to split or shorten)."""
+
+
+class _AccountRateLimited(Exception):
+    def __init__(self, delay: float):
+        self.delay = delay
 
 
 class CloudflareEmbeddings(Embeddings):
@@ -39,32 +46,47 @@ class CloudflareEmbeddings(Embeddings):
       (Cloudflare's own default is mean pooling, which gives less accurate vectors.)
     - bge-small-v1.5 needs no query/passage prefix, so queries and passages are embedded the same way.
     - Requests are sent in batches of `batch_size` (Cloudflare accepts at most 100 texts per call), a few at a time.
-    - 429 / 5xx / network errors are retried with backoff. A used-up DAILY allowance raises EmbeddingQuotaError at once,
-      because retrying cannot help until 00:00 UTC.
+    - In single-account mode, retry transient 429s with backoff and report daily quota immediately. In pool mode,
+      defer the rate-limited account and retry just its batch on another account.
     """
     MAX_BATCH = 100          # Cloudflare's documented per-request maximum for the bge models
 
     def __init__(self, account_id: str, api_token: str, model: str = "@cf/baai/bge-small-en-v1.5", dim: int = 384,
                  batch_size: int = 50, concurrency: int = 4, pooling: str = "cls", max_retries: int = 5,
                  timeout: float = 60.0, base_url: str = "https://api.cloudflare.com/client/v4",
-                 transport: httpx.AsyncBaseTransport | None = None):
-        if not account_id or not api_token:
+                 transport: httpx.AsyncBaseTransport | None = None,
+                 accounts: tuple[tuple[str, str], ...] = ()):
+        if not accounts and (not account_id or not api_token):
             raise EmbeddingError("EMBED_BACKEND=cloudflare needs CF_ACCOUNT_ID and CF_API_TOKEN.")
-        self.url = f"{base_url.rstrip('/')}/accounts/{account_id}/ai/run/{model}"
+        self._accounts = tuple(
+            (f"{base_url.rstrip('/')}/accounts/{account}/ai/run/{model}", {"Authorization": f"Bearer {token}"})
+            for account, token in (accounts or ((account_id, api_token),))
+        )
+        self._cooldowns = QuotaCooldowns("Cloudflare Workers AI", len(accounts)) if accounts else None
         self.model, self.dim, self.pooling = model, dim, pooling
         self.batch_size = max(1, min(batch_size, self.MAX_BATCH))
         self.max_retries, self.timeout, self._transport = max_retries, timeout, transport
-        self._headers = {"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"}
         self._concurrency = max(1, concurrency)
         self.estimated_tokens = 0       # rough usage counter (chars / 3.5) so you can see how much of the daily pool is used
 
     # ---- HTTP -------------------------------------------------------------------------------------------------
     async def _post(self, client: httpx.AsyncClient, texts: list[str]) -> list[list[float]]:
+        if self._cooldowns is None:
+            return await self._post_to_account(client, texts, 0)
+        for slot in self._cooldowns.available():
+            try:
+                return await self._post_to_account(client, texts, slot)
+            except _AccountRateLimited as error:
+                self._cooldowns.defer(slot, error.delay)
+        raise EmbeddingQuotaError("All Cloudflare Workers AI accounts are temporarily rate limited. Try again later.")
+
+    async def _post_to_account(self, client: httpx.AsyncClient, texts: list[str], slot: int) -> list[list[float]]:
+        url, headers = self._accounts[slot]
         body = {"text": texts, "pooling": self.pooling}
         delay = 1.0
         for attempt in range(self.max_retries + 1):
             try:
-                resp = await client.post(self.url, json=body, headers=self._headers)
+                resp = await client.post(url, json=body, headers=headers)
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 if attempt == self.max_retries:
                     raise EmbeddingError(f"Cloudflare embeddings unreachable: {e}") from e
@@ -75,18 +97,26 @@ class CloudflareEmbeddings(Embeddings):
                 return self._parse(resp, len(texts))
             detail = self._detail(resp)
             low = detail.lower()
+            retry_after = resp.headers.get("Retry-After", "")
+            daily = any(part.startswith("4006:") for part in low.split("; ")) or (
+                ("daily" in low or "free allocation" in low) and resp.status_code in (400, 402, 403, 429)
+            )
+            if self._cooldowns is not None and (daily or resp.status_code == 429):
+                cooldown = retry_after_seconds(retry_after)
+                if daily:
+                    cooldown = max(cooldown or 0, seconds_until_midnight())
+                raise _AccountRateLimited(cooldown if cooldown is not None else DEFAULT_COOLDOWN)
             if resp.status_code in (401, 403):
-                raise EmbeddingError(f"Cloudflare rejected the API token ({resp.status_code}): {detail}. "
-                                     "Check CF_ACCOUNT_ID and that the token has the 'Workers AI' permission.")
-            if "4006" in low or "daily" in low or "free allocation" in low:
+                raise EmbeddingError(f"Cloudflare rejected the API token ({resp.status_code}). "
+                                     "Check the account ID and that the token has the 'Workers AI' permission.")
+            if daily:
                 raise EmbeddingQuotaError("Cloudflare Workers AI daily free allowance (10,000 neurons) is used up; "
-                                          "it resets at 00:00 UTC. Try again later, or enable the Workers Paid plan.")
+                                          "it resets at 00:00 UTC. Try again later.")
             if resp.status_code in (400, 413, 422):
                 raise _BadInput(detail)             # caller splits the batch / shortens the text
             if resp.status_code == 429 or resp.status_code >= 500:
                 if attempt == self.max_retries:
                     raise EmbeddingError(f"Cloudflare embeddings failed ({resp.status_code}): {detail}")
-                retry_after = resp.headers.get("retry-after", "")
                 await asyncio.sleep(min(float(retry_after) if retry_after.isdigit() else delay, 30))
                 delay = min(delay * 2, 20)
                 continue
@@ -192,10 +222,12 @@ class HashEmbeddings(Embeddings):
 
 @lru_cache(maxsize=4)
 def get_embedder(backend: str, model: str, dim: int, *, cf_account_id: str = "", cf_api_token: str = "",
-                 cf_batch_size: int = 50, cf_concurrency: int = 4, cf_pooling: str = "cls") -> Embeddings:
+                 cf_batch_size: int = 50, cf_concurrency: int = 4, cf_pooling: str = "cls",
+                 cf_accounts: tuple[tuple[str, str], ...] = ()) -> Embeddings:
     """Cached: one embedder per process, not one per request."""
     if backend == "hash":
         return HashEmbeddings(dim)
     if backend == "cloudflare":
-        return CloudflareEmbeddings(cf_account_id, cf_api_token, model, dim, cf_batch_size, cf_concurrency, cf_pooling)
+        return CloudflareEmbeddings(cf_account_id, cf_api_token, model, dim, cf_batch_size, cf_concurrency,
+                                    cf_pooling, accounts=cf_accounts)
     raise ValueError(f"Unknown EMBED_BACKEND {backend!r}: use cloudflare or hash.")
