@@ -1,4 +1,5 @@
 """CloudflareEmbeddings against a fake Workers AI (httpx.MockTransport): no network, no account needed."""
+import asyncio
 import json
 import math
 
@@ -116,3 +117,71 @@ def test_missing_credentials_and_factory():
                       CloudflareEmbeddings)
     with pytest.raises(ValueError, match="Unknown EMBED_BACKEND"):
         get_embedder("nope", "m", 8)
+
+
+async def test_account_failover_retries_only_the_rejected_batch(caplog):
+    seen = []
+
+    def handler(req):
+        texts = json.loads(req.content)["text"]
+        slot = req.url.path.split("/accounts/")[1].split("/")[0]
+        assert req.headers["authorization"] == f"Bearer {slot}-secret"
+        seen.append((slot, texts))
+        if slot == "primary" and texts == ["bb"]:
+            return httpx.Response(429, json={"errors": [{"code": 4006, "message": "Free allocation exhausted"}]})
+        return _ok(texts)
+
+    emb = _emb(handler, accounts=(("primary", "primary-secret"), ("backup", "backup-secret")),
+               batch_size=1, concurrency=1)
+    with caplog.at_level("INFO", logger="ai_pipeline.quota"):
+        vectors = await emb.aembed_documents(["a", "bb", "ccc"])
+        await emb.aembed_query("search")
+    assert [round(v[0] / v[1]) for v in vectors] == [1, 2, 3]
+    assert seen == [
+        ("primary", ["a"]), ("primary", ["bb"]), ("backup", ["bb"]),
+        ("backup", ["ccc"]), ("backup", ["search"]),
+    ]
+    assert "credential slot 1" in caplog.text and "primary-secret" not in caplog.text
+
+
+async def test_concurrent_queries_skip_the_deferred_account():
+    primary_deferred = asyncio.Event()
+    backup_sent = asyncio.Event()
+    seen = []
+
+    async def handler(req):
+        text = json.loads(req.content)["text"][0]
+        token = req.headers["authorization"]
+        seen.append((text, token))
+        if token == "Bearer first-token":
+            return httpx.Response(429, headers={"Retry-After": "20"})
+        if text == "first":
+            primary_deferred.set()
+            await backup_sent.wait()
+        else:
+            backup_sent.set()
+        return _ok([text])
+
+    emb = _emb(handler, accounts=(("first", "first-token"), ("second", "second-token")))
+    async with asyncio.timeout(2):
+        first = asyncio.create_task(emb.aembed_query("first"))
+        await primary_deferred.wait()
+        await emb.aembed_query("second")
+        await first
+    assert seen == [
+        ("first", "Bearer first-token"), ("first", "Bearer second-token"), ("second", "Bearer second-token"),
+    ]
+
+
+async def test_exhausted_pool_does_not_repeat_network_calls():
+    seen = []
+
+    def handler(req):
+        seen.append(req.url.path)
+        return httpx.Response(429, headers={"Retry-After": "30"})
+
+    emb = _emb(handler, accounts=(("first", "first-token"), ("second", "second-token")))
+    for _ in range(2):
+        with pytest.raises(EmbeddingQuotaError, match="All Cloudflare"):
+            await emb.aembed_query("search")
+    assert len(seen) == 2

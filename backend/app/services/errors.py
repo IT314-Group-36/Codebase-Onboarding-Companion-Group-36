@@ -46,7 +46,7 @@ def public_error_message(exc: BaseException, reference: str, task: str = "indexi
         return str(exc)[:1000]
     if isinstance(exc, HTTPException) and isinstance(exc.detail, str):      # e.g. the storage budget message
         return exc.detail[:1000]
-    if isinstance(exc, EmbeddingQuotaError):                                 # fixed text: the daily allowance is used up
+    if isinstance(exc, EmbeddingQuotaError):                                 # fixed text: no quota is currently available
         return str(exc)[:1000]
     if isinstance(exc, EmbeddingError):                                      # provider response text stays in the log
         return (f"The embedding service failed (reference {reference}). Please try again later. "

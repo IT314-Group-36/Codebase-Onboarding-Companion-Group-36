@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_pipeline.graph import module_graph
+from ai_pipeline.llm import stream_chunk_text
 from ai_pipeline.module_map import SYSTEM as BASE_SYSTEM
 from ai_pipeline.repo import validate_branch, validate_repo_url
 from ai_pipeline.secrets import redact_secrets
@@ -90,31 +91,6 @@ def _completed_turns(rows: list[ConversationMessage]) -> list[ConversationMessag
         if question.role == "user" and answer.role == "assistant" and answer.status == "completed" and answer.content:
             turns += [question, answer]
     return turns
-
-
-def _stream_chunk_text(chunk) -> str:
-    """Extract text from string or structured LangChain message chunks."""
-    chunk_text = getattr(chunk, "text", None)
-    if isinstance(chunk_text, str) and chunk_text:
-        return chunk_text
-
-    content = getattr(chunk, "content", None)
-
-    if isinstance(content, str):
-        return content
-
-    if isinstance(content, list):
-        parts = []
-        for block in content:
-            if isinstance(block, str):
-                parts.append(block)
-            elif isinstance(block, dict) and block.get("type") == "text":
-                value = block.get("text")
-                if isinstance(value, str):
-                    parts.append(value)
-        return "".join(parts)
-
-    return ""
 
 
 @router.delete("/{repo_id}", status_code=204)
@@ -393,7 +369,7 @@ async def ask_stream(
             answer_bytes = 0
             async with asyncio.timeout(cfg.conversation_stream_timeout_seconds):
                 async for chunk in llm.astream(messages):
-                    content = _stream_chunk_text(chunk)
+                    content = stream_chunk_text(chunk)
 
                     if content:
                         raw = content.encode("utf-8")
