@@ -8,11 +8,16 @@ import pytest
 
 from ai_pipeline import stack_detector as sd
 from ai_pipeline.chunker import _split_range, chunk_file, embed_text, make_doc
-from ai_pipeline.clone_limits import CloneLimits, MIB, directory_bytes
-from ai_pipeline.module_map import (EntryPoint, ModuleInfo, ModuleMap, build_tree_summary,
-                                    deterministic_module_map, validate_paths)
+from ai_pipeline.clone_limits import MIB, CloneLimitError, CloneLimits, directory_bytes
+from ai_pipeline.module_map import (
+    EntryPoint,
+    ModuleInfo,
+    ModuleMap,
+    build_tree_summary,
+    deterministic_module_map,
+    validate_paths,
+)
 from ai_pipeline.repo import _check_checkout
-from ai_pipeline.clone_limits import CloneLimitError
 from ai_pipeline.secrets import REDACTED, redact_secrets
 
 
@@ -270,6 +275,7 @@ def test_check_checkout_limits():
 
 def test_github_size_estimate_guard(monkeypatch):
     import httpx
+
     from ai_pipeline import repo
 
     class R:

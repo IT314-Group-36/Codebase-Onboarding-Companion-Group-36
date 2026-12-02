@@ -14,7 +14,14 @@ Operators (same names as the paper's Table 1):
 Usage: python mutap_engine.py [--max-per-module N] [--seed S]
 Run from backend/ directory. Produces mutation_testing/results/*.json
 """
-import ast, copy, json, os, random, subprocess, sys, time, argparse
+import argparse
+import ast
+import copy
+import json
+import random
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -159,7 +166,8 @@ def main():
                                   "survived": len(mutants) - killed,
                                   "mutation_score": round(100 * killed / len(mutants), 2) if mutants else None,
                                   "mutants": mutants}
-    tot = sum(m["tested"] for m in report["modules"].values()); k = sum(m["killed"] for m in report["modules"].values())
+    tot = sum(m["tested"] for m in report["modules"].values())
+    k = sum(m["killed"] for m in report["modules"].values())
     report["overall"] = {"tested": tot, "killed": k, "survived": tot - k, "mutation_score": round(100 * k / tot, 2) if tot else None}
     json.dump(report, open(RESULTS / a.out, "w"), indent=2)
     print("OVERALL", report["overall"])
