@@ -1,0 +1,139 @@
+import { expect, test } from '@playwright/test';
+import { deferred, mockApi, repo, source } from './fixtures';
+
+const base = '/api/repos/1/feature-explorer';
+const commit = 'a'.repeat(40);
+const currentRepo = { ...repo, commit_sha: commit };
+
+function walkthrough(id, title) {
+  return {
+    id,
+    title,
+    feature_query: 'How does the app start?',
+    commit_sha: commit,
+    completed_steps: 0,
+    total_steps: 1,
+    steps: [{
+      step_id: 'step-1',
+      order: 1,
+      title: `${title} step`,
+      component_type: 'frontend',
+      file_path: 'src/app.js',
+      start_line: 2,
+      end_line: 3,
+      relationship_type: 'none',
+      completed: false,
+    }],
+  };
+}
+
+test('generates a walkthrough, saves progress, and confirms deletion', async ({ page }) => {
+  let saved = null;
+  await mockApi(page, {
+    'GET /api/repos/1': currentRepo,
+    [`GET ${base}`]: (route) => route.fulfill({ json: saved ? [saved] : [] }),
+    [`POST ${base}/generate`]: async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ query: 'How does the app start?' });
+      saved = walkthrough(1, 'App startup');
+      await route.fulfill({ status: 201, json: saved });
+    },
+    [`GET ${base}/1`]: (route) => route.fulfill({ json: saved }),
+    [`PATCH ${base}/1/steps/step-1`]: async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ completed: true });
+      saved = { ...saved, completed_steps: 1, steps: [{ ...saved.steps[0], completed: true }] };
+      await route.fulfill({ json: saved });
+    },
+    [`DELETE ${base}/1`]: async (route) => {
+      saved = null;
+      await route.fulfill({ status: 204 });
+    },
+  });
+  await page.goto('/repository/1');
+  await page.getByRole('link', { name: 'Feature Explorer' }).click();
+  await expect(page.getByText('No saved walkthroughs yet for this repository.')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Feature query' }).fill('How does the app start?');
+  await page.getByRole('button', { name: 'Generate Walkthrough' }).click();
+  await expect(page.getByRole('heading', { name: 'App startup', exact: true })).toBeVisible();
+  await expect(page.getByText('Verified relationship')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mark Completed', exact: true }).click();
+  await expect(page.getByText('1 / 1 completed')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('1 / 1 completed')).toBeVisible();
+  const deleteButton = page.getByRole('button', { name: 'Delete walkthrough App startup' });
+  await deleteButton.click();
+  const dialog = page.getByRole('alertdialog', { name: 'Delete this walkthrough?' });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('1 / 1 completed')).toBeVisible();
+  await deleteButton.click();
+  await dialog.getByRole('button', { name: 'Delete walkthrough', exact: true }).click();
+  await expect(page.getByText('No saved walkthroughs yet for this repository.')).toBeVisible();
+});
+
+test('keeps a pending follow-up tied to its walkthrough and opens its cited code', async ({ page }) => {
+  const a = walkthrough(1, 'Startup');
+  const b = walkthrough(2, 'Shutdown');
+  const pending = deferred();
+  const requested = deferred();
+  await mockApi(page, {
+    'GET /api/repos/1': currentRepo,
+    'GET /api/repos/1/source/src/app.js': { content: source, commit_sha: commit },
+    [`GET ${base}`]: [a, b],
+    [`GET ${base}/1`]: a,
+    [`GET ${base}/2`]: b,
+    [`POST ${base}/1/follow-up`]: async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ step_id: 'step-1', question: 'Where does startup begin?' });
+      requested.resolve();
+      await pending.promise;
+      await route.fulfill({ json: {
+        step_id: 'step-1',
+        question: 'Where does startup begin?',
+        answer: 'It starts in `src/app.js`.',
+        citations: [{ path: 'src/app.js', start_line: 2, end_line: 3 }],
+      } });
+    },
+  });
+  try {
+    await page.goto('/feature-explorer/1');
+    await page.getByRole('textbox', { name: 'Follow-up question' }).fill('Where does startup begin?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await requested.promise;
+    await page.getByText('Shutdown', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Shutdown', exact: true })).toBeVisible();
+    const response = page.waitForResponse((res) => res.url().endsWith('/1/follow-up'));
+    pending.resolve();
+    await response;
+    await expect(page.getByText('Q: Where does startup begin?')).toHaveCount(0);
+
+    await page.getByText('Startup', { exact: true }).click();
+    const answer = page.getByText('It starts in src/app.js.', { exact: true });
+    await expect(answer).toBeVisible();
+    await expect(answer.locator('code')).toHaveText('src/app.js');
+    await page.getByRole('button', { name: 'src/app.js:2–3', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/explorer/1\\?file=src%2Fapp.js&commit=${commit}&line=2&end=3$`));
+    await expect(page.locator('.cv-source-line--citation')).toHaveCount(2);
+  } finally {
+    pending.resolve();
+  }
+});
+
+test('disables stale source actions and refuses an outdated source deep link', async ({ page }) => {
+  const saved = walkthrough(1, 'Startup');
+  const newerCommit = 'b'.repeat(40);
+  await mockApi(page, {
+    'GET /api/repos/1': { ...currentRepo, commit_sha: newerCommit },
+    'GET /api/repos/1/source/src/app.js': { content: source, commit_sha: newerCommit },
+    [`GET ${base}`]: [saved],
+    [`GET ${base}/1`]: saved,
+  });
+  await page.goto('/feature-explorer/1');
+  await expect(page.getByText('Source links and follow-ups are unavailable.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open in Code Explorer' })).toBeDisabled();
+  await expect(page.getByRole('textbox', { name: 'Follow-up question' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Mark Completed', exact: true })).toBeEnabled();
+
+  await page.goto(`/explorer/1?file=src%2Fapp.js&commit=${commit}&line=2&end=3`);
+  await expect(page.getByText(/The indexed source changed/)).toBeVisible();
+  await expect(page.locator('.cv-source-line--citation')).toHaveCount(0);
+});

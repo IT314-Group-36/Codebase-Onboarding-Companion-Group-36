@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Compass, Sparkles, AlertTriangle } from 'lucide-react';
 import { getRepositoryById } from '../../services/api';
 import Button from '../../components/Button';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import SearchInput from '../../components/SearchInput';
 import LoadingState from '../../components/LoadingState';
 import ErrorState from '../../components/ErrorState';
@@ -11,6 +12,7 @@ import { showToast } from '../../utils/toast';
 import {
   generateWalkthrough,
   listWalkthroughs,
+  WALKTHROUGH_PAGE_SIZE,
   getWalkthrough,
   updateStepCompletion,
   askStepFollowUp,
@@ -29,6 +31,10 @@ const EXAMPLE_QUERIES = [
 
 export default function FeatureExplorerPage() {
   const { repoId } = useParams();
+  return <FeatureExplorer key={repoId} repoId={repoId} />;
+}
+
+function FeatureExplorer({ repoId }) {
   const navigate = useNavigate();
 
   const [repo, setRepo] = useState(null);
@@ -40,12 +46,16 @@ export default function FeatureExplorerPage() {
   const [genError, setGenError] = useState(null);
 
   const [savedList, setSavedList] = useState([]);
+  const [beforeId, setBeforeId] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activeWalkthrough, setActiveWalkthrough] = useState(null);
   const [selectedStepId, setSelectedStepId] = useState(null);
-  const [updatingStepId, setUpdatingStepId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
+  const [updatingWalkthroughId, setUpdatingWalkthroughId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const selectionRequest = useRef(0);
 
-  // Per-step follow-up history & loading state: { [stepId]: { loading, error, items: [] } }
+  // Step IDs are local to a walkthrough.
   const [followUps, setFollowUps] = useState({});
 
   const loadInitial = useCallback(async () => {
@@ -61,6 +71,7 @@ export default function FeatureExplorerPage() {
       }
       const items = Array.isArray(listRes) ? listRes : [];
       setSavedList(items);
+      setBeforeId(items.length === WALKTHROUGH_PAGE_SIZE ? items.at(-1).id : null);
 
       if (items.length > 0) {
         const latest = await getWalkthrough(repoId, items[0].id);
@@ -84,18 +95,20 @@ export default function FeatureExplorerPage() {
   const handleGenerate = async (e) => {
     e?.preventDefault();
     const trimmed = query.trim();
-    if (!trimmed || generating) return;
+    if (trimmed.length < 2 || generating || !repoReady) return;
 
+    const selection = ++selectionRequest.current;
     setGenerating(true);
     setGenError(null);
     try {
       const created = await generateWalkthrough(repoId, trimmed);
-      setActiveWalkthrough(created);
-      setSelectedStepId(created?.steps?.[0]?.step_id || null);
-      setFollowUps({});
+      if (selectionRequest.current === selection) {
+        setActiveWalkthrough(created);
+        setSelectedStepId(created.steps?.[0]?.step_id || null);
+      }
       setQuery('');
-      const updatedList = await listWalkthroughs(repoId);
-      setSavedList(Array.isArray(updatedList) ? updatedList : []);
+      setSavedList((prev) => [created, ...prev]);
+      setRepo((prev) => ({ ...prev, commitSha: created.commit_sha }));
       showToast('Walkthrough generated and saved', 'success');
     } catch (err) {
       setGenError(err.message || 'Failed to generate feature walkthrough.');
@@ -105,47 +118,56 @@ export default function FeatureExplorerPage() {
   };
 
   const handleSelectSaved = async (walkthroughId) => {
+    const selection = ++selectionRequest.current;
     setGenError(null);
     try {
       const full = await getWalkthrough(repoId, walkthroughId);
+      if (selectionRequest.current !== selection) return;
       setActiveWalkthrough(full);
       setSelectedStepId(full?.steps?.[0]?.step_id || null);
-      setFollowUps({});
     } catch (err) {
       showToast(err.message || 'Could not load walkthrough', 'error');
     }
   };
 
-  const handleDeleteSaved = async (walkthroughId) => {
-    setDeletingId(walkthroughId);
+  const handleLoadMore = async () => {
+    if (!beforeId || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const items = await listWalkthroughs(repoId, beforeId);
+      setSavedList((prev) => [...prev, ...items]);
+      setBeforeId(items.length === WALKTHROUGH_PAGE_SIZE ? items.at(-1).id : null);
+    } catch (err) {
+      showToast(err.message || 'Could not load more walkthroughs', 'error');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const handleDeleteSaved = async () => {
+    if (!deleteTarget || deleting) return;
+    const walkthroughId = deleteTarget.id;
+    ++selectionRequest.current;
+    setDeleting(true);
     try {
       await deleteWalkthrough(repoId, walkthroughId);
-      const remaining = savedList.filter((w) => w.id !== walkthroughId);
-      setSavedList(remaining);
-      if (activeWalkthrough?.id === walkthroughId) {
-        if (remaining.length > 0) {
-          const next = await getWalkthrough(repoId, remaining[0].id);
-          setActiveWalkthrough(next);
-          setSelectedStepId(next?.steps?.[0]?.step_id || null);
-        } else {
-          setActiveWalkthrough(null);
-          setSelectedStepId(null);
-        }
-      }
+      setSavedList((prev) => prev.filter((w) => w.id !== walkthroughId));
+      setActiveWalkthrough((prev) => prev?.id === walkthroughId ? null : prev);
+      setDeleteTarget(null);
       showToast('Walkthrough deleted', 'info');
     } catch (err) {
       showToast(err.message || 'Failed to delete walkthrough', 'error');
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   };
 
   const handleToggleStep = async (stepId, completed) => {
-    if (!activeWalkthrough) return;
-    setUpdatingStepId(stepId);
+    if (!activeWalkthrough || updatingWalkthroughId !== null) return;
+    setUpdatingWalkthroughId(activeWalkthrough.id);
     try {
       const updated = await updateStepCompletion(repoId, activeWalkthrough.id, stepId, completed);
-      setActiveWalkthrough(updated);
+      setActiveWalkthrough((prev) => prev?.id === updated.id ? updated : prev);
       setSavedList((prev) =>
         prev.map((w) =>
           w.id === updated.id
@@ -156,40 +178,29 @@ export default function FeatureExplorerPage() {
     } catch (err) {
       showToast(err.message || 'Could not update step progress', 'error');
     } finally {
-      setUpdatingStepId(null);
+      setUpdatingWalkthroughId(null);
     }
   };
 
   const handleAskFollowUp = async (stepId, question) => {
-    if (!activeWalkthrough) return;
-    setFollowUps((prev) => ({
-      ...prev,
-      [stepId]: { loading: true, error: null, items: prev[stepId]?.items || [] },
+    if (!sourceIsCurrent) return;
+    const walkthroughId = activeWalkthrough.id;
+    const key = `${walkthroughId}:${stepId}`;
+    const updateFollowUp = (changes) => setFollowUps((prev) => ({
+      ...prev, [key]: { items: [], ...prev[key], ...changes(prev[key]) },
     }));
+    updateFollowUp(() => ({ loading: true, error: null }));
     try {
-      const res = await askStepFollowUp(repoId, activeWalkthrough.id, stepId, question);
-      setFollowUps((prev) => ({
-        ...prev,
-        [stepId]: {
-          loading: false,
-          error: null,
-          items: [...(prev[stepId]?.items || []), res],
-        },
-      }));
+      const res = await askStepFollowUp(repoId, walkthroughId, stepId, question);
+      updateFollowUp((prev) => ({ loading: false, items: [...(prev?.items || []), res] }));
     } catch (err) {
-      setFollowUps((prev) => ({
-        ...prev,
-        [stepId]: {
-          loading: false,
-          error: err.message || 'Follow-up request failed.',
-          items: prev[stepId]?.items || [],
-        },
-      }));
+      updateFollowUp(() => ({ loading: false, error: err.message || 'Follow-up request failed.' }));
     }
   };
 
   const handleOpenInExplorer = (filePath, startLine, endLine) => {
-    const params = new URLSearchParams({ file: filePath });
+    if (!sourceIsCurrent) return;
+    const params = new URLSearchParams({ file: filePath, commit: activeWalkthrough.commit_sha });
     if (startLine) params.set('line', String(startLine));
     if (endLine) params.set('end', String(endLine));
     navigate(`/explorer/${repoId}?${params.toString()}`);
@@ -212,9 +223,19 @@ export default function FeatureExplorerPage() {
   const selectedStep =
     activeWalkthrough?.steps?.find((s) => s.step_id === selectedStepId) || null;
   const repoReady = repo?.rawStatus === 'ready';
+  const sourceIsCurrent = Boolean(repoReady && activeWalkthrough?.commit_sha && activeWalkthrough.commit_sha === repo.commitSha);
 
   return (
     <div className="fe-page">
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete this walkthrough?"
+        message="This permanently deletes the saved walkthrough and its progress."
+        confirmLabel="Delete walkthrough"
+        loading={deleting}
+        onConfirm={handleDeleteSaved}
+        onCancel={() => setDeleteTarget(null)}
+      />
       <header className="fe-header">
         <div>
           <div className="fe-header__eyebrow">
@@ -234,16 +255,17 @@ export default function FeatureExplorerPage() {
           <div className="fe-search-form__input">
             <SearchInput
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={setQuery}
               placeholder="Ask how a feature works (e.g. How does repository indexing work?)"
               aria-label="Feature query"
               disabled={generating || !repoReady}
+              maxLength={500}
             />
           </div>
           <Button
             type="submit"
             variant="primary"
-            disabled={!query.trim() || generating || !repoReady}
+            disabled={query.trim().length < 2 || generating || !repoReady}
           >
             <Sparkles size={16} />
             {generating ? 'Generating Walkthrough…' : 'Generate Walkthrough'}
@@ -267,7 +289,7 @@ export default function FeatureExplorerPage() {
               type="button"
               className="fe-example-chip"
               onClick={() => setQuery(example)}
-              disabled={generating}
+              disabled={generating || !repoReady}
             >
               {example}
             </button>
@@ -289,7 +311,9 @@ export default function FeatureExplorerPage() {
             activeId={activeWalkthrough?.id}
             onSelect={handleSelectSaved}
             onDelete={handleDeleteSaved}
-            deletingId={deletingId}
+            hasMore={Boolean(beforeId)}
+            loadingMore={loadingMore}
+            onLoadMore={handleLoadMore}
           />
         </aside>
 
@@ -321,6 +345,11 @@ export default function FeatureExplorerPage() {
                   <span>{activeWalkthrough.limitations}</span>
                 </div>
               )}
+              {activeWalkthrough.steps?.length > 0 && !sourceIsCurrent && (
+                <p className="fe-banner fe-banner--warn">
+                  Source links and follow-ups are unavailable. Generate a new walkthrough from the current index.
+                </p>
+              )}
 
               {activeWalkthrough.steps?.length === 0 ? (
                 <EmptyState
@@ -337,15 +366,17 @@ export default function FeatureExplorerPage() {
                     selectedStepId={selectedStepId}
                     onSelectStep={setSelectedStepId}
                     onToggleStep={handleToggleStep}
-                    updatingStepId={updatingStepId}
+                    updating={updatingWalkthroughId !== null}
                   />
                   <StepDetailPanel
                     step={selectedStep}
+                    key={`${activeWalkthrough.id}:${selectedStepId}`}
+                    sourceIsCurrent={sourceIsCurrent}
                     onOpenInExplorer={handleOpenInExplorer}
                     onToggleStep={handleToggleStep}
-                    updatingStepId={updatingStepId}
+                    updating={updatingWalkthroughId !== null}
                     onAskFollowUp={handleAskFollowUp}
-                    followUpState={selectedStep ? followUps[selectedStep.step_id] : null}
+                    followUpState={followUps[`${activeWalkthrough.id}:${selectedStepId}`]}
                   />
                 </div>
               )}

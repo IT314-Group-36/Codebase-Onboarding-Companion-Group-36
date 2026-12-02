@@ -1,5 +1,7 @@
 import { request } from '../../services/api';
 
+export const WALKTHROUGH_PAGE_SIZE = 20;
+
 export async function generateWalkthrough(repoId, query) {
   return request(`/repos/${repoId}/feature-explorer/generate`, {
     method: 'POST',
@@ -7,8 +9,10 @@ export async function generateWalkthrough(repoId, query) {
   });
 }
 
-export async function listWalkthroughs(repoId) {
-  return request(`/repos/${repoId}/feature-explorer`);
+export async function listWalkthroughs(repoId, beforeId) {
+  const params = new URLSearchParams({ limit: String(WALKTHROUGH_PAGE_SIZE) });
+  if (beforeId) params.set('before_id', String(beforeId));
+  return request(`/repos/${repoId}/feature-explorer?${params}`);
 }
 
 export async function getWalkthrough(repoId, walkthroughId) {

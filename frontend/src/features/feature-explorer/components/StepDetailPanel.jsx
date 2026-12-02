@@ -25,7 +25,8 @@ export default function StepDetailPanel({
   step,
   onOpenInExplorer,
   onToggleStep,
-  updatingStepId,
+  updating,
+  sourceIsCurrent,
   onAskFollowUp,
   followUpState,
 }) {
@@ -42,7 +43,7 @@ export default function StepDetailPanel({
   const handleSubmit = (e) => {
     e.preventDefault();
     const trimmed = question.trim();
-    if (!trimmed || followUpState?.loading) return;
+    if (!sourceIsCurrent || trimmed.length < 2 || followUpState?.loading) return;
     onAskFollowUp(step.step_id, trimmed);
     setQuestion('');
   };
@@ -55,7 +56,7 @@ export default function StepDetailPanel({
           <span className={`fe-badge fe-badge--${step.component_type}`}>
             {COMPONENT_LABELS[step.component_type] || 'Module'}
           </span>
-          <span className={`fe-rel-pill fe-rel-pill--${step.relationship_type || 'inferred'}`}>
+          {step.relationship_type !== 'none' && <span className={`fe-rel-pill fe-rel-pill--${step.relationship_type || 'inferred'}`}>
             {step.relationship_type === 'verified' ? (
               <>
                 <ShieldCheck size={12} /> Verified relationship
@@ -65,13 +66,13 @@ export default function StepDetailPanel({
                 <Sparkles size={12} /> Inferred relationship
               </>
             )}
-          </span>
+          </span>}
         </div>
 
         <Button
           variant={step.completed ? 'secondary' : 'primary'}
           size="sm"
-          disabled={updatingStepId === step.step_id}
+          disabled={updating}
           onClick={() => onToggleStep(step.step_id, !step.completed)}
         >
           {step.completed ? (
@@ -108,6 +109,7 @@ export default function StepDetailPanel({
         <Button
           variant="secondary"
           size="sm"
+          disabled={!sourceIsCurrent}
           onClick={() => onOpenInExplorer(step.file_path, step.start_line, step.end_line)}
         >
           <ExternalLink size={14} /> Open in Code Explorer
@@ -146,13 +148,15 @@ export default function StepDetailPanel({
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder={`Ask about ${step.symbol_name || step.file_path}...`}
-            disabled={followUpState?.loading}
+            aria-label="Follow-up question"
+            maxLength={1000}
+            disabled={!sourceIsCurrent || followUpState?.loading}
           />
           <Button
             type="submit"
             variant="primary"
             size="sm"
-            disabled={!question.trim() || followUpState?.loading}
+            disabled={!sourceIsCurrent || question.trim().length < 2 || followUpState?.loading}
           >
             <Send size={14} /> {followUpState?.loading ? 'Asking…' : 'Ask'}
           </Button>
@@ -170,7 +174,7 @@ export default function StepDetailPanel({
               <div key={idx} className="fe-followup__item">
                 <div className="fe-followup__q">Q: {item.question}</div>
                 <div className="fe-followup__a">
-                  <AnswerMarkdown content={item.answer} />
+                  <AnswerMarkdown text={item.answer} />
                 </div>
                 {item.citations?.length > 0 && (
                   <div className="fe-followup__citations">
@@ -179,6 +183,7 @@ export default function StepDetailPanel({
                         key={cIdx}
                         type="button"
                         className="fe-citation-chip"
+                        disabled={!sourceIsCurrent}
                         onClick={() => onOpenInExplorer(c.path, c.start_line, c.end_line)}
                       >
                         {c.path}:{c.start_line}–{c.end_line}

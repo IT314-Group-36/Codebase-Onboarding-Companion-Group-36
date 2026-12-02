@@ -16,6 +16,9 @@ export default function SearchInput({
   onChange,
   placeholder = 'Search...',
   className = '',
+  disabled = false,
+  maxLength,
+  'aria-label': label = placeholder,
 }) {
   return (
     <div className={`cv-search ${className}`}>
@@ -26,7 +29,9 @@ export default function SearchInput({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-label={placeholder}
+        aria-label={label}
+        disabled={disabled}
+        maxLength={maxLength}
       />
       {value && (
         <button
@@ -34,6 +39,7 @@ export default function SearchInput({
           className="cv-search__clear"
           onClick={() => onChange('')}
           aria-label="Clear search query"
+          disabled={disabled}
         >
           <X size={14} />
         </button>

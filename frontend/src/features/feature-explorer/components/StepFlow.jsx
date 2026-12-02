@@ -14,7 +14,7 @@ export default function StepFlow({
   selectedStepId,
   onSelectStep,
   onToggleStep,
-  updatingStepId,
+  updating,
 }) {
   if (!steps || steps.length === 0) {
     return null;
@@ -50,7 +50,7 @@ export default function StepFlow({
                   type="button"
                   className="fe-step-card__check"
                   aria-label={step.completed ? 'Mark step incomplete' : 'Mark step complete'}
-                  disabled={updatingStepId === step.step_id}
+                  disabled={updating}
                   onClick={(e) => {
                     e.stopPropagation();
                     onToggleStep(step.step_id, !step.completed);

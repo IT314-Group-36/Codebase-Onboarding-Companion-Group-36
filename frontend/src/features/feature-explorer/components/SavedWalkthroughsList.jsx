@@ -1,13 +1,16 @@
 import { Trash2, BookOpen } from 'lucide-react';
+import Button from '../../../components/Button';
 
 export default function SavedWalkthroughsList({
   walkthroughs,
   activeId,
   onSelect,
   onDelete,
-  deletingId,
+  hasMore,
+  loadingMore,
+  onLoadMore,
 }) {
-  if (!walkthroughs || walkthroughs.length === 0) {
+  if (walkthroughs.length === 0 && !hasMore) {
     return (
       <div className="fe-saved fe-saved--empty">
         <BookOpen size={16} />
@@ -51,10 +54,9 @@ export default function SavedWalkthroughsList({
                 type="button"
                 className="fe-saved__delete"
                 aria-label={`Delete walkthrough ${item.title}`}
-                disabled={deletingId === item.id}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDelete(item.id);
+                    onDelete(item);
                 }}
               >
                 <Trash2 size={14} />
@@ -63,6 +65,11 @@ export default function SavedWalkthroughsList({
           );
         })}
       </div>
+      {hasMore && (
+        <Button variant="ghost" size="sm" onClick={onLoadMore} loading={loadingMore}>
+          Load more walkthroughs
+        </Button>
+      )}
     </div>
   );
 }
