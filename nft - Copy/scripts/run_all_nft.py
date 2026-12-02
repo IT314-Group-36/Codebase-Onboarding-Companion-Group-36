@@ -247,6 +247,12 @@ class Run:
         require(result.returncode == 0, f"k6 returned {result.returncode}; see {report.name}")
         return report.name
 
+    def indexing_load(self):
+        # Start the independent contention trial without any requests left over from capacity.
+        self.compose("restart", "api")
+        poll(lambda: self.client.get(f"{API}/ready").status_code == 200, timeout=45)
+        return self.load("indexing")
+
     def frontend(self, script):
         npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
         require(npm, "Install Node.js and run npm ci in the NFT workspace")
@@ -283,7 +289,7 @@ class Run:
             self.check("GUI/COMP/USE/REL", lambda: self.frontend("test:browser"))
             if self.check("CAPACITY-SETUP", self.capacity_setup):
                 self.check("LOAD-01/02", lambda: self.load("capacity"))
-                self.check("STRESS-01", lambda: self.load("indexing"))
+                self.check("STRESS-01", self.indexing_load)
             else:
                 self.blocked("Capacity setup failed", "LOAD-01/02", "STRESS-01")
         else:

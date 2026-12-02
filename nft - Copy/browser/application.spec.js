@@ -57,26 +57,25 @@ test('mobile dashboard and Explorer fit the viewport and expose the file drawer'
   await expect.poll(overflow).toBeLessThanOrEqual(0);
 });
 
-test('Q&A can retry a disconnected request and receives a real impact stream', async ({ page, context }) => {
+test('Q&A automatically retries a disconnected request and receives a real impact stream', async ({ page, context }) => {
   await signIn(context);
   await page.goto(`/qa/${small}`);
   const query = 'What would break if I change component_0000?';
-  await page.route(`**/api/repos/${small}/ask/stream`, (route) => route.abort('internetdisconnected'), { times: 1 });
+  const streamPath = `/api/repos/${small}/ask/stream`;
+  await page.route(`**${streamPath}`, (route) => route.abort('internetdisconnected'), { times: 1 });
   await page.getByRole('textbox', { name: 'Ask a question about this codebase' }).fill(query);
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  const retry = page.getByRole('button', { name: 'Try again' });
-  await expect(retry).toBeVisible();
-
-  const [response] = await Promise.all([
-    page.waitForResponse((result) => result.url().endsWith(`/repos/${small}/ask/stream`)),
-    retry.click(),
+  const [failed, response] = await Promise.all([
+    page.waitForEvent('requestfailed', (request) => request.url().endsWith(streamPath)),
+    page.waitForResponse((result) => result.url().endsWith(streamPath)),
+    page.getByRole('button', { name: 'Ask', exact: true }).click(),
   ]);
+  expect(failed.method()).toBe('POST');
   expect(response.ok()).toBe(true);
   expect(response.headers()['content-type']).toContain('text/event-stream');
   const body = await response.text();
   expect(body).toMatch(/"type":\s*"result"/);
   expect(body).toMatch(/"type":\s*"done"/);
-  await expect(retry).toBeHidden();
+  await expect(page.getByRole('log', { name: 'Conversation' })).toContainText('likely to affect');
   await expect(page.getByText(query, { exact: true })).toHaveCount(1);
 });
 
