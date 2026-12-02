@@ -1,12 +1,14 @@
 """Unit and API tests for Interactive Feature Explorer."""
 import asyncio
 import re
+from unittest.mock import AsyncMock
 
 from sqlalchemy import update
 
 from app.api import deps
 from app.core.config import get_settings
 from app.db.session import SessionLocal
+from app.features.feature_explorer import trace_engine
 from app.features.feature_explorer.service import _ground_steps, _LLMFollowUp, _LLMStep, _LLMWalkthrough
 from app.features.feature_explorer.trace_engine import (
     TraceContext,
@@ -119,6 +121,67 @@ def test_ground_steps_rejects_fabricated_files_and_clamps_lines():
     assert grounded[0]["end_line"] == 45
     assert grounded[0]["relationship_type"] == "none"
     assert grounded[0]["evidence_note"] is None
+
+
+def test_ground_steps_falls_back_to_ordered_evidence_without_claiming_imports_are_calls():
+    caller = TracedUnit("routes.py", "route", "checkout", "api", 5, 12, 0.9, "")
+    service = TracedUnit("payments.py", "charge", "charge", "backend", 20, 30, 0.8, "")
+    storage = TracedUnit("models.py", None, None, "database", 2, 8, 0.6, "")
+    ctx = TraceContext(
+        query="checkout",
+        units=[caller, service, storage],
+        call_edge_set={("route", "charge")},
+        import_edge_set={("payments.py", "models.py")},
+    )
+
+    grounded = _ground_steps(ctx, [])
+
+    assert [step["step_id"] for step in grounded] == ["step-1", "step-2", "step-3"]
+    assert [step["file_path"] for step in grounded] == ["routes.py", "payments.py", "models.py"]
+    assert [(step["start_line"], step["end_line"]) for step in grounded] == [(5, 12), (20, 30), (2, 8)]
+    assert [step["relationship_type"] for step in grounded] == ["verified", "inferred", "none"]
+    assert grounded[0]["evidence_note"] == "Verified call edge: route -> charge"
+    assert "does not establish a call" in grounded[1]["evidence_note"]
+    assert grounded[-1]["connection_to_next"] is None
+
+
+async def test_walkthrough_without_retrieval_evidence_is_saved_without_a_model_call(client, git_repo, monkeypatch):
+    rid = await index(client, git_repo)
+    base = f"/repos/{rid}/feature-explorer"
+    llm = WalkthroughLLM(fail=True)
+    app.dependency_overrides[deps.get_llm_dep] = lambda: llm
+    monkeypatch.setattr(trace_engine, "hybrid_search", AsyncMock(return_value=[]))
+
+    walkthrough = await generate(client, base)
+
+    assert llm.calls == []
+    assert walkthrough["steps"] == []
+    assert walkthrough["source_references"] == []
+    assert "Insufficient indexed source evidence" in walkthrough["limitations"]
+    assert (await client.get(f"{base}/{walkthrough['id']}")).json() == walkthrough
+
+
+async def test_walkthrough_and_followup_report_model_failures_without_losing_saved_progress(client, git_repo):
+    rid = await index(client, git_repo)
+    base = f"/repos/{rid}/feature-explorer"
+    app.dependency_overrides[deps.get_llm_dep] = WalkthroughLLM
+    walkthrough = await generate(client, base)
+    saved_url = f"{base}/{walkthrough['id']}"
+    question = {"step_id": walkthrough["steps"][0]["step_id"], "question": "Why is this needed?"}
+
+    app.dependency_overrides[deps.get_llm_dep] = lambda: None
+    assert (await client.post(f"{base}/generate", json={"query": "How does checkout run?"})).status_code == 503
+    assert (await client.post(f"{saved_url}/follow-up", json=question)).status_code == 503
+
+    app.dependency_overrides[deps.get_llm_dep] = lambda: FakeLLM(fail=True)
+    failed_walkthrough = await client.post(f"{base}/generate", json={"query": "How does checkout run?"})
+    failed_followup = await client.post(f"{saved_url}/follow-up", json=question)
+    assert failed_walkthrough.status_code == 502
+    assert "Could not generate the walkthrough." in failed_walkthrough.json()["detail"]
+    assert failed_followup.status_code == 502
+    assert "Could not answer the follow-up." in failed_followup.json()["detail"]
+    assert [row["id"] for row in (await client.get(base)).json()] == [walkthrough["id"]]
+    assert (await client.get(saved_url)).json() == walkthrough
 
 
 async def test_walkthrough_lifecycle_and_step_citations(client, git_repo):
