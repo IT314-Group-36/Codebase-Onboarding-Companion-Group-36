@@ -237,6 +237,7 @@ def test_secret_redaction_keeps_line_numbers_and_ignores_placeholders():
 
 def test_url_and_branch_validation():
     assert validate_repo_url("https://github.com/tiangolo/fastapi.git/") == "https://github.com/tiangolo/fastapi"
+    assert validate_repo_url("https://GitHub.com/Foo/Bar") == "https://github.com/foo/bar"
     for bad in ["file:///etc/passwd", "--upload-pack=x", "ssh://git@github.com/a/b", "https://evil.com/a/b",
                 "https://github.com/a/b/tree/main", "/tmp"]:
         with pytest.raises(ValueError):
@@ -245,6 +246,96 @@ def test_url_and_branch_validation():
     for bad in ["--exec=x", "a..b", "-x", "a b"]:
         with pytest.raises(ValueError):
             validate_branch(bad)
+
+
+def test_repository_duplicate_detection_only_aliases_the_default_branch():
+    from app.api.repos import is_default_branch_alias
+
+    assert is_default_branch_alias("", "main", "main")
+    assert is_default_branch_alias("main", "", "main")
+    assert not is_default_branch_alias("develop", "main", "main")
+    assert not is_default_branch_alias("", "develop", "main")
+
+
+@pytest.mark.parametrize(("schema", "field", "value"), [
+    ("ask", "question", "     "),
+    ("stream", "question", "  \n  "),
+    ("search", "query", "   "),
+])
+def test_question_and_search_validation_rejects_whitespace_only(schema, field, value):
+    from pydantic import ValidationError
+
+    from app.schemas import AskIn, AskStreamIn, SearchIn
+
+    model = {"ask": AskIn, "stream": AskStreamIn, "search": SearchIn}[schema]
+    with pytest.raises(ValidationError):
+        model.model_validate({field: value})
+
+
+@pytest.mark.asyncio
+async def test_removed_embedding_backend_uses_keyword_only_retrieval(monkeypatch):
+    from ai_pipeline.embeddings import EmbeddingError
+    from app.api import deps
+
+    def unsupported_backend():
+        raise ValueError("Unknown EMBED_BACKEND 'fastembed': use cloudflare or hash.")
+
+    monkeypatch.setattr(deps.runtime, "get_embedder", unsupported_backend)
+    fallback = deps.get_embedder_dep()
+    with pytest.raises(EmbeddingError, match="PostgreSQL full-text search"):
+        await fallback.aembed_query("project architecture")
+
+
+@pytest.mark.asyncio
+async def test_missing_embedding_credentials_do_not_break_qa_dependency(monkeypatch):
+    from ai_pipeline.embeddings import EmbeddingError
+    from app.api import deps
+
+    monkeypatch.setattr(deps.runtime, "get_embedder",
+                        lambda: (_ for _ in ()).throw(EmbeddingError("Cloudflare credentials missing")))
+    fallback = deps.get_embedder_dep()
+    with pytest.raises(EmbeddingError, match="PostgreSQL full-text search"):
+        await fallback.aembed_query("project architecture")
+
+
+@pytest.mark.asyncio
+async def test_qa_can_generate_an_answer_when_semantic_embeddings_are_unavailable(monkeypatch):
+    from langchain_core.documents import Document
+    from langchain_core.runnables import RunnableLambda
+
+    from ai_pipeline.embeddings import EmbeddingError
+    from app.api import deps
+    from app.services import qa
+    from app.services.qa import Answer, Citation
+
+    monkeypatch.setattr(deps.runtime, "get_embedder",
+                        lambda: (_ for _ in ()).throw(ValueError("Unknown EMBED_BACKEND 'fastembed'")))
+    fallback = deps.get_embedder_dep()
+
+    class Retriever:
+        def __init__(self, repo_id, embeddings, k):
+            self.embeddings = embeddings
+            self.last_warnings = []
+
+        async def ainvoke(self, question):
+            with pytest.raises(EmbeddingError):
+                await self.embeddings.aembed_query(question)
+            self.last_warnings = ["Semantic embeddings are unavailable; using PostgreSQL full-text search."]
+            return [Document(page_content="def start(): return app", metadata={
+                "file_path": "src/app.py", "symbol_uid": "src/app.py::start", "start_line": 1, "end_line": 1, "score": 1.0,
+            })]
+
+    class LLM:
+        def with_structured_output(self, _schema, **_kwargs):
+            return RunnableLambda(lambda _prompt: Answer(
+                answer="The application starts in src/app.py.",
+                citations=[Citation(path="src/app.py", start_line=1, end_line=1)],
+            ))
+
+    monkeypatch.setattr(qa, "PgHybridRetriever", Retriever)
+    result = await qa.answer_question(LLM(), fallback, 7, "Where does the application start?")
+    assert result["answer"].startswith("The application starts")
+    assert result["citations"] and "PostgreSQL full-text search" in result["warnings"][0]
 
 
 def test_scan_skips_symlinks_and_flags_sensitive(tmp_path):

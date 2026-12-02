@@ -114,6 +114,34 @@ async def test_register_validates_and_enqueues(client, git_repo):
     assert (await client.get("/repos/999")).status_code == 404
 
 
+async def test_register_repo_deduplicates_case_and_default_branch_variants(client):
+    fake_github = FakeGitHub()
+    public_metadata_requests = []
+
+    def github_handler(request):
+        # Public repository metadata is available without authentication on GitHub.
+        if request.method == "GET" and request.url.path == "/repos/foo/bar":
+            public_metadata_requests.append(request)
+            return httpx.Response(200, json={"default_branch": "main"})
+        return fake_github._handle(request)
+
+    from app.services.github import GitHubClient
+    github = GitHubClient(transport=httpx.MockTransport(github_handler))
+    app.dependency_overrides[deps.get_github_client] = lambda: github
+
+    default_branch = await client.post("/repos", json={"url": "https://GitHub.com/Foo/Bar"})
+    explicit_default = await client.post("/repos", json={"url": "https://github.com/foo/bar.git/", "branch": "main"})
+    other_branch = await client.post("/repos", json={"url": "https://github.com/foo/bar", "branch": "develop"})
+
+    assert default_branch.status_code == explicit_default.status_code == other_branch.status_code == 202
+    assert default_branch.json()["url"] == "https://github.com/foo/bar"
+    assert default_branch.json()["id"] == explicit_default.json()["id"]
+    assert other_branch.json()["id"] != default_branch.json()["id"]
+    assert len(app.state.queue.jobs) == 2
+    assert len(public_metadata_requests) == 2
+    assert all(request.headers.get("authorization") is None for request in public_metadata_requests)
+
+
 async def test_full_index_and_read_endpoints(client, git_repo):
     rid = await index(client, git_repo)
     d = (await client.get(f"/repos/{rid}")).json()

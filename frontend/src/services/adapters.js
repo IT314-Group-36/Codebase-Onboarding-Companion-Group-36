@@ -162,10 +162,10 @@ export function parseIndexingError(rawError) {
   if (clean.includes('No embeddable text files found')) {
     return {
       title: 'No Indexable Code Files',
-      message: 'No supported source code or text files were found in this repository branch.',
+      message: 'This branch has no readable, non-empty source or text files to index.',
       failingFile: null,
       isRetryable: false,
-      advisory: 'The repository might contain only binary assets or unsupported file formats.',
+      advisory: 'Add supported files such as .py, .js, .ts, .java, .go, .md, or .txt to this branch, or choose a branch that contains source files, then try again.',
       technicalDetails: safeDetails,
     };
   }
