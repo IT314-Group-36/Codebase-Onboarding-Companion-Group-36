@@ -6,7 +6,7 @@ import re
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_pipeline.graph import module_graph
@@ -104,6 +104,12 @@ def citations_referenced_in_answer(answer: str, docs) -> list[dict]:
     return [citation for _, citation in sorted(matches)]
 
 
+def is_default_branch_alias(existing_branch: str, requested_branch: str, default_branch: str) -> bool:
+    """Treat an empty branch and GitHub's named default branch as the same repository variant."""
+    return bool(default_branch) and (existing_branch or default_branch) == default_branch \
+        and (requested_branch or default_branch) == default_branch
+
+
 def _completed_turns(rows: list[ConversationMessage]) -> list[ConversationMessage]:
     """The saved question/answer pairs that are safe to show the model again.
 
@@ -129,16 +135,46 @@ async def delete_repo(repo: Repository = Depends(get_user_repo), session: AsyncS
 
 @router.post("", response_model=RepoOut, status_code=202)
 async def register_repo(body: RepoCreate, user: User = Depends(limit_index),
-                        session: AsyncSession = Depends(get_session), queue=Depends(get_queue)):
+                        session: AsyncSession = Depends(get_session), queue=Depends(get_queue),
+                        github: GitHubClient = Depends(get_github_client)):
     try:
         url = validate_repo_url(body.url, get_settings().allow_local_repos)
         branch = validate_branch(body.branch)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    existing = (await session.execute(select(Repository).where(
-        Repository.owner_id == user.id, Repository.url == url, Repository.branch == branch))).scalar_one_or_none()
+    # Serialize registrations for this owner/repo so case and default-branch aliases
+    # cannot race past the idempotent lookup.
+    await session.execute(select(func.pg_advisory_xact_lock(user.id, func.hashtext(url))))
+    candidates = (await session.execute(select(Repository).where(
+        Repository.owner_id == user.id, func.lower(Repository.url) == url.lower()
+    ).order_by(Repository.id))).scalars().all()
+    existing = next((repo for repo in candidates if repo.branch == branch), None)
     if existing:                                  # idempotent: use POST /repos/{id}/reindex to refresh
         return existing
+
+    full_name = github_full_name(url)
+    if candidates and full_name:
+        try:
+            metadata = await github.get_repo_info(full_name)
+        except GitHubError as error:
+            token = body.access_token
+            if not token and user.encrypted_access_token:
+                try:
+                    token = user_github_token(user)
+                except GitHubError:
+                    token = None
+            if not token:
+                raise HTTPException(503, "Could not verify the repository's default branch to prevent a duplicate. Try again.") from error
+            try:
+                metadata = await github.get_repo_info(full_name, token)
+            except GitHubError as retry_error:
+                raise HTTPException(503, "Could not verify the repository's default branch to prevent a duplicate. Try again.") from retry_error
+        default_branch = metadata.get("default_branch") if isinstance(metadata, dict) else None
+        if isinstance(default_branch, str) and default_branch:
+            existing = next((repo for repo in candidates
+                             if is_default_branch_alias(repo.branch, branch, default_branch)), None)
+            if existing:
+                return existing
     await check_can_add_repo(session, user.id)    # per-account repository / queue limits and the server's storage budget
     repo = Repository(owner_id=user.id, url=url, branch=branch, status="queued")
     session.add(repo)

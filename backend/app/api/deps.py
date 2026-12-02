@@ -1,6 +1,7 @@
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ai_pipeline.embeddings import EmbeddingError
 from app.core.config import get_settings
 from app.core.ratelimit import enforce_index, enforce_llm, enforce_read, enforce_write
 from app.core.security import read_session
@@ -19,7 +20,19 @@ def get_llm_dep():
 
 
 def get_embedder_dep():
-    return runtime.get_embedder()
+    try:
+        return runtime.get_embedder()
+    except (ValueError, EmbeddingError) as error:
+        if isinstance(error, ValueError) and not str(error).startswith("Unknown EMBED_BACKEND"):
+            raise
+        return _KeywordOnlyEmbedder()
+
+
+class _KeywordOnlyEmbedder:
+    """Keep Q&A available through PostgreSQL FTS when deployment config names a removed provider."""
+
+    async def aembed_query(self, _query: str):
+        raise EmbeddingError("Configured embedding backend is unsupported; using PostgreSQL full-text search.")
 
 
 def get_github_client() -> GitHubClient:

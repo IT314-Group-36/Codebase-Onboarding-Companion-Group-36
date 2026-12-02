@@ -18,7 +18,7 @@ import httpx
 from .clone_limits import CloneLimitError, CloneLimits, run_git
 from .config import MAX_FILES, SENSITIVE_PATTERNS, SKIP_DIRS
 
-_GITHUB_URL = re.compile(r"^https://github\.com/([\w.\-]+)/([\w.\-]+?)(?:\.git)?/?$")
+_GITHUB_URL = re.compile(r"^https://github\.com/([\w.\-]+)/([\w.\-]+?)(?:\.git)?/?$", re.IGNORECASE)
 _BRANCH = re.compile(r"^[\w][\w./\-]{0,99}$")
 
 # Git (and the parsers/hooks it may start) must not see the server's secrets (SESSION_SECRET, TOKEN_ENCRYPTION_KEY,
@@ -54,7 +54,7 @@ def validate_repo_url(url: str, allow_local: bool = False) -> str:
     url = (url or "").strip()
     m = _GITHUB_URL.match(url)
     if m:
-        return f"https://github.com/{m.group(1)}/{m.group(2)}"
+        return f"https://github.com/{m.group(1).lower()}/{m.group(2).lower()}"
     if allow_local and Path(url).is_dir():
         return str(Path(url).resolve())
     raise ValueError("Only https://github.com/<owner>/<repo> URLs are supported")

@@ -123,6 +123,15 @@ describe('parseIndexingError', () => {
     expect(result.title).toBe('Indexing Failed');
   });
 
+  it('explains how to fix a repository branch with no indexable source files', () => {
+    const result = parseIndexingError('No embeddable text files found in this repository.');
+    expect(result.title).toBe('No Indexable Code Files');
+    expect(result.message).toContain('readable, non-empty source or text files');
+    expect(result.advisory).toContain('.py');
+    expect(result.advisory).toContain('choose a branch that contains source files');
+    expect(result.isRetryable).toBe(false);
+  });
+
   // ---- Path 2: NUL (0x00) byte error ----
   it('detects NUL byte error with file_path extracted', () => {
     const raw = `psycopg.DataError: cannot contain NUL (0x00) bytes 'file_path': 'src/data.bin'`;

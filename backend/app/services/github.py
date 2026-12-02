@@ -132,6 +132,10 @@ class GitHubClient:
         _raise_for_status(r)
         return r
 
+    async def get_repo_info(self, full_name: str, token: str | None = None) -> dict:
+        """Return GitHub repository metadata, including its default branch."""
+        return (await self._get(f"/repos/{full_name}", token)).json()
+
     async def get_file_content(self, full_name: str, path: str, ref: str, token: str | None) -> str:
         """Fetch one file at an immutable commit SHA via the GitHub Contents API.
 

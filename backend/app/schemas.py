@@ -52,6 +52,11 @@ class SearchIn(BaseModel):
     query: str = Field(min_length=2, max_length=500)
     k: int = Field(default=8, ge=1, le=20)
 
+    @field_validator("query", mode="before")
+    @classmethod
+    def strip_query(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
 
 class AskIn(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
@@ -60,6 +65,11 @@ class AskIn(BaseModel):
     symbol: str | None = Field(default=None, max_length=500, description="Symbol uid or name the impact question is about")
     file: str | None = Field(default=None, max_length=500, description="File path the impact question is about")
     depth: int | None = Field(default=None, ge=1, le=6, description="How many call/import steps to follow (default 3)")
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def strip_question(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
 
 
 class AskStreamIn(AskIn):

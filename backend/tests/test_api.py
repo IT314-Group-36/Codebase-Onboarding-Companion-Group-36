@@ -114,6 +114,22 @@ async def test_register_validates_and_enqueues(client, git_repo):
     assert (await client.get("/repos/999")).status_code == 404
 
 
+async def test_register_repo_deduplicates_case_and_default_branch_variants(client):
+    fake_github = FakeGitHub()
+    fake_github.branches["foo/bar"] = ["main", "develop"]
+    app.dependency_overrides[deps.get_github_client] = fake_github.client
+
+    default_branch = await client.post("/repos", json={"url": "https://GitHub.com/Foo/Bar"})
+    explicit_default = await client.post("/repos", json={"url": "https://github.com/foo/bar.git/", "branch": "main"})
+    other_branch = await client.post("/repos", json={"url": "https://github.com/foo/bar", "branch": "develop"})
+
+    assert default_branch.status_code == explicit_default.status_code == other_branch.status_code == 202
+    assert default_branch.json()["url"] == "https://github.com/foo/bar"
+    assert default_branch.json()["id"] == explicit_default.json()["id"]
+    assert other_branch.json()["id"] != default_branch.json()["id"]
+    assert len(app.state.queue.jobs) == 2
+
+
 async def test_full_index_and_read_endpoints(client, git_repo):
     rid = await index(client, git_repo)
     d = (await client.get(f"/repos/{rid}")).json()
