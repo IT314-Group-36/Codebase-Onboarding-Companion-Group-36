@@ -91,12 +91,15 @@ def _get_json(url: str, token: str | None, timeout: int):
 
 def fetch_issues(owner: str, repo: str, token: str | None, labels: list[str], *, api_url: str = DEFAULT_API,
                  max_pages: int = 3, timeout: int = 15) -> list[dict]:
-    """Open issues (no pull requests) that carry at least one of `labels`, de-duplicated by issue number."""
+    """Open issues (no pull requests) that carry at least one of `labels`, de-duplicated by issue number.
+    An empty `labels` list means no label filter: every open issue is fetched."""
     found: dict[int, dict] = {}
-    for label in labels:
+    for label in labels or [None]:
         for page in range(1, max_pages + 1):
-            query = urlencode({"state": "open", "labels": label, "per_page": PER_PAGE, "page": page,
-                               "sort": "updated", "direction": "desc"})
+            params = {"state": "open", "per_page": PER_PAGE, "page": page, "sort": "updated", "direction": "desc"}
+            if label:
+                params["labels"] = label
+            query = urlencode(params)
             batch = _get_json(f"{api_url.rstrip('/')}/repos/{owner}/{repo}/issues?{query}", token, timeout)
             if not isinstance(batch, list):
                 raise GitHubError("GitHub sent an unexpected response for the issue list.")
