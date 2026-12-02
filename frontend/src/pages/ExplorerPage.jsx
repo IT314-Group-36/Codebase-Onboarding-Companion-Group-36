@@ -90,6 +90,7 @@ export default function ExplorerPage() {
   const [repo, setRepo] = useState(null);
   const [tree, setTree] = useState([]);
   const [selectedFileId, setSelectedFileId] = useState('');
+  const expectedCommit = selectedFileId === searchParams.get('file') ? searchParams.get('commit') : null;
   const targetLine = selectedFileId === searchParams.get('file') && Number(searchParams.get('line')) > 0
     ? Number(searchParams.get('line')) : null;
   const targetEndLine = Number(searchParams.get('end')) || targetLine;
@@ -184,7 +185,7 @@ export default function ExplorerPage() {
       try {
         const [detailsResult, contentResult] = await Promise.allSettled([
           getFileDetails(repoId, selectedFileId),
-          getFileContent(repoId, selectedFileId),
+          getFileContent(repoId, selectedFileId, expectedCommit),
         ]);
 
         if (!isMounted) return;
@@ -216,7 +217,7 @@ export default function ExplorerPage() {
     return () => {
       isMounted = false;
     };
-  }, [repoId, selectedFileId]);
+  }, [repoId, selectedFileId, expectedCommit]);
 
   const codeViewportRef = useRef(null);
 

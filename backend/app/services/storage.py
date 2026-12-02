@@ -4,11 +4,13 @@ from sqlalchemy import Text, cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.features.feature_explorer.models import FeatureWalkthrough
 from app.models import Chunk, Conversation, ConversationMessage, TaskProgress
 
 PROGRESS_BYTES = 1024
 CONVERSATION_BYTES = 2048
 MESSAGE_OVERHEAD_BYTES = 1024
+WALKTHROUGH_OVERHEAD_BYTES = 1024
 # Transaction-scoped, shared by all API processes; released by commit/rollback.
 # Never hold this lock while waiting for Git, embeddings or an AI provider.
 STORAGE_LOCK_KEY = 73636001
@@ -53,7 +55,11 @@ async def storage_usage_bytes(session: AsyncSession) -> int:
         func.octet_length(ConversationMessage.content)
         + func.octet_length(cast(ConversationMessage.citations, Text)) + MESSAGE_OVERHEAD_BYTES,
     )), 0)))
-    return chunks + progress * PROGRESS_BYTES + conversations * CONVERSATION_BYTES + int(messages)
+    walkthroughs = await session.scalar(select(func.coalesce(func.sum(
+        func.octet_length(cast(func.to_jsonb(FeatureWalkthrough.__table__.table_valued()), Text))
+        + WALKTHROUGH_OVERHEAD_BYTES
+    ), 0)))
+    return chunks + progress * PROGRESS_BYTES + conversations * CONVERSATION_BYTES + int(messages + walkthroughs)
 
 
 async def check_storage_budget(session: AsyncSession, extra_bytes: int, *,
@@ -68,5 +74,5 @@ async def check_storage_budget(session: AsyncSession, extra_bytes: int, *,
     if extra_bytes <= 0:
         return  # Allow updates/deletions/reindexes that do not increase reservations.
     if await storage_usage_bytes(session) + extra_bytes > get_settings().storage_budget_bytes:
-        raise HTTPException(503, "The server's storage planning budget is full. Delete an old chat or repository "
-                                 "or reset task progress to free capacity.")
+        raise HTTPException(503, "The server's storage planning budget is full. Delete an old chat, walkthrough, "
+                                 "or repository, or reset task progress to free capacity.")

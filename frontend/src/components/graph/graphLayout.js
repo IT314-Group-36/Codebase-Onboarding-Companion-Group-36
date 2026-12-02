@@ -102,10 +102,9 @@ export function getLayoutedElements(nodes, edges, options = {}) {
     return {
       ...node,
       position: { x, y },
-      style: {
-        width: NODE_WIDTH,
-        height,
-      },
+      // React Flow needs these dimensions even when a relayout has not triggered a resize measurement.
+      width: NODE_WIDTH,
+      height,
     };
   });
 

@@ -14,6 +14,7 @@ const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));
 const QAPage = lazy(() => import('./pages/QAPage'));
 const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const FeatureExplorerPage = lazy(() => import('./features/feature-explorer/FeatureExplorerPage'));
 import LoadingState from './components/LoadingState';
 import NotFoundPage from './pages/NotFoundPage';
 import RepoRequiredPage from './pages/RepoRequiredPage';
@@ -43,8 +44,9 @@ export default function App() {
               <Route path="/onboarding/:repoId" element={<OnboardingPage />} />
               <Route path="/qa/:repoId" element={<QAPage />} />
               <Route path="/history/:repoId" element={<HistoryPage />} />
+              <Route path="/feature-explorer/:repoId" element={<FeatureExplorerPage />} />
               {/* The same pages opened before any repository is connected */}
-              {['repository', 'explorer', 'dependencies', 'onboarding', 'qa', 'history'].map((section) => (
+              {['repository', 'explorer', 'feature-explorer', 'dependencies', 'onboarding', 'qa', 'history'].map((section) => (
                 <Route key={section} path={`/${section}`} element={<RepoRequiredPage />} />
               ))}
               <Route path="/settings" element={<SettingsPage />} />

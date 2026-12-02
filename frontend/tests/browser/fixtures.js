@@ -43,6 +43,8 @@ const defaultResponses = {
 /** No fixture ever passes through to a real backend, including unexpected methods. */
 export async function mockApi(page, overrides = {}) {
   const responses = { ...defaultResponses, ...overrides };
+  // Use the app's font fallbacks so page loads don't depend on the external font service.
+  await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());

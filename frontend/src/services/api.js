@@ -444,12 +444,17 @@ export async function getFileDetails(repoId, filePath) {
  * Fetches the complete source file from GitHub at the exact commit that was indexed.
  * GET /repos/{repo_id}/files/{path}/content
  */
-export async function getFileContent(repoId, filePath) {
+export async function getFileContent(repoId, filePath, expectedCommit) {
   try {
     const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
     const raw = await request(`/repos/${encodeURIComponent(repoId)}/source/${encodedPath}`);
+    if (expectedCommit && raw.commit_sha !== expectedCommit) {
+      throw new Error('The indexed source changed. Generate a new walkthrough to open the correct lines.');
+    }
     return { success: true, content: raw.content || '', isPartial: false, commitSha: raw.commit_sha };
-  } catch {
+  } catch (err) {
+    // An indexed excerpt cannot preserve the line positions of a pinned source link.
+    if (expectedCommit) throw err;
     try {
       const hits = await searchCode(repoId, filePath, 5);
       const fileHits = (hits.hits || []).filter((h) => h.file_path === filePath);

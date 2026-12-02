@@ -1,5 +1,6 @@
 from sqlalchemy import create_engine, pool
 
+import app.features.feature_explorer.models  # noqa: F401
 import app.models  # noqa: F401  (registers tables on Base.metadata for autogenerate)
 from alembic import context
 from app.core.config import get_settings
