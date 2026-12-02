@@ -9,10 +9,10 @@ Install Git, Docker with Linux containers and Compose v2, `uv`, and Node.js 22.1
 From the repository root:
 
 ```sh
-npm --prefix "nft - Copy" ci
+npm --prefix nft ci
 ```
 
-Then, from `nft - Copy/`, install the browsers needed for the profile:
+Then, from `nft/`, install the browsers needed for the profile:
 
 ```sh
 npx playwright install chromium
@@ -23,7 +23,7 @@ npx playwright install chromium firefox webkit
 On Linux, add `--with-deps` to install browser system packages if needed. From the repository root, run:
 
 ```sh
-uv run --no-project --python 3.12 --with-requirements "nft - Copy/scripts/requirements.txt" python "nft - Copy/scripts/run_all_nft.py" --profile smoke
+uv run --no-project --python 3.12 --with-requirements nft/scripts/requirements.txt python nft/scripts/run_all_nft.py --profile smoke
 ```
 
 Use `--profile full` for the large repository, load, indexing, cross-browser, axe, and Lighthouse checks as well. Use a clean checkout for reportable evidence; runs on dirty checkouts are explicitly labelled.

@@ -6,7 +6,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
-      - 'nft - Copy/**'
+      - 'nft/**'
       - '.github/workflows/non-functional-testing.yml'
   schedule:
     - cron: '0 5 * * 1'
@@ -34,12 +34,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: nft - Copy/package-lock.json
+          cache-dependency-path: nft/package-lock.json
       - name: Install NFT dependencies
-        working-directory: nft - Copy
+        working-directory: nft
         run: npm ci
       - name: Install browser engines
-        working-directory: nft - Copy
+        working-directory: nft
         run: |
           if [ "$NFT_PROFILE" = full ]; then
             npx playwright install --with-deps chromium firefox webkit
@@ -48,13 +48,13 @@ jobs:
           fi
       - name: Run non-functional checks
         run: |
-          uv run --no-project --python 3.12 --with-requirements "nft - Copy/scripts/requirements.txt" \
-            python "nft - Copy/scripts/run_all_nft.py" --profile "$NFT_PROFILE"
+          uv run --no-project --python 3.12 --with-requirements nft/scripts/requirements.txt \
+            python nft/scripts/run_all_nft.py --profile "$NFT_PROFILE"
       - name: Publish NFT evidence
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: nft-${{ env.NFT_PROFILE }}-${{ github.sha }}
-          path: nft - Copy/artifacts/
+          path: nft/artifacts/
           if-no-files-found: ignore
           retention-days: 14

@@ -1,6 +1,6 @@
 # Non-functional testing — implementation guide for its owner
 
-The [non-functional testing workspace](../../../nft%20-%20Copy/README.md) implements disposable-stack smoke and full profiles. This page describes broader goals; see its [test plan](../../../nft%20-%20Copy/test_cases/test_plan.md) for implemented and deferred coverage.
+The [non-functional testing workspace](../../../nft/README.md) implements disposable-stack smoke and full profiles. This page describes broader goals; see its [test plan](../../../nft/test_cases/test_plan.md) for implemented and deferred coverage.
 
 ## Agree measurable requirements first
 
