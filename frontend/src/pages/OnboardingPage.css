@@ -848,3 +848,8 @@
 .cv-task-checklist input[type="checkbox"] { margin-top:3px; accent-color:var(--status-success,#22c55e); width:16px; height:16px; flex:none; cursor:pointer; }
 .cv-task-checklist input:disabled { cursor:wait; opacity:.6; }
 .cv-task-check--done span { text-decoration:line-through; color:var(--text-muted); }
+
+/* Optional file picker field and the per-task remove button */
+.cv-task-field { display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); font-size: .875rem; }
+.cv-task-remove { color: var(--text-muted); }
+.cv-task-remove:hover, .cv-task-remove:focus-visible { color: var(--status-error, #f87171); }
