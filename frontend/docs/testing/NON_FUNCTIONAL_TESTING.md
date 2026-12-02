@@ -1,6 +1,6 @@
 # Non-functional testing — implementation guide for its owner
 
-**Guidance only: no performance, load, security, accessibility-audit, or reliability suite is implemented here.**
+The [non-functional testing workspace](../../../nft/README.md) implements disposable-stack smoke and full profiles. This page describes broader goals; see its [test plan](../../../nft/test_cases/test_plan.md) for implemented and deferred coverage.
 
 ## Agree measurable requirements first
 
@@ -53,4 +53,4 @@ Frontend bundle analysis alone does not establish backend capacity; API load tes
 Publish distributions and repeat-run data, not only a single average or a tool score.
 Separate frontend, backend, third-party, and test-environment bottlenecks.
 Report blocked measurements honestly; never reuse white-box code coverage as quality evidence.
-The owner may later add tooling/configuration/CI on their own branch; none is supplied by this guide.
+Use the revision-labelled artifacts from the non-functional testing workflow for the automated checks.

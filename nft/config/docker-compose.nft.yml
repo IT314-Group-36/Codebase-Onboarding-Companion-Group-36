@@ -1,0 +1,71 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: nft_user
+      POSTGRES_PASSWORD: nft_local_only
+      POSTGRES_DB: onboard_nft
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nft_user", "-d", "onboard_nft"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  api:
+    build: ../../backend
+    env_file:
+      - path: ./nft.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://nft_user:nft_local_only@db:5432/onboard_nft
+      SESSION_SECRET: ${NFT_SESSION_SECRET:?Start via the NFT runner}
+      RENDER_GIT_COMMIT: ${NFT_REVISION:?Start via the NFT runner}
+      EMBED_BACKEND: hash
+      ALLOW_LOCAL_REPOS: "true"
+      ENABLE_DOCS: "false"
+      SESSION_COOKIE_NAME: session
+      COOKIE_SECURE: "false"
+      GITHUB_API_URL: http://127.0.0.1:9
+      LLM_API_KEY: ""
+      LLM_API_KEYS: "[]"
+      CF_ACCOUNTS: "[]"
+      RATE_LIMIT_ENABLED: ${NFT_RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_READ_PER_MINUTE: "60"
+      MAX_CONCURRENT_INDEXING: "1"
+    ports: ["127.0.0.1:8001:8000"]
+    volumes:
+      - ../scripts/seed_test_data.py:/nft-seed.py:ro
+      - fixtures:/home/app
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4)"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build:
+      context: ../../frontend
+      target: prod
+    ports: ["127.0.0.1:5174:80"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  k6:
+    image: grafana/k6:1.0.0
+    profiles: [load]
+    volumes:
+      - ../load:/scripts:ro
+
+volumes:
+  db-data:
+  fixtures:
+
+networks:
+  default:
+    driver_opts:
+      # Keep host loopback port forwarding while disabling outbound IP masquerading.
+      com.docker.network.bridge.enable_ip_masquerade: "false"
