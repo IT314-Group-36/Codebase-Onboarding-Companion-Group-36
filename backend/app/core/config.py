@@ -138,7 +138,7 @@ class Settings(BaseSettings):
     # First-week task list (GitHub issues). Optional server token raises GitHub API rate limits.
     github_token: str = ""
     github_api_url: str = "https://api.github.com"
-    issue_labels: list[str] = ["good first issue", "good-first-issue", "beginner", "help wanted"]
+    issue_labels: list[str] = []   # empty = sync every open issue; set labels to sync only those
     issue_max_pages: int = 3
     issue_timeout_seconds: int = 15
 

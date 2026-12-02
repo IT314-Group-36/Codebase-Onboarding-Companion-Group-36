@@ -12,11 +12,14 @@ from app.db.session import get_session
 from app.models import File, IssueSync, ManagedTask, Repository, User
 from app.services.issues import sync_view
 from app.services.task_manager import (
+    add_issue_todos,
     as_dict,
     create_task,
     generate,
+    list_issue_view,
     lock_scope,
     normalize,
+    remove_issue_todos,
     set_check,
     similar,
     stored_tasks,
@@ -100,6 +103,36 @@ async def list_tasks(repo: Repository = Depends(get_user_repo), user: User = Dep
     await session.commit()
     return {'tasks': [as_dict(t) for t in rows], 'sync': sync_view(await session.get(IssueSync, repo.id))}
 
+class IssueTodoBody(BaseModel):
+    numbers: list[int] = Field(min_length=1, max_length=100)
+    action: Literal['add', 'remove']
+
+    @field_validator('numbers')
+    @classmethod
+    def positive(cls, value):
+        if any(n < 1 for n in value):
+            raise ValueError('Issue numbers must be positive')
+        return value
+
+
+@router.get('/{repo_id}/issues')
+async def list_issues(repo: Repository = Depends(get_user_repo), user: User = Depends(limit_read),
+                      session: AsyncSession = Depends(get_session)):
+    """The repository's synced GitHub issues, each flagged with whether it is on the signed-in user's to-do list."""
+    return {'issues': await list_issue_view(session, user.id, repo.id),
+            'sync': sync_view(await session.get(IssueSync, repo.id))}
+
+
+@router.post('/{repo_id}/issues/todo')
+async def update_issue_todo(body: IssueTodoBody, repo: Repository = Depends(get_user_repo),
+                            user: User = Depends(limit_write), session: AsyncSession = Depends(get_session)):
+    """Add the selected synced issues to the to-do list, or remove them from it. Original issues are never deleted."""
+    if body.action == 'add':
+        tasks, missing = await add_issue_todos(session, user.id, repo.id, body.numbers)
+        return {'tasks': tasks, 'missing': missing}
+    return {'removed': await remove_issue_todos(session, user.id, repo.id, body.numbers)}
+
+
 @router.post('/{repo_id}/tasks', status_code=201)
 async def add_task(body: TaskCreate, repo: Repository = Depends(get_user_repo),
                    user: User = Depends(limit_write), session: AsyncSession = Depends(get_session)):
@@ -142,9 +175,9 @@ async def delete_task(task_key: str, repo: Repository = Depends(get_user_repo),
                       user: User = Depends(limit_write), session: AsyncSession = Depends(get_session)):
     await lock_scope(session, user.id, repo.id)
     t = await owned_task(session, user, repo, task_key)
-    if t.source != 'manual':
-        raise HTTPException(403, 'Only manually created tasks may be deleted')
-    t.deleted = True  # Tombstone remains to prevent later AI generation of the same task.
+    # Any task can be removed from the list. The row stays as a tombstone, so AI generation does not recreate it and a
+    # GitHub issue can be added back later. For issue tasks only this record goes: the synced issue itself is untouched.
+    t.deleted = True
     await session.commit()
 
 

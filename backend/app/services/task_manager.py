@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_pipeline.llm import structured_chain
-from ai_pipeline.onboarding_tasks import PathIndex, generated_tasks, score_issue
+from ai_pipeline.onboarding_tasks import PathIndex, generated_tasks, ineligible_reason, score_issue
 from app.models import File, Issue, ManagedTask, Repository, TaskProgress
 
 log = logging.getLogger(__name__)
@@ -194,10 +194,11 @@ async def stored_tasks(session: AsyncSession, user_id: int, repo_id: int, *, inc
 
 
 async def sync_cached_issues(session: AsyncSession, user_id: int, repo_id: int):
-    """Add GitHub issue records without touching any existing task or progress."""
-    from ai_pipeline.onboarding_tasks import ineligible_reason
-    from app.services.tasks import _issue_info
-    issues = (await session.execute(select(Issue).where(Issue.repo_id == repo_id))).scalars().all()
+    """Seed the deterministic orientation tasks without touching any existing task or progress.
+
+    Synced GitHub issues are NOT added here any more: they stay in the issue cache and join the to-do list only when the
+    user picks them (see add_issue_todos).
+    """
     repo = await session.get(Repository, repo_id)
     paths = (await session.execute(select(File.path).where(File.repo_id == repo_id, File.sensitive.is_(False)))).scalars().all()
     index = PathIndex(list(paths))
@@ -216,26 +217,13 @@ async def sync_cached_issues(session: AsyncSession, user_id: int, repo_id: int):
                      title=suggestion['title'][:200], description=suggestion['summary'][:2000], difficulty='easy',
                      status=historic.get(key, 'pending'), related_files=suggestion['related'], fingerprint=normalize(suggestion['title'])))
             seen.add(key)
-    for issue in issues:
-        key = f'issue-{issue.number}'
-        if key in seen or ineligible_reason(_issue_info(issue)) is not None:
-            continue
-        # Historical progress stored by the legacy five-day plan is retained.
-        progress = await session.scalar(select(TaskProgress.status).where(
-            TaskProgress.user_id == user_id, TaskProgress.repo_id == repo_id, TaskProgress.task_key == key))
-        session.add(ManagedTask(user_id=user_id, repo_id=repo_id, key=key, source='issue',
-                                title=issue.title[:200], description=issue.body[:2000],
-                                difficulty=score_issue(_issue_info(issue), datetime.now(timezone.utc)).difficulty,
-                                related_files=index.mentioned(f'{issue.title}\n{issue.body}', 5), status=progress or 'pending',
-                                issue_number=issue.number, issue_url=issue.url, fingerprint=normalize(issue.title)))
-        seen.add(key)
     await session.flush()
 
 
 async def create_task(session: AsyncSession, user_id: int, repo_id: int, data):
     await lock_scope(session, user_id, repo_id)
     history = await stored_tasks(session, user_id, repo_id, include_deleted=True)
-    if any(similar(t.title, data.title) for t in history):
+    if any(similar(t.title, data.title) for t in history if not (t.deleted and t.source == 'issue')):
         raise HTTPException(409, 'A similar task already exists in this repository history')
     t = ManagedTask(user_id=user_id, repo_id=repo_id, key='manual-' + uuid4().hex,
                     title=data.title.strip(), description=data.description.strip(), difficulty=data.difficulty,
@@ -308,3 +296,73 @@ async def set_check(session: AsyncSession, task: ManagedTask, index: int, done: 
     task.checklist = items
     await session.commit()
     return as_dict(task)
+
+
+def issue_difficulty(issue: Issue) -> str:
+    """easy/medium from the same scoring the onboarding plan uses; issues that fail the beginner filter count as medium."""
+    from app.services.tasks import _issue_info
+    info = _issue_info(issue)
+    if ineligible_reason(info) is not None:
+        return 'medium'
+    return score_issue(info, datetime.now(timezone.utc)).difficulty
+
+
+async def list_issue_view(session: AsyncSession, user_id: int, repo_id: int) -> list[dict]:
+    """Every synced issue of the repository, flagged with whether it is currently on this user's to-do list."""
+    from app.services.tasks import _issue_info
+    issues = (await session.execute(select(Issue).where(Issue.repo_id == repo_id).order_by(Issue.number))).scalars().all()
+    tasks = {t.key: t for t in await stored_tasks(session, user_id, repo_id)}
+    out = []
+    for issue in issues:
+        task = tasks.get(f'issue-{issue.number}')
+        out.append(dict(number=issue.number, title=issue.title, url=issue.url, labels=list(issue.labels or []),
+                        comments=issue.comments, summary=(issue.body or '')[:300],
+                        difficulty=issue_difficulty(issue), beginner_friendly=ineligible_reason(_issue_info(issue)) is None,
+                        in_todo=task is not None, task_key=task.key if task else None, status=task.status if task else None))
+    return out
+
+
+async def add_issue_todos(session: AsyncSession, user_id: int, repo_id: int, numbers: list[int]):
+    """Put the chosen synced issues on the to-do list. Re-adding a removed issue restores it with its saved progress.
+    Returns (tasks, missing) where missing are numbers that are not in the synced issue cache."""
+    await lock_scope(session, user_id, repo_id)
+    wanted = list(dict.fromkeys(numbers))
+    issues = {i.number: i for i in (await session.execute(
+        select(Issue).where(Issue.repo_id == repo_id, Issue.number.in_(wanted)))).scalars().all()}
+    existing = {t.key: t for t in await stored_tasks(session, user_id, repo_id, include_deleted=True)}
+    index = PathIndex(list((await session.execute(select(File.path).where(
+        File.repo_id == repo_id, File.sensitive.is_(False)))).scalars().all()))
+    tasks, missing = [], []
+    for number in wanted:
+        issue = issues.get(number)
+        if issue is None:
+            missing.append(number)
+            continue
+        key = f'issue-{number}'
+        task = existing.get(key)
+        if task is not None:
+            task.deleted = False
+        else:
+            legacy = await session.scalar(select(TaskProgress.status).where(
+                TaskProgress.user_id == user_id, TaskProgress.repo_id == repo_id, TaskProgress.task_key == key))
+            task = ManagedTask(user_id=user_id, repo_id=repo_id, key=key, source='issue', title=issue.title[:200],
+                               description=(issue.body or '')[:2000], difficulty=issue_difficulty(issue),
+                               related_files=index.mentioned(f'{issue.title}\n{issue.body}', 5), status=legacy or 'pending',
+                               issue_number=number, issue_url=issue.url, fingerprint=normalize(issue.title))
+            session.add(task)
+        tasks.append(task)
+    await session.commit()
+    return [as_dict(t) for t in tasks], missing
+
+
+async def remove_issue_todos(session: AsyncSession, user_id: int, repo_id: int, numbers: list[int]):
+    """Take issues off the to-do list. Only the user's task record is tombstoned; the cached/GitHub issue is untouched."""
+    await lock_scope(session, user_id, repo_id)
+    keys = {f'issue-{n}' for n in numbers}
+    removed = []
+    for task in await stored_tasks(session, user_id, repo_id):
+        if task.key in keys:
+            task.deleted = True
+            removed.append(task.key)
+    await session.commit()
+    return removed

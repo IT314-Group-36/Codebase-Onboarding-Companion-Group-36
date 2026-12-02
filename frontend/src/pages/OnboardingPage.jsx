@@ -20,6 +20,7 @@ import {
   Sparkles,
   Timer,
   ListChecks,
+  Trash2,
 } from 'lucide-react';
 import {
   getOnboardingTasks,
@@ -28,6 +29,9 @@ import {
   addManagedTask,
   editManagedTask,
   deleteManagedTask,
+  getSyncedIssues,
+  updateIssueTodo,
+  getFileTree,
   setTaskChecklistItem,
   getRepositoryById,
   syncRepositoryIssues,
@@ -35,13 +39,15 @@ import {
 } from '../services/api';
 import LoadingState from '../components/LoadingState';
 import Button from '../components/Button';
+import FilePicker from '../components/FilePicker';
+import SyncedIssuesPanel from '../components/SyncedIssuesPanel';
 const DimensionalProgressRing = lazy(() => import('../components/3d/DimensionalProgressRing'));
 import { showToast } from '../utils/toast';
 import './OnboardingPage.css';
 
 const SYNC_POLL_MS = 2000;
 const SYNC_POLL_MAX = 45; // about 90 seconds
-const EMPTY_TASK = { title: '', description: '', difficulty: 'easy', related_files: '' };
+const EMPTY_TASK = { title: '', description: '', difficulty: 'easy', related_files: [] }; // files are optional
 const FOCUS_MAX = 1000; // longest description the server accepts for AI generation
 
 function presentTask(task) {
@@ -100,6 +106,11 @@ function OnboardingJourney({ repoId }) {
   const [repo, setRepo] = useState(null);
   const [plan, setPlan] = useState(null); // { tasks, sync, notes, fallbackUsed, eligibleIssues }
   const [tasks, setTasks] = useState([]);
+  const [issues, setIssues] = useState([]); // synced GitHub issues, kept apart from the task list
+  const [issueBusy, setIssueBusy] = useState(false);
+  const [repoFiles, setRepoFiles] = useState(null); // indexed, non-sensitive paths for the file picker (loaded on first use)
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [filesError, setFilesError] = useState(null);
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'COMPLETED'
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [expandedTaskId, setExpandedTaskId] = useState(null);
@@ -130,11 +141,13 @@ function OnboardingJourney({ repoId }) {
     let isMounted = true;
     async function loadData() {
       try {
-        const [repoRes, managed, legacyResult] = await Promise.all([
+        const [repoRes, managed, legacyResult, issueRes] = await Promise.all([
           getRepositoryById(repoId), getManagedTasks(repoId),
           getOnboardingTasks(repoId).catch(() => null),
+          getSyncedIssues(repoId).catch(() => null), // the task list still works if this fails
         ]);
         if (!isMounted) return;
+        setIssues(issueRes?.issues || []);
         if (repoRes.success) setRepo(repoRes.repository);
         setPlan({ sync: managed.sync || { status: 'never', fetched: 0 }, notes: legacyResult?.notes || [] });
         // Preserve all original issue-ranking reasons, labels and relevant files when
@@ -149,7 +162,8 @@ function OnboardingJourney({ repoId }) {
           if (!old) return current;
           return { ...current, reasons: old.reasons || [], labels: old.labels || [],
             guide: old.guide || null,
-            targetFiles: current.targetFiles.length ? current.targetFiles : old.targetFiles || [],
+            // A manual task keeps exactly the files the user picked, including none.
+            targetFiles: current.targetFiles.length || task.source === 'manual' ? current.targetFiles : old.targetFiles || [],
           };
         }));
         setLoadError(null);
@@ -164,6 +178,26 @@ function OnboardingJourney({ repoId }) {
       isMounted = false;
     };
   }, [repoId, reloadKey]);
+
+  // The picker needs the repository's files only once the form is opened.
+  const loadFiles = async () => {
+    setFilesLoading(true);
+    setFilesError(null);
+    try {
+      const res = await getFileTree(repoId);
+      if (!aliveRef.current) return;
+      setRepoFiles((res.files || []).filter((file) => !file.sensitive).map((file) => file.path));
+    } catch (err) {
+      if (aliveRef.current) setFilesError(err.message || 'Could not load the repository files.');
+    } finally {
+      if (aliveRef.current) setFilesLoading(false);
+    }
+  };
+  const openForm = (taskId, values) => {
+    setForm(values);
+    setEditing(taskId);
+    if (repoFiles === null && !filesLoading) loadFiles();
+  };
 
   // Fetch issues from GitHub in the background, then reload the plan when the sync finishes
   const handleSync = async () => {
@@ -224,7 +258,7 @@ function OnboardingJourney({ repoId }) {
     if (saving) return;
     setSaving(true);
     const values = { title: form.title.trim(), description: form.description.trim(),
-      difficulty: form.difficulty, related_files: form.related_files.split('\n').map((s) => s.trim()).filter(Boolean) };
+      difficulty: form.difficulty, related_files: form.related_files };
     try {
       if (editing === 'new') await addManagedTask(repoId, values);
       else await editManagedTask(repoId, editing, values);
@@ -236,13 +270,42 @@ function OnboardingJourney({ repoId }) {
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (task) => {
-    if (!window.confirm(`Delete "${task.title}"?`)) return;
+  // Any task can be removed. A GitHub issue task only leaves the list: the issue itself is untouched.
+  const handleRemove = async (task) => {
+    const note = task.source === 'issue'
+      ? ' The GitHub issue itself is not deleted and stays in the synced issues below.'
+      : task.source === 'generated' ? ' It will not be suggested again.' : '';
+    if (!window.confirm(`Remove "${task.title}" from your list?${note}`)) return;
     try {
       await deleteManagedTask(repoId, task.id);
+      setExpandedTaskId((id) => (id === task.id ? null : id));
       setReloadKey((key) => key + 1);
-      showToast('Task deleted', 'success');
-    } catch (err) { showToast(err.message || 'Unable to delete task', 'error'); }
+      showToast('Task removed from your list', 'success');
+    } catch (err) { showToast(err.message || 'Unable to remove task', 'error'); }
+  };
+
+  // Add / remove synced issues on the to-do list. Resolves true when the server confirmed the change.
+  const handleIssueTodo = async (numbers, action) => {
+    if (issueBusy) return false;
+    setIssueBusy(true);
+    try {
+      const res = await updateIssueTodo(repoId, numbers, action);
+      if (!aliveRef.current) return false;
+      const count = action === 'add' ? (res.tasks || []).length : (res.removed || []).length;
+      setReloadKey((key) => key + 1);
+      showToast(
+        action === 'add'
+          ? `${count} issue${count === 1 ? '' : 's'} added to your to-do list.`
+          : `${count} issue${count === 1 ? '' : 's'} removed from your to-do list. The issues themselves are untouched.`,
+        'success'
+      );
+      return true;
+    } catch (err) {
+      if (aliveRef.current) showToast(err.message || 'Could not update your to-do list.', 'error');
+      return false;
+    } finally {
+      if (aliveRef.current) setIssueBusy(false);
+    }
   };
 
   // Ask the LLM for a short guide per issue task (the plan itself works without it). Keeps the saved statuses as they are.
@@ -559,7 +622,7 @@ function OnboardingJourney({ repoId }) {
           </Button>
         </div>
         <div><strong>Add Task</strong><p>Create, edit and track your own repository tasks whenever you want.</p>
-          <Button variant="secondary" icon={<Plus size={15}/>} onClick={() => { setForm(EMPTY_TASK); setEditing('new'); }}>Add Task</Button>
+          <Button variant="secondary" icon={<Plus size={15}/>} onClick={() => openForm('new', EMPTY_TASK)}>Add Task</Button>
         </div>
       </div>
       {genOpen && <form className="cv-task-form cv-gen-form" onSubmit={handleGenerate} aria-label="Generate AI tasks">
@@ -584,7 +647,12 @@ function OnboardingJourney({ repoId }) {
         <label>Difficulty<select value={form.difficulty} onChange={(e) => setForm((v) => ({...v, difficulty: e.target.value}))}>
           <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
         </select></label>
-        <label>Related files (one repository path per line)<textarea rows={3} value={form.related_files} onChange={(e) => setForm((v) => ({...v, related_files: e.target.value}))}/></label>
+        <div className="cv-task-field">
+          <label htmlFor="cv-task-files">Related files (optional)</label>
+          <FilePicker id="cv-task-files" files={repoFiles || []} value={form.related_files} loading={filesLoading}
+            error={filesError} onRetry={loadFiles} disabled={saving}
+            onChange={(next) => setForm((v) => ({ ...v, related_files: next }))} />
+        </div>
         <div className="cv-task-form-actions">
           <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Task'}</Button>
           <Button variant="secondary" type="button" onClick={() => setEditing(null)}>Cancel</Button>
@@ -593,9 +661,10 @@ function OnboardingJourney({ repoId }) {
 
       <section className="cv-onboarding-tasks-head">
         <div>
-          <h2 className="cv-onboarding-section-title">Your tasks</h2>
+          <h2 className="cv-onboarding-section-title">All Tasks</h2>
           <p className="cv-onboarding-section-help">
-            Click the circle to move a task from Pending to In Progress to Completed. Expand it for details.
+            AI-generated, manual and GitHub issue tasks in one list. Click the circle to move a task from Pending to In
+            Progress to Completed, expand it for details, or remove any task you no longer want.
           </p>
         </div>
         <div className="cv-onboarding-sync">
@@ -617,7 +686,7 @@ function OnboardingJourney({ repoId }) {
             aria-pressed={statusFilter === 'ALL'}
             onClick={() => setStatusFilter('ALL')}
           >
-            All Tasks ({totalTasks})
+            All ({totalTasks})
           </button>
           <button
             type="button"
@@ -666,7 +735,7 @@ function OnboardingJourney({ repoId }) {
             <CircleDot size={36} />
             <h3>No tasks yet</h3>
             <p>
-              Generate repository-specific AI tasks, sync GitHub issues, or create a manual task to get started.
+              Generate repository-specific AI tasks, create a manual task, or add a synced GitHub issue to your to-do list.
             </p>
             <Button variant="primary" size="sm" onClick={handleSync} disabled={syncBusy}>
               {syncBusy ? 'Syncing issues...' : 'Sync issues'}
@@ -733,6 +802,16 @@ function OnboardingJourney({ repoId }) {
                       {task.title}
                     </h2>
                   </div>
+
+                  <button
+                    type="button"
+                    className="cv-onboarding-card__expand cv-task-remove"
+                    onClick={() => handleRemove(task)}
+                    aria-label={`Remove task: ${task.title}`}
+                    title="Remove from your list"
+                  >
+                    <Trash2 size={16} />
+                  </button>
 
                   <button
                     type="button"
@@ -853,12 +932,9 @@ function OnboardingJourney({ repoId }) {
                     )}
                     {task.source === 'manual' && (
                       <div className="cv-task-form-actions">
-                        <Button variant="secondary" size="sm" onClick={() => {
-                          setEditing(task.id);
-                          setForm({ title: task.title, description: task.description,
-                            difficulty: task.difficulty, related_files: task.targetFiles.join('\n') });
-                        }}>Edit</Button>
-                        <Button variant="secondary" size="sm" onClick={() => handleDelete(task)}>Delete</Button>
+                        <Button variant="secondary" size="sm" onClick={() => openForm(task.id, {
+                          title: task.title, description: task.description,
+                          difficulty: task.difficulty, related_files: task.targetFiles })}>Edit</Button>
                       </div>
                     )}
                     {task.url && (
@@ -873,6 +949,9 @@ function OnboardingJourney({ repoId }) {
           })
         )}
       </div>
+
+      <SyncedIssuesPanel issues={issues} busy={issueBusy}
+        onAdd={(numbers) => handleIssueTodo(numbers, 'add')} onRemove={(numbers) => handleIssueTodo(numbers, 'remove')} />
     </div>
   );
 }

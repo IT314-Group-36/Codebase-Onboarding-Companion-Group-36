@@ -296,3 +296,18 @@ async def test_non_github_url_does_not_attempt_token_resolution(sync_env, fetche
 async def test_deleted_repository_does_not_fetch(fetched_tokens, db):
     await issues.run_issue_sync(99999)
     assert fetched_tokens == []
+
+
+def test_no_labels_means_every_open_issue_is_fetched(monkeypatch):
+    from ai_pipeline import github_issues as gi
+    urls = []
+
+    def fake(url, token, timeout):
+        urls.append(url)
+        return [{"number": 1, "title": "a"}, {"number": 2, "title": "b", "pull_request": {}}]
+    monkeypatch.setattr(gi, "_get_json", fake)
+    assert [i["number"] for i in gi.fetch_issues("o", "r", None, [])] == [1]
+    assert len(urls) == 1 and "labels=" not in urls[0]
+    urls.clear()
+    gi.fetch_issues("o", "r", None, ["beginner"])
+    assert "labels=beginner" in urls[0]
