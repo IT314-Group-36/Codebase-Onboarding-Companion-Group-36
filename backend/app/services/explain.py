@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ai_pipeline.graph import module_of
 from ai_pipeline.llm import structured_chain
 from app.core.ratelimit import enforce_llm
-from app.models import Chunk, Explanation, File, Repository
+from app.models import Chunk, Explanation, File, Repository, Symbol
 from app.services.graph_service import load_graphs, resolve_symbol
 from app.services.qa import (
     FILE_EXPLAIN_PROMPT,
@@ -143,30 +143,79 @@ def enrich_modules(modules: list[dict], graph: dict) -> list[dict]:
 
 
 # ----------------------------------------------------------------------------- source text from stored chunks
-def assemble_source(rows, lo: int | None, hi: int | None, limit: int) -> str:
-    """Stitch stored chunks back into source text: overlapping windows are de-duplicated, gaps marked, size capped."""
-    out, last, size = [], 0, 0
+def assemble_source(rows, lo: int | None, hi: int | None, limit: int, symbols: list[dict] | None = None) -> str:
+    """Stitch chunks, then use a symbol skeleton and bounded bodies for oversized files."""
+    lines, last = {}, 0
     for start, _end, content in rows:
         for n, line in enumerate(content.split("\n"), start):
             if n <= last or (lo is not None and n < lo) or (hi is not None and n > hi):
                 continue
-            if last and n > last + 1:
-                out.append("...")
-            out.append(line)
-            last, size = n, size + len(line) + 1
-            if size > limit:
-                out.append("... (truncated)")
-                return "\n".join(out)
-    return "\n".join(out)
+            lines[n] = line
+            last = n
+    stitched, previous_line = [], None
+    for line_no, line in lines.items():
+        if previous_line is not None and line_no > previous_line + 1:
+            stitched.append("...")
+        stitched.append(line)
+        previous_line = line_no
+    full = "\n".join(stitched)
+    if len(full) <= limit:
+        return full
+
+    ordered_symbols = sorted(symbols or [], key=lambda item: (item["start_line"], item["uid"]))
+    if not ordered_symbols:
+        marker = "... (truncated)"
+        if limit <= len(marker):
+            return marker[:limit]
+        return full[:limit - len(marker)].rstrip() + marker
+
+    skeleton = ["Declared AST symbols (signatures retained; function bodies are selectively excerpted):"]
+    for symbol in ordered_symbols:
+        skeleton.append(
+            f"- {symbol['signature']}  [{symbol['kind']} {symbol['qualname']}, lines "
+            f"{symbol['start_line']}-{symbol['end_line']}]"
+        )
+
+    # Allocate body context in source order, but reserve a turn for every symbol before
+    # adding a second line to any one symbol. Late declarations therefore remain visible.
+    body_lines = []
+    for body_depth in range(1, 4):
+        for symbol in ordered_symbols:
+            line_no = symbol["start_line"] + body_depth
+            if line_no <= symbol["end_line"] and line_no in lines:
+                body_lines.append(f"L{line_no}: {lines[line_no]}")
+
+    prefix = "\n".join(skeleton)
+    if len(prefix) > limit:
+        # Preserve the full declaration list even when signatures themselves consume
+        # the budget; shorten signature detail evenly before dropping any symbol.
+        header = "AST symbols (compact signatures):"
+        room = max(1, limit - len(header) - len(ordered_symbols))
+        per_symbol = max(1, room // max(1, len(ordered_symbols)))
+        compact = [header]
+        for symbol in ordered_symbols:
+            declaration = f"{symbol['qualname']}: {symbol['signature']}"
+            compact.append(declaration[:per_symbol])
+        return "\n".join(compact)[:limit]
+    budget = max(0, limit - len(prefix) - 32)
+    selected, used = [], 0
+    for body_line in body_lines:
+        if used + len(body_line) + 1 > budget:
+            continue
+        selected.append(body_line)
+        used += len(body_line) + 1
+    if selected:
+        prefix += "\n\nSelected source body lines:\n" + "\n".join(selected)
+    return prefix
 
 
 async def load_source(session: AsyncSession, repo_id: int, path: str, lo: int | None = None, hi: int | None = None,
-                      limit: int = CODE_CHARS_FILE) -> str:
+                      limit: int = CODE_CHARS_FILE, symbols: list[dict] | None = None) -> str:
     stmt = (select(Chunk.start_line, Chunk.end_line, Chunk.content)
             .where(Chunk.repo_id == repo_id, Chunk.file_path == path).order_by(Chunk.start_line))
     if lo is not None and hi is not None:
         stmt = stmt.where(Chunk.end_line >= lo, Chunk.start_line <= hi)
-    return assemble_source((await session.execute(stmt)).all(), lo, hi, limit)
+    return assemble_source((await session.execute(stmt)).all(), lo, hi, limit, symbols)
 
 
 # ----------------------------------------------------------------------------- cache
@@ -204,8 +253,12 @@ def _relationships_text(kind: str, rel: dict, sentence: str) -> str:
     return "\n".join(lines)
 
 
-async def _generate_file(llm, repo, path, rel, sentence, code) -> tuple[dict, list[str]]:
-    symbols = "\n".join(f"- {s['qualname']} ({s['kind']}, lines {s['start_line']}-{s['end_line']})" for s in rel["symbols"][:60]) or "(none parsed)"
+async def _generate_file(llm, repo, path, rel, sentence, code, file_symbols=None) -> tuple[dict, list[str]]:
+    symbol_records = file_symbols if file_symbols is not None else rel["symbols"]
+    symbols = "\n".join(
+        f"- {s['signature']} ({s['qualname']}, {s['kind']}, lines {s['start_line']}-{s['end_line']})"
+        for s in symbol_records
+    ) or "(none parsed)"
     mod = module_for(repo, path)
     try:
         raw = await structured_chain(FILE_EXPLAIN_PROMPT, llm, FileExplanation).ainvoke({
@@ -215,7 +268,7 @@ async def _generate_file(llm, repo, path, rel, sentence, code) -> tuple[dict, li
     except Exception as e:  # noqa: BLE001
         raise LLMCallError(str(e)) from e
     by_name = {}
-    for s in rel["symbols"]:
+    for s in symbol_records:
         by_name.setdefault(s["qualname"], s)
         by_name.setdefault(s["uid"].split("::")[-1].split(".")[-1], s)
     notes, seen, dropped = [], set(), 0
@@ -279,8 +332,19 @@ async def explain_target(session: AsyncSession, repo: Repository, llm, *, user_i
     if sensitive:
         warnings.append("Contents of sensitive files are never read, so only relationships are shown.")
     else:
+        file_symbols = None
+        if kind == "file":
+            file_symbols = [
+                {"uid": s.uid, "name": s.name, "qualname": s.qualname, "kind": s.kind,
+                 "start_line": s.start_line, "end_line": s.end_line, "signature": s.signature or s.name}
+                for s in (await session.execute(
+                    select(Symbol).where(Symbol.repo_id == repo.id, Symbol.file_path == file)
+                    .order_by(Symbol.start_line, Symbol.uid)
+                )).scalars()
+            ]
         code = await load_source(session, repo.id, file or sym.file_path, lo, hi,
-                                 CODE_CHARS_FILE if kind == "file" else CODE_CHARS_SYMBOL)
+                                 CODE_CHARS_FILE if kind == "file" else CODE_CHARS_SYMBOL,
+                                 file_symbols)
         cached = None if refresh else await _cache_get(session, repo, kind, target)
         if cached is not None:
             explanation, source = cached, "cache"
@@ -291,7 +355,7 @@ async def explain_target(session: AsyncSession, repo: Repository, llm, *, user_i
         else:
             enforce_llm(user_id)  # Cache miss or forced refresh: no provider call before this check.
             if kind == "file":
-                explanation, w = await _generate_file(llm, repo, file, rel, sentence, code)
+                explanation, w = await _generate_file(llm, repo, file, rel, sentence, code, file_symbols)
                 warnings += w
             else:
                 explanation = await _generate_symbol(llm, repo, sym, rel, sentence, code)

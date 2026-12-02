@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import json
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
@@ -78,6 +79,29 @@ from app.services.retrieval import (
 router = APIRouter(prefix="/repos", tags=["repos"])
 
 MAX_SOURCE_BYTES = 500_000       # largest file the browser source viewer will show
+_SOURCE_LINE_RANGE = re.compile(r":(?P<start>\d+)(?:-(?P<end>\d+))?")
+
+
+def citations_referenced_in_answer(answer: str, docs) -> list[dict]:
+    """Return only source ranges explicitly referenced by the generated answer."""
+    available = {}
+    for doc in docs:
+        meta = doc.metadata
+        available.setdefault(meta["file_path"], []).append((meta["start_line"], meta["end_line"]))
+    seen = set()
+    matches = []
+    for path, ranges in available.items():
+        pattern = re.compile(rf"(?<![\w./-]){re.escape(path)}(?P<line_range>:\d+(?:-\d+)?)")
+        for match in pattern.finditer(answer):
+            line_range = _SOURCE_LINE_RANGE.fullmatch(match.group("line_range"))
+            start = int(line_range.group("start"))
+            end = int(line_range.group("end") or start)
+            if start <= end and any(lo <= start and end <= hi for lo, hi in ranges):
+                key = (path, start, end)
+                if key not in seen:
+                    matches.append((match.start(), {"path": path, "start_line": start, "end_line": end}))
+                    seen.add(key)
+    return [citation for _, citation in sorted(matches)]
 
 
 def _completed_turns(rows: list[ConversationMessage]) -> list[ConversationMessage]:
@@ -255,11 +279,15 @@ async def ask_stream(
                 }) + "\n\n"
                 return
 
-            docs = await PgHybridRetriever(
+            retriever = PgHybridRetriever(
                 repo_id=repo.id,
                 embeddings=embedder,
                 k=8,
-            ).ainvoke(body.question)
+            )
+            docs = await retriever.ainvoke(body.question)
+
+            for warning in retriever.last_warnings:
+                yield "data: " + json.dumps({"type": "warning", "message": warning}) + "\n\n"
 
             if not docs:
                 answer_text = bounded_text("No indexed code matched this question.", cfg.max_message_content_bytes)
@@ -293,6 +321,8 @@ async def ask_stream(
                 f"{d.page_content}"
                 for i, d in enumerate(docs, 1)
             )
+
+            excerpts += "\n\nWhen referring to source, cite only evidence you used as `path:START-END` (for example `shop/payments.py:12-18`)."
 
             if call_graph_lines:
                 excerpts = (
@@ -335,15 +365,6 @@ async def ask_stream(
                 )
             )
 
-            citations = bounded_citations([
-                {
-                    "path": d.metadata["file_path"],
-                    "start_line": d.metadata["start_line"],
-                    "end_line": d.metadata["end_line"],
-                }
-                for d in docs
-            ])
-            assistant_message.citations = citations
             sources = [
                 {
                     k: d.metadata[k]
@@ -357,14 +378,6 @@ async def ask_stream(
                 }
                 for d in docs
             ]
-
-            yield "data: " + json.dumps({
-                "type": "sources",
-                "citations": citations,
-                "sources": sources,
-            }) + "\n\n"
-
-
 
             answer_bytes = 0
             async with asyncio.timeout(cfg.conversation_stream_timeout_seconds):
@@ -397,10 +410,20 @@ async def ask_stream(
                     "The model returned an empty response. Please try again."
                 )
 
+            citations = citations_referenced_in_answer(answer_text, docs)
+            citations = bounded_citations(citations)
+            cited_paths = {citation["path"] for citation in citations}
+            sources = [source for source in sources if source["file_path"] in cited_paths]
             assistant_message.content = answer_text
             assistant_message.status = "completed"
             assistant_message.citations = citations
             await session.commit()
+
+            yield "data: " + json.dumps({
+                "type": "sources",
+                "citations": citations,
+                "sources": sources,
+            }) + "\n\n"
 
             yield "data: {\"type\":\"done\"}\n\n"
 
@@ -586,8 +609,9 @@ async def search_symbols(q: str = Query(min_length=1), limit: int = Query(20, le
 async def search_code(body: SearchIn, repo: Repository = Depends(get_ready_user_repo), embedder=Depends(get_embedder_dep),
                       _user: User = Depends(limit_read)):
     """Retrieval only (no LLM): hybrid vector + keyword search over code chunks."""
-    docs = await PgHybridRetriever(repo_id=repo.id, embeddings=embedder, k=body.k).ainvoke(body.query)
-    return {"hits": [doc_to_hit(d) for d in docs]}
+    retriever = PgHybridRetriever(repo_id=repo.id, embeddings=embedder, k=body.k)
+    docs = await retriever.ainvoke(body.query)
+    return {"hits": [doc_to_hit(d) for d in docs], "warnings": retriever.last_warnings}
 
 
 @router.post("/{repo_id}/ask")

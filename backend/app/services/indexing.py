@@ -161,6 +161,20 @@ async def _save(
                                 for pf in a.parsed.values() for sym in pf.symbols])
         edges = [{"repo_id": repo_id, "kind": "imports", "src": x, "dst": y} for x, y in a.file_graph.edges]
         edges += [{"repo_id": repo_id, "kind": "calls", "src": x, "dst": y} for x, y in a.symbol_graph.edges]
+        all_symbols = [sym for parsed_file in a.parsed.values() for sym in parsed_file.symbols]
+        for parsed_file in a.parsed.values():
+            for dynamic_call in parsed_file.dynamic_calls:
+                caller_uid = dynamic_call["caller_uid"]
+                if not caller_uid:
+                    continue
+                target = dynamic_call["target"]
+                matching_targets = [sym for sym in all_symbols if target and target in (sym.name, sym.qualname)]
+                if matching_targets:
+                    edges.extend({"repo_id": repo_id, "kind": "dynamic", "src": sym.uid, "dst": caller_uid}
+                                 for sym in matching_targets)
+                else:
+                    # A self-edge records a dynamic call site whose runtime target is unknown.
+                    edges.append({"repo_id": repo_id, "kind": "dynamic", "src": caller_uid, "dst": caller_uid})
         await _bulk(s, Edge, edges)
         await _bulk(s, Chunk, [{"repo_id": repo_id, "file_path": c.metadata["file_path"], "symbol_uid": c.metadata["symbol_uid"],
                                 "start_line": c.metadata["start_line"], "end_line": c.metadata["end_line"],

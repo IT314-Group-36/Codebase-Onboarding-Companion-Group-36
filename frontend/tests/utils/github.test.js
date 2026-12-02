@@ -1,3 +1,4 @@
+
 /**
  * White-box tests for utils/github.js
  *
@@ -9,14 +10,12 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { parseGitHubUrl, isValidBranch } from '../../src/utils/github';
+import { getGitHubUrlError, parseGitHubUrl, isValidBranch } from '../../src/utils/github';
 
 // ============================================================================
 // parseGitHubUrl — Branch & Path Coverage
 // ============================================================================
 describe('parseGitHubUrl', () => {
-  // ---- Happy path: valid URLs ----
-
   it('parses a standard GitHub URL', () => {
     const result = parseGitHubUrl('https://github.com/owner/repo');
     expect(result).toEqual({
@@ -60,8 +59,6 @@ describe('parseGitHubUrl', () => {
     expect(result).not.toBeNull();
     expect(result.url).toBe('https://github.com/owner/repo');
   });
-
-  // ---- Rejection paths: input → null ----
 
   it('returns null for null input', () => {
     expect(parseGitHubUrl(null)).toBeNull();
@@ -108,12 +105,44 @@ describe('parseGitHubUrl', () => {
   });
 });
 
+describe('getGitHubUrlError', () => {
+  it('diagnoses SSH URLs with an HTTPS alternative', () => {
+    expect(getGitHubUrlError('git@github.com:owner/repo.git')).toMatch(/SSH.*HTTPS/i);
+    expect(getGitHubUrlError('ssh://git@github.com/owner/repo')).toMatch(/SSH.*HTTPS/i);
+  });
+
+  it('diagnoses insecure HTTP GitHub URLs', () => {
+    expect(getGitHubUrlError('http://github.com/owner/repo')).toMatch(/Insecure HTTP/i);
+  });
+
+  it('diagnoses branch and file deep links', () => {
+    expect(getGitHubUrlError('https://github.com/owner/repo/tree/main')).toMatch(/Branch and file links/i);
+    expect(getGitHubUrlError('https://github.com/owner/repo/blob/main/src/index.js')).toMatch(/Branch and file links/i);
+  });
+
+  it('allows supported HTTPS repository URLs through the parser', () => {
+    expect(parseGitHubUrl('https://github.com/owner/repo')).toMatchObject({ fullName: 'owner/repo' });
+  });
+
+  // Added tests for missing coverage
+  it('handles empty and whitespace-only input', () => {
+    expect(getGitHubUrlError('')).toBe('Enter a GitHub repository URL.');
+    expect(getGitHubUrlError(null)).toBe('Enter a GitHub repository URL.');
+    expect(getGitHubUrlError('   ')).toBe('Enter a GitHub repository URL.');
+  });
+
+  it('returns generic guidance for unsupported URLs', () => {
+    expect(getGitHubUrlError('https://gitlab.com/owner/repo'))
+      .toBe('Use the form https://github.com/owner/repository.');
+    expect(getGitHubUrlError('https://github.com/owner'))
+      .toBe('Use the form https://github.com/owner/repository.');
+  });
+});
+
 // ============================================================================
 // isValidBranch — Branch & Condition Coverage
 // ============================================================================
 describe('isValidBranch', () => {
-  // ---- True paths ----
-
   it('returns true for empty string (use default branch)', () => {
     expect(isValidBranch('')).toBe(true);
   });
@@ -141,8 +170,6 @@ describe('isValidBranch', () => {
   it('trims whitespace and treats blank as empty', () => {
     expect(isValidBranch('   ')).toBe(true);
   });
-
-  // ---- False paths ----
 
   it('returns false for double-dot traversal (a..b)', () => {
     expect(isValidBranch('a..b')).toBe(false);

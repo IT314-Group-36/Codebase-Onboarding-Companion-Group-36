@@ -61,10 +61,12 @@ test('Q&A follows streamed answers without interrupting readers and preserves Un
   await scrollFeedTo('bottom');
   const tail = `${'entry point '.repeat(100)}End of entry-point explanation.`;
   const fullAnswer = opening + body + continuation + tail;
+  expect(fullAnswer.length).toBeGreaterThan(4000);
   await page.evaluate(({ tail, citation }) => window.guiStream.send([
     { type: 'token', text: tail }, { type: 'sources', citations: [citation] }, { type: 'done' },
   ], true), { tail, citation });
   await expect(page.getByText(fullAnswer, { exact: true })).toBeVisible();
+  expect(await feed.innerText()).toContain(fullAnswer);
   await expect(page.getByText('Generating answer…')).toBeHidden();
   await expect.poll(() => feed.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
 
@@ -169,6 +171,22 @@ test('Code Search is available without AI, distinguishes empty results from erro
   expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: /src\/app\.js lines 2-3/ }).click();
   await expect(page.locator('#cv-source-line-2')).toHaveClass(/--citation/);
+});
+
+test('Code Search explains when results use the PostgreSQL full-text fallback', async ({ page }) => {
+  await mockApi(page, {
+    'POST /api/repos/1/ask/stream': (route) => fail(route, 503, 'LLM is not configured'),
+    'POST /api/repos/1/search': (route) => route.fulfill({ json: {
+      hits: [{ file_path: citation.path, start_line: 2, end_line: 3, content: 'const greeting = "hello";' }],
+      warnings: ['Semantic embeddings are unavailable; results use PostgreSQL full-text search.'],
+    } }),
+  });
+  await page.goto('/qa/1');
+  await ask(page, 'Where is the greeting?');
+  await page.getByRole('button', { name: 'Switch to Code Search' }).click();
+  await page.getByPlaceholder(/Search across all indexed code/).fill('greeting');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByText(/results use PostgreSQL full-text search/)).toBeVisible();
 });
 
 test('New chat preserves earlier chats and delete requires explicit confirmation', async ({ page }) => {

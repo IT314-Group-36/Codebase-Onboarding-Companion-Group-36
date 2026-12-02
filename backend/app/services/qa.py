@@ -44,19 +44,23 @@ IMPACT_PROMPT = ChatPromptTemplate.from_messages([
 
 NL_IMPACT_PROMPT = ChatPromptTemplate.from_messages([
     ("system", BASE_SYSTEM + " The impact facts below were computed from the repository's import and call graphs and are "
-                             "reliable. Answer ONLY from them: never add callers, files or tests that are not listed. "
+                             "reliable only for statically detected relationships. Answer ONLY from them: never add callers, files or tests that are not listed. "
                              "Start with a direct answer to the question, then explain why the main items are affected, "
-                             "in plain English for someone new to the codebase. The analysis is static, so say so when it matters."),
+                             "in plain English for someone new to the codebase. Explicitly explain that static analysis misses dynamic dispatch, reflection, string-based imports, event emitters, and third-party callers. "
+                             "If zero static callers are listed, do not say the change is unlikely to break anything or imply it is safe. State that the caller set may be incomplete and recommend manual review of dynamic call sites before refactoring."),
     ("human", "Developer's question: {question}\n\nAnalysed target: {target}\n\nImpact facts:\n{facts}\n\n"
+              "AST dynamic-dispatch evidence and naming caveats:\n{dynamic_evidence}\n\n"
               "Answer the question and list what to check before making the change."),
 ])
 
 
 async def answer_question(llm, embedder, repo_id: int, question: str, k: int = 8) -> dict:
     """retriever -> prompt -> chat model (structured output) -> validated citations."""
-    docs = await PgHybridRetriever(repo_id=repo_id, embeddings=embedder, k=k).ainvoke(question)
+    retriever = PgHybridRetriever(repo_id=repo_id, embeddings=embedder, k=k)
+    docs = await retriever.ainvoke(question)
+    warnings = retriever.last_warnings
     if not docs:
-        return {"answer": "No indexed code matched this question.", "citations": [], "sources": []}
+        return {"answer": "No indexed code matched this question.", "citations": [], "sources": [], "warnings": warnings}
     excerpts = "\n\n".join(
         f"[{i}] {d.metadata['file_path']} lines {d.metadata['start_line']}-{d.metadata['end_line']}\n{d.page_content}"
         for i, d in enumerate(docs, 1))
@@ -73,7 +77,7 @@ async def answer_question(llm, embedder, repo_id: int, question: str, k: int = 8
                  and c.end_line <= d.metadata["end_line"]
                  for d in docs)]
     sources = [{k_: d.metadata[k_] for k_ in ("file_path", "symbol_uid", "start_line", "end_line", "score")} for d in docs]
-    return {"answer": ans.answer, "citations": valid, "sources": sources}
+    return {"answer": ans.answer, "citations": valid, "sources": sources, "warnings": warnings}
 
 
 async def explain_impact(llm, target: str, impact: dict) -> str:
@@ -117,7 +121,8 @@ FILE_EXPLAIN_PROMPT = ChatPromptTemplate.from_messages([
     ("system", BASE_SYSTEM + _EXPLAIN_RULES),
     ("human", "Project: {project}\nModule this file belongs to: {module}\n\nFile: {path}\n\n"
               "Relationship facts (computed from the import and call graphs, reliable):\n{relationships}\n\n"
-              "Functions and classes defined in this file:\n{symbols}\n\nCode (may be truncated):\n{code}\n\n"
+              "All AST-declared functions and classes in this file, including their signatures and line ranges:\n{symbols}\n\n"
+              "For large files, the code is a signature-preserving skeleton with selected body lines, not evidence that later declarations do not exist. Explain late-declared symbols from their signatures and the supplied body excerpts; identify any details their excerpts do not establish.\n\nCode context:\n{code}\n\n"
               "Explain this file."),
 ])
 

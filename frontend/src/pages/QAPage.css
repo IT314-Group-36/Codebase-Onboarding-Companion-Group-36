@@ -13,6 +13,16 @@
   overflow: hidden;
 }
 
+.cv-qa-retrieval-warning {
+  margin: 0.5rem 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--status-warning-border);
+  border-radius: var(--radius-sm);
+  color: var(--status-warning);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
 /* Header */
 .cv-qa-header {
   display: flex;

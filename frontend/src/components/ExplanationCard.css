@@ -166,6 +166,28 @@
   color: var(--status-warning);
 }
 
+.cv-expl__notice,
+.cv-expl__retry {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.cv-expl__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 9px;
+  background: var(--accent-blue-subtle);
+  border-radius: var(--radius-xs);
+}
+
+.cv-expl__notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+
 .cv-expl__warn svg {
   flex-shrink: 0;
   margin-top: 2px;
