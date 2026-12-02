@@ -30,8 +30,12 @@ No `LLM_API_KEY`? Everything still works except general `/ask` questions and `/i
 relationships ("uses X, used by Y"); only the prose is left out. The module map falls back
 to a deterministic one built from the import graph, and the repo summary is skipped (with a warning in the response).
 
-Tests (real Postgres + pgvector needed, they skip otherwise): `cd backend && uv run pytest`
-(point `DATABASE_URL` at a scratch database; the suite runs the Alembic migration up and down).
+Run `cd backend && uv run pytest` for the backend suite. Pytest prints a terminal coverage table
+for `app/` and `ai_pipeline/`, with statement and branch counts and missed lines. Pass `--no-cov`
+to run without coverage.
+
+Integration tests need Postgres with pgvector and skip if it is unavailable. Point `DATABASE_URL`
+at a scratch database; the suite runs the Alembic migration up and down.
 
 ## API
 
