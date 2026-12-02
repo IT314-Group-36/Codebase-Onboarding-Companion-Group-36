@@ -310,7 +310,7 @@ function FeatureExplorer({ repoId }) {
             walkthroughs={savedList}
             activeId={activeWalkthrough?.id}
             onSelect={handleSelectSaved}
-            onDelete={handleDeleteSaved}
+            onDelete={setDeleteTarget}
             hasMore={Boolean(beforeId)}
             loadingMore={loadingMore}
             onLoadMore={handleLoadMore}

@@ -33,47 +33,38 @@ export default function StepFlow({
               className={`fe-step-card ${isSelected ? 'fe-step-card--active' : ''} ${
                 step.completed ? 'fe-step-card--completed' : ''
               }`}
-              onClick={() => onSelectStep(step.step_id)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectStep(step.step_id);
-                }
-              }}
             >
-              <div className="fe-step-card__header">
-                <span className="fe-step-card__order">Step {step.order}</span>
-                <span className={`fe-badge fe-badge--${step.component_type}`}>{compLabel}</span>
-                <button
-                  type="button"
-                  className="fe-step-card__check"
-                  aria-label={step.completed ? 'Mark step incomplete' : 'Mark step complete'}
-                  disabled={updating}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleStep(step.step_id, !step.completed);
-                  }}
-                >
-                  {step.completed ? (
-                    <CheckCircle2 size={18} className="fe-check-icon fe-check-icon--done" />
-                  ) : (
-                    <Circle size={18} className="fe-check-icon" />
-                  )}
-                </button>
-              </div>
-
-              <h3 className="fe-step-card__title">{step.title}</h3>
-
-              <div className="fe-step-card__meta">
-                <code className="fe-step-card__file">
-                  {step.file_path}:{step.start_line}–{step.end_line}
-                </code>
-                {step.symbol_name && (
-                  <span className="fe-step-card__symbol">{step.symbol_name}</span>
+              <button
+                type="button"
+                className="fe-step-card__select"
+                aria-current={isSelected || undefined}
+                onClick={() => onSelectStep(step.step_id)}
+              >
+                <span className="fe-step-card__header">
+                  <span className="fe-step-card__order">Step {step.order}</span>
+                  <span className={`fe-badge fe-badge--${step.component_type}`}>{compLabel}</span>
+                </span>
+                <span className="fe-step-card__title">{step.title}</span>
+                <span className="fe-step-card__meta">
+                  <code className="fe-step-card__file">
+                    {step.file_path}:{step.start_line}–{step.end_line}
+                  </code>
+                  {step.symbol_name && <span className="fe-step-card__symbol">{step.symbol_name}</span>}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="fe-step-card__check"
+                aria-label={step.completed ? `Mark step ${step.order} incomplete` : `Mark step ${step.order} complete`}
+                disabled={updating}
+                onClick={() => onToggleStep(step.step_id, !step.completed)}
+              >
+                {step.completed ? (
+                  <CheckCircle2 size={18} className="fe-check-icon fe-check-icon--done" />
+                ) : (
+                  <Circle size={18} className="fe-check-icon" />
                 )}
-              </div>
+              </button>
             </div>
 
             {!isLast && (

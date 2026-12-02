@@ -55,13 +55,13 @@ test('generates a walkthrough, saves progress, and confirms deletion', async ({ 
   await page.getByRole('button', { name: 'Generate Walkthrough' }).click();
   await expect(page.getByRole('heading', { name: 'App startup', exact: true })).toBeVisible();
   await expect(page.getByText('Verified relationship')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mark Completed', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark step 1 complete', exact: true }).press('Enter');
   await expect(page.getByText('1 / 1 completed')).toBeVisible();
 
   await page.reload();
   await expect(page.getByText('1 / 1 completed')).toBeVisible();
-  const deleteButton = page.getByRole('button', { name: 'Delete walkthrough App startup' });
-  await deleteButton.click();
+  const deleteButton = page.getByRole('button', { name: 'Delete walkthrough App startup', exact: true });
+  await deleteButton.press('Enter');
   const dialog = page.getByRole('alertdialog', { name: 'Delete this walkthrough?' });
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
