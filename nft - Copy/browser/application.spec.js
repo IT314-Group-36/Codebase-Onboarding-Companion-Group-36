@@ -62,6 +62,10 @@ test('Q&A automatically retries a disconnected request and receives a real impac
   await page.goto(`/qa/${small}`);
   const query = 'What would break if I change component_0000?';
   const streamPath = `/api/repos/${small}/ask/stream`;
+  const conversation = page.getByRole('log', { name: 'Conversation' });
+  // The browsers share the seeded account, so give each trial a fresh chat.
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await expect(conversation.getByText(query, { exact: true })).toHaveCount(0);
   await page.route(`**${streamPath}`, (route) => route.abort('internetdisconnected'), { times: 1 });
   await page.getByRole('textbox', { name: 'Ask a question about this codebase' }).fill(query);
   const [failed, response] = await Promise.all([
@@ -75,8 +79,8 @@ test('Q&A automatically retries a disconnected request and receives a real impac
   const body = await response.text();
   expect(body).toMatch(/"type":\s*"result"/);
   expect(body).toMatch(/"type":\s*"done"/);
-  await expect(page.getByRole('log', { name: 'Conversation' })).toContainText('likely to affect');
-  await expect(page.getByText(query, { exact: true })).toHaveCount(1);
+  await expect(conversation).toContainText('likely to affect');
+  await expect(conversation.getByText(query, { exact: true })).toHaveCount(1);
 });
 
 for (const [screen, path, ready] of [
