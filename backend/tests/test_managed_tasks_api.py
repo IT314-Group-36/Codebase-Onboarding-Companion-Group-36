@@ -102,9 +102,8 @@ async def test_manual_task_crud_and_permissions(client, git_repo):
     assert (await client.patch(f"/repos/{rid}/tasks/{key}", json={"status": "bogus"})).status_code == 422
     assert (await client.patch(f"/repos/{rid}/tasks/nope", json={"status": "completed"})).status_code == 404
 
-    other = base[0]["key"]                                    # not manual: only the status can change
+    other = base[0]["key"]                                    # not manual: only the status can change, but it can be removed
     assert (await client.patch(f"/repos/{rid}/tasks/{other}", json={"title": "Renamed by the user"})).status_code == 403
-    assert (await client.delete(f"/repos/{rid}/tasks/{other}")).status_code == 403
     assert (await client.patch(f"/repos/{rid}/tasks/{other}", json={"status": "completed"})).json()["status"] == "completed"
 
     assert (await client.delete(f"/repos/{rid}/tasks/{key}")).status_code == 204
@@ -112,6 +111,22 @@ async def test_manual_task_crud_and_permissions(client, git_repo):
     # the deleted title stays a tombstone: it cannot be re-added
     assert (await client.post(f"/repos/{rid}/tasks", json={"title": "Document the refund workflow end to end", "description": "again"})).status_code == 409
     assert (await client.delete(f"/repos/{rid}/tasks/{key}")).status_code == 404
+
+    # any other task can be removed too (AI / orientation here) and stays removed after a reload
+    assert (await client.delete(f"/repos/{rid}/tasks/{other}")).status_code == 204
+    assert other not in [t["key"] for t in await tasks(client, rid)]
+
+
+async def test_manual_task_files_are_optional(client, git_repo):
+    rid = await index(client, git_repo)
+    r = await client.post(f"/repos/{rid}/tasks", json={"title": "Sketch the release checklist", "description": "No code involved"})
+    assert r.status_code == 201 and r.json()["related_files"] == []
+    r = await client.post(f"/repos/{rid}/tasks", json={"title": "Review payments and api together", "description": "Two files",
+                                                       "related_files": ["shop/payments.py", "shop/api.py"]})
+    assert r.status_code == 201 and [f["path"] for f in r.json()["related_files"]] == ["shop/payments.py", "shop/api.py"]
+    key = r.json()["key"]
+    cleared = await client.patch(f"/repos/{rid}/tasks/{key}", json={"related_files": []})   # files can be removed again
+    assert cleared.status_code == 200 and cleared.json()["related_files"] == []
 
 
 async def test_status_survives_a_reload(client, git_repo):
@@ -297,3 +312,99 @@ async def test_other_users_cannot_see_or_change_tasks(client, git_repo, make_use
         assert (await other.get(f"/repos/{rid}/tasks")).status_code == 404
         assert (await other.patch(f"/repos/{rid}/tasks/{task['key']}/checklist/0", json={"done": True})).status_code == 404
         assert (await other.post(f"/repos/{rid}/tasks/generate", json={})).status_code == 404
+
+
+# ---------- synced GitHub issues: separate list, add to / remove from the to-do list ----------
+
+async def seed_issue(repo_id, number, title, labels=("good first issue",), assignees=0):
+    from datetime import datetime, timezone
+
+    from app.models import Issue
+    async with SessionLocal() as s:
+        s.add(Issue(repo_id=repo_id, number=number, title=title, labels=list(labels), url=f"https://github.com/x/y/issues/{number}",
+                    body="Please update shop/payments.py so refunds are documented.", comments=1, assignees=assignees,
+                    locked=False, gh_updated_at=datetime.now(timezone.utc)))
+        await s.commit()
+
+
+async def issues(client, rid):
+    r = await client.get(f"/repos/{rid}/issues")
+    assert r.status_code == 200, r.text
+    return {i["number"]: i for i in r.json()["issues"]}
+
+
+async def issue_todo(client, rid, numbers, action):
+    return await client.post(f"/repos/{rid}/issues/todo", json={"numbers": numbers, "action": action})
+
+
+async def test_synced_issues_are_listed_separately_and_not_auto_added(client, git_repo):
+    rid = await index(client, git_repo)
+    await seed_issue(rid, 11, "Document the refund flow in the readme")
+    await seed_issue(rid, 12, "Handle declined cards", labels=("bug",))
+    listed = await issues(client, rid)
+    assert set(listed) == {11, 12} and not listed[11]["in_todo"] and not listed[12]["in_todo"]
+    assert listed[11]["beginner_friendly"] and not listed[12]["beginner_friendly"]
+    assert not [t for t in await tasks(client, rid) if t["source"] == "issue"]      # merely syncing never fills the list
+
+
+async def test_issues_can_be_added_and_removed_without_touching_the_original_issue(client, git_repo):
+    from sqlalchemy import func
+
+    from app.models import Issue
+    rid = await index(client, git_repo)
+    await seed_issue(rid, 11, "Document the refund flow in the readme")
+    await seed_issue(rid, 12, "Handle declined cards", labels=("bug",))
+
+    r = await issue_todo(client, rid, [11, 12, 99], "add")
+    assert r.status_code == 200 and r.json()["missing"] == [99]
+    assert sorted(t["key"] for t in r.json()["tasks"]) == ["issue-11", "issue-12"]
+    in_list = {t["key"]: t for t in await tasks(client, rid) if t["source"] == "issue"}
+    assert set(in_list) == {"issue-11", "issue-12"} and in_list["issue-11"]["url"].endswith("/11")
+    assert (await issues(client, rid))[11]["in_todo"] and (await issues(client, rid))[11]["task_key"] == "issue-11"
+    assert (await issue_todo(client, rid, [11], "add")).status_code == 200                # adding twice is harmless
+    assert len([t for t in await tasks(client, rid) if t["key"] == "issue-11"]) == 1
+
+    await client.patch(f"/repos/{rid}/tasks/issue-11", json={"status": "in-progress"})
+    assert (await issue_todo(client, rid, [11], "remove")).json() == {"removed": ["issue-11"]}
+    assert "issue-11" not in [t["key"] for t in await tasks(client, rid)]
+    async with SessionLocal() as s:                                                        # the issue itself is still there
+        assert await s.scalar(select(func.count()).select_from(Issue).where(Issue.repo_id == rid)) == 2
+    listed = await issues(client, rid)
+    assert set(listed) == {11, 12} and not listed[11]["in_todo"] and listed[12]["in_todo"]
+
+    assert (await issue_todo(client, rid, [11], "add")).status_code == 200                # back again with its saved progress
+    assert {t["key"]: t["status"] for t in await tasks(client, rid)}["issue-11"] == "in-progress"
+
+
+async def test_an_issue_task_can_be_removed_with_the_task_delete_and_added_back(client, git_repo):
+    rid = await index(client, git_repo)
+    await seed_issue(rid, 11, "Document the refund flow in the readme")
+    await issue_todo(client, rid, [11], "add")
+    assert (await client.delete(f"/repos/{rid}/tasks/issue-11")).status_code == 204
+    assert (await issues(client, rid))[11]["in_todo"] is False
+    assert (await issue_todo(client, rid, [11], "add")).status_code == 200
+    assert "issue-11" in [t["key"] for t in await tasks(client, rid)]
+
+
+async def test_a_removed_issue_does_not_block_a_manual_task_with_a_similar_title(client, git_repo):
+    rid = await index(client, git_repo)
+    await seed_issue(rid, 11, "Document the refund flow in the readme")
+    await issue_todo(client, rid, [11], "add")
+    await issue_todo(client, rid, [11], "remove")
+    r = await client.post(f"/repos/{rid}/tasks", json={"title": "Document the refund flow in the readme", "description": "mine"})
+    assert r.status_code == 201
+
+
+async def test_issue_todo_validation_and_ownership(client, git_repo, make_user):
+    rid = await index(client, git_repo)
+    await seed_issue(rid, 11, "Document the refund flow in the readme")
+    assert (await issue_todo(client, rid, [], "add")).status_code == 422
+    assert (await issue_todo(client, rid, [0], "add")).status_code == 422
+    assert (await issue_todo(client, rid, [11], "toggle")).status_code == 422
+    assert (await client.post(f"/repos/{rid}/issues/todo", json={"numbers": ["x"], "action": "add"})).status_code == 422
+    await issue_todo(client, rid, [11], "add")
+    _, headers = await make_user(github_id=998, login="intruder")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t", headers=headers) as other:
+        assert (await other.get(f"/repos/{rid}/issues")).status_code == 404
+        assert (await other.post(f"/repos/{rid}/issues/todo", json={"numbers": [11], "action": "remove"})).status_code == 404
+    assert "issue-11" in [t["key"] for t in await tasks(client, rid)]
