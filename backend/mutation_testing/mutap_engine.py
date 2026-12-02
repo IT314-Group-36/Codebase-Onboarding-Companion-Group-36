@@ -113,7 +113,7 @@ def apply_mutation(tree, op, idx):
 
 
 def run_tests(tests, timeout=60):
-    cmd = [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *tests]
+    cmd = [sys.executable, "-m", "pytest", "-x", "-q", "--no-cov", "-p", "no:cacheprovider", *tests]
     try:
         r = subprocess.run(cmd, cwd=BACKEND, capture_output=True, text=True, timeout=timeout)
         return r.returncode  # 0 = all passed (mutant survived); 1 = test failed (killed)
