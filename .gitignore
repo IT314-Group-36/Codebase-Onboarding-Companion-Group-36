@@ -11,4 +11,8 @@ __pycache__/
 node_modules/
 .DS_Store
 *.log
+/nft/config/nft.env
+/nft/config/nft_secrets.env
+/nft/config/test_cookies.json
+/nft/artifacts/
 # keep uv.lock committed

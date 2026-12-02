@@ -1,0 +1,17 @@
+{
+  "name": "codeverse-nft",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "test:smoke": "playwright test --project=chromium --grep @smoke",
+    "test:browser": "playwright test",
+    "test:performance": "node browser/lighthouse.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "chrome-launcher": "1.2.3",
+    "lighthouse": "13.6.0"
+  }
+}
