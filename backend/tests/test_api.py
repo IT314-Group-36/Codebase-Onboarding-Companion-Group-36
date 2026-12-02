@@ -250,7 +250,7 @@ async def test_retriever_returns_langchain_documents_from_pgvector(client, git_r
     docs = await PgHybridRetriever(repo_id=rid, embeddings=get_embedder(), k=3).ainvoke("where is the payment logic handled?")
     assert docs and all(isinstance(d, Document) for d in docs) and len(docs) <= 3
     assert docs[0].metadata["file_path"] == "shop/payments.py" and "charge_card" in docs[0].page_content
-    assert set(docs[0].metadata) == {"file_path", "symbol_uid", "start_line", "end_line", "score"}
+    assert set(docs[0].metadata) == {"file_path", "symbol_uid", "start_line", "end_line", "score", "warnings"}
     assert await PgHybridRetriever(repo_id=rid + 99, embeddings=get_embedder()).ainvoke("payment") == []   # other repos' data never leaks
 
 
