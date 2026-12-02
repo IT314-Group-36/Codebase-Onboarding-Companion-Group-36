@@ -119,6 +119,7 @@ describe('dependency graph — white-box traversal and normalization paths', () 
     expect(nodes[0].position).toEqual({ x: 0, y: 0 });
     expect(result.edges).toEqual(edges);
     for (const node of result.nodes) {
+      expect(node).toMatchObject({ width: 240, height: 104 });
       expect(Number.isFinite(node.position.x)).toBe(true);
       expect(Number.isFinite(node.position.y)).toBe(true);
     }
