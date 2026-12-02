@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { parseGitHubUrl, isValidBranch } from '../../src/utils/github';
+import { getGitHubUrlError, parseGitHubUrl, isValidBranch } from '../../src/utils/github';
 
 // ============================================================================
 // parseGitHubUrl — Branch & Path Coverage
@@ -105,6 +105,26 @@ describe('parseGitHubUrl', () => {
 
   it('returns null when owner is empty (double slash)', () => {
     expect(parseGitHubUrl('https://github.com//repo')).toBeNull();
+  });
+});
+
+describe('getGitHubUrlError', () => {
+  it('diagnoses SSH URLs with an HTTPS alternative', () => {
+    expect(getGitHubUrlError('git@github.com:owner/repo.git')).toMatch(/SSH.*HTTPS/i);
+    expect(getGitHubUrlError('ssh://git@github.com/owner/repo')).toMatch(/SSH.*HTTPS/i);
+  });
+
+  it('diagnoses insecure HTTP GitHub URLs', () => {
+    expect(getGitHubUrlError('http://github.com/owner/repo')).toMatch(/Insecure HTTP/i);
+  });
+
+  it('diagnoses branch and file deep links', () => {
+    expect(getGitHubUrlError('https://github.com/owner/repo/tree/main')).toMatch(/Branch and file links/i);
+    expect(getGitHubUrlError('https://github.com/owner/repo/blob/main/src/index.js')).toMatch(/Branch and file links/i);
+  });
+
+  it('allows supported HTTPS repository URLs through the parser', () => {
+    expect(parseGitHubUrl('https://github.com/owner/repo')).toMatchObject({ fullName: 'owner/repo' });
   });
 });
 

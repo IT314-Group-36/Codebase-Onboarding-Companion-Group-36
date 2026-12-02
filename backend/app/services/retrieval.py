@@ -6,9 +6,11 @@ import networkx as nx
 from langchain_core.callbacks import AsyncCallbackManagerForRetrieverRun, CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
+from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ai_pipeline.embeddings import EmbeddingError, EmbeddingQuotaError
 from app.db.session import SessionLocal
 from app.models import Chunk
 
@@ -172,11 +174,29 @@ async def expand_call_graph_docs(
     return docs + extra_docs, graph_lines
 
 
+class HybridSearchHits(list):
+    """List-compatible retrieval results with request-local fallback warnings."""
+
+    def __init__(self, hits=(), warnings=()):
+        super().__init__(hits)
+        self.warnings = list(warnings)
+
+
 async def hybrid_search(session: AsyncSession, repo_id: int, query: str, embedder, k: int = 8, pool: int = 30) -> list[dict]:
-    qvec = await embedder.aembed_query(query)
-    vec_ids = (await session.execute(
-        select(Chunk.id).where(Chunk.repo_id == repo_id)
-        .order_by(Chunk.embedding.cosine_distance(qvec)).limit(pool))).scalars().all()
+    warning = None
+    try:
+        qvec = await embedder.aembed_query(query)
+    except (EmbeddingError, EmbeddingQuotaError) as error:
+        warning = ("Semantic embeddings are unavailable; these results are keyword-matched using PostgreSQL "
+                   f"full-text search. ({error})")
+        qvec = None
+
+    if qvec is not None:
+        vec_ids = (await session.execute(
+            select(Chunk.id).where(Chunk.repo_id == repo_id)
+            .order_by(Chunk.embedding.cosine_distance(qvec)).limit(pool))).scalars().all()
+    else:
+        vec_ids = []
     score: dict[int, float] = {}
     for rank, cid in enumerate(vec_ids, 1):
         score[cid] = score.get(cid, 0.0) + 1.0 / (60 + rank)
@@ -190,14 +210,15 @@ async def hybrid_search(session: AsyncSession, repo_id: int, query: str, embedde
             score[cid] = score.get(cid, 0.0) + 1.0 / (60 + rank)
     top = sorted(score, key=score.get, reverse=True)[:k]
     if not top:
-        return []
+        return HybridSearchHits(warnings=[warning] if warning else [])
     rows = (await session.execute(
         select(Chunk.id, Chunk.file_path, Chunk.symbol_uid, Chunk.start_line, Chunk.end_line, Chunk.content)
         .where(Chunk.id.in_(top)))).all()
     by_id = {r.id: r for r in rows}
-    return [{"file_path": by_id[i].file_path, "symbol_uid": by_id[i].symbol_uid, "start_line": by_id[i].start_line,
+    hits = [{"file_path": by_id[i].file_path, "symbol_uid": by_id[i].symbol_uid, "start_line": by_id[i].start_line,
              "end_line": by_id[i].end_line, "content": by_id[i].content, "score": round(score[i], 5)}
             for i in top if i in by_id]
+    return HybridSearchHits(hits, [warning] if warning else [])
 
 
 class PgHybridRetriever(BaseRetriever):
@@ -209,6 +230,7 @@ class PgHybridRetriever(BaseRetriever):
     repo_id: int
     embeddings: Any
     k: int = 8
+    last_warnings: list[str] = Field(default_factory=list, exclude=True)
 
     def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
         raise NotImplementedError("Database access is async: use `await retriever.ainvoke(query)`.")
@@ -216,8 +238,10 @@ class PgHybridRetriever(BaseRetriever):
     async def _aget_relevant_documents(self, query: str, *, run_manager: AsyncCallbackManagerForRetrieverRun) -> list[Document]:
         async with SessionLocal() as session:
             hits = await hybrid_search(session, self.repo_id, query, self.embeddings, k=self.k)
+        self.last_warnings = hits.warnings
         return [Document(page_content=h["content"],
-                         metadata={k: h[k] for k in ("file_path", "symbol_uid", "start_line", "end_line", "score")})
+                         metadata={**{k: h[k] for k in ("file_path", "symbol_uid", "start_line", "end_line", "score")},
+                                   "warnings": hits.warnings})
                 for h in hits]
 
 

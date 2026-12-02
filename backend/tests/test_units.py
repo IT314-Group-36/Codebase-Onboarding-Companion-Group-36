@@ -40,6 +40,63 @@ def test_python_symbols_imports_calls():
     assert {".core", ".", ".util", "os.path"} <= set(pf.imports)
 
 
+def test_parser_records_reflection_and_event_dispatch_caveats():
+    py = parse_file("pkg/registry.py", """def invoke(registry):
+    return getattr(registry, 'on_order_saved')()
+
+def on_order_saved():
+    return True
+""")
+    assert any(call["mechanism"] == "getattr" and call["target"] == "on_order_saved"
+               and call["caller_uid"] == "pkg/registry.py::invoke" for call in py.dynamic_calls)
+
+    js = parse_file("src/events.js", """export function invoke(target, event) {
+  target.dispatchEvent(event);
+  return target[name]();
+}
+""")
+    assert {call["mechanism"] for call in js.dynamic_calls} >= {"event.dispatchEvent", "computed member call"}
+
+
+@pytest.mark.asyncio
+async def test_embedding_quota_falls_back_to_postgres_full_text_results():
+    from types import SimpleNamespace
+
+    from ai_pipeline.embeddings import EmbeddingQuotaError
+    from app.services.retrieval import hybrid_search
+
+    class QuotaEmbedder:
+        async def aembed_query(self, _query):
+            raise EmbeddingQuotaError("daily quota exceeded")
+
+    class Results:
+        def __init__(self, values):
+            self.values = values
+
+        def scalars(self):
+            return self
+
+        def all(self):
+            return self.values
+
+    class Session:
+        def __init__(self):
+            self.calls = 0
+
+        async def execute(self, _statement):
+            self.calls += 1
+            if self.calls == 1:  # PostgreSQL full-text result IDs
+                return Results([19])
+            return Results([SimpleNamespace(id=19, file_path="shop/payments.py", symbol_uid="pay",
+                                            start_line=3, end_line=7, content="def charge_card(): ...")])
+
+    session = Session()
+    hits = await hybrid_search(session, 4, "payment logic", QuotaEmbedder())
+    assert len(hits) == 1 and hits[0]["file_path"] == "shop/payments.py"
+    assert session.calls == 2  # lexical query plus its result fetch; no vector query
+    assert "PostgreSQL full-text search" in hits.warnings[0]
+
+
 def test_js_ts_symbols_and_imports():
     js = ("import {f as g} from './b';\nconst dep = require('./dep');\nexport * from './re';\n"
           "export const a = async (x) => { g(x); };\nexport class K { m() { this.n(); } n() {} }\n"

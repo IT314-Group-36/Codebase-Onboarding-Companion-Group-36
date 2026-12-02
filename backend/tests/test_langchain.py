@@ -49,7 +49,7 @@ def test_prompts_render_even_when_values_contain_braces():
         (summary._PROMPT, dict(tech_stack=tricky, readme=tricky, tree=tricky, context=tricky)),
         (QA_PROMPT, dict(question=tricky, excerpts=tricky)),
         (IMPACT_PROMPT, dict(target=tricky, callers=tricky, files=tricky)),
-        (NL_IMPACT_PROMPT, dict(question=tricky, target=tricky, facts=tricky)),
+        (NL_IMPACT_PROMPT, dict(question=tricky, target=tricky, facts=tricky, dynamic_evidence=tricky)),
         (FILE_EXPLAIN_PROMPT, dict(project=tricky, module=tricky, path=tricky, relationships=tricky, symbols=tricky, code=tricky)),
         (SYMBOL_EXPLAIN_PROMPT, dict(project=tricky, module=tricky, target=tricky, kind=tricky, path=tricky, signature=tricky,
                                      relationships=tricky, code=tricky)),
@@ -59,6 +59,15 @@ def test_prompts_render_even_when_values_contain_braces():
         msgs = prompt.format_messages(**variables)
         assert [m.type for m in msgs] == ["system", "human"] and tricky in msgs[1].content
         assert "untrusted DATA" in msgs[0].content                          # prompt-injection guard is in every prompt
+
+
+def test_natural_language_impact_prompt_carries_dynamic_dispatch_warning():
+    prompt = NL_IMPACT_PROMPT.format_messages(
+        question="What breaks if I change a handler?", target="on_saved",
+        facts="No static callers were found.", dynamic_evidence="AST linked getattr in registry.py",
+    )
+    assert "do not say the change is unlikely to break anything" in prompt[0].content
+    assert "AST linked getattr in registry.py" in prompt[1].content
 
 
 class _Flaky:

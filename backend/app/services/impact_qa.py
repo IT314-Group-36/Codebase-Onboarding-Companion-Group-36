@@ -51,6 +51,7 @@ _INTENT = [
 ]
 _CONDITIONAL_CHANGE = re.compile(rf"\b(?:if|when|after|by)\b.{{0,50}}?\b{_CHANGE}\b")
 _DIRECT = re.compile(r"\b(?:direct|directly|immediate|immediately)\b")
+_DYNAMIC_NAMING = re.compile(r"(?:callback|handler|listener|event|hook|^on[_A-Z]|^handle[A-Z])", re.IGNORECASE)
 
 
 def detect_impact_intent(question: str) -> tuple[bool, bool]:
@@ -359,9 +360,36 @@ def build_report(sg: nx.DiGraph, fg: nx.DiGraph, target: Target, depth: int = DE
              for f in res["affected_files"]]
     tests = [{"path": f["path"], "reason": f["reason"]} for f in files if f["is_test"]]
     ident = {"symbol": target.info.get("uid"), "file": target.info.get("path"), "module": target.info.get("path")}[target.kind]
+    dynamic_references = []
+    dynamic_sites = []
+    for uid in target.uids:
+        if uid not in sg:
+            continue
+        node = sg.nodes[uid]
+        dynamic_references.extend(
+            f"{sg.nodes[caller].get('qualname', caller)} ({sg.nodes[caller].get('path', 'unknown file')})"
+            for caller in node.get("dynamic_references", []) if caller in sg
+        )
+    for uid, node in sg.nodes(data=True):
+        if node.get("dynamic_dispatch"):
+            dynamic_sites.append(f"{node.get('qualname', uid)} ({node.get('path', 'unknown file')}:{node.get('start_line', 1)})")
+    target_names = [target.info.get(key, "") for key in ("qualname", "name")]
+    dynamic_caveats = []
+    if dynamic_references:
+        dynamic_caveats.append("AST parsing linked dynamic invocation(s) to this target: " + ", ".join(sorted(set(dynamic_references))))
+    if any(_DYNAMIC_NAMING.search(name) for name in target_names if name):
+        dynamic_caveats.append("The target name follows a callback, handler, listener, event, hook, or handle naming convention.")
+    if not symbols and not files:
+        dynamic_caveats.append(
+            "No static callers were found. Manually review callback/handler registration, getattr/eval/reflection, "
+            "dynamic imports, and event dispatch before deciding this change is safe."
+        )
+    elif dynamic_sites:
+        dynamic_caveats.append(f"The parser detected dynamic dispatch call sites, including: {', '.join(dynamic_sites[:8])}.")
     report = {"target": ident, "target_info": target.info, "depth": depth, "affected_symbols": symbols, "affected_files": files,
               "affected_tests": tests, "dependencies": _dependencies(target, sg, fg),
-              "totals": {"symbols": len(symbols), "files": len(files), "tests": len(tests)}}
+              "totals": {"symbols": len(symbols), "files": len(files), "tests": len(tests)},
+              "dynamic_caveats": dynamic_caveats}
     report["summary"] = render_summary(report)
     return report
 
@@ -388,8 +416,10 @@ def render_summary(report: dict, limit: int = MAX_LISTED) -> str:
     what = _describe(info)
     if not syms and not files:
         unit = "calls it" if info["kind"] == "symbol" else "imports or calls into it"
-        out = [f"Nothing else in this repository {unit} that the analysis could find, so changing {what} is unlikely to break other code here.",
-               "It could still be an entry point, be used dynamically, or be used by code outside this repository."]
+        out = [f"No other code was found that statically {unit}. This does not establish that changing {what} is safe.",
+               "Review dynamic dispatch, reflection, callback/handler registration, and code outside this repository manually."]
+        if info["kind"] == "symbol" and report["dependencies"]["calls"]:
+            out.insert(1, "It appears as an entry point in the statically analyzed call graph.")
     else:
         direct = [s for s in syms if s["distance"] == 1]
         indirect = [s for s in syms if s["distance"] > 1]
@@ -414,6 +444,7 @@ def render_summary(report: dict, limit: int = MAX_LISTED) -> str:
         out.append("For context, it relies on: " + ", ".join(f"`{c['qualname']}` ({c['file_path']})" for c in deps["calls"][:limit]) + ".")
     elif deps["imports"] and info["kind"] != "symbol":
         out.append("For context, it imports: " + ", ".join(f"`{p}`" for p in deps["imports"][:limit]) + ".")
+    out.extend(report.get("dynamic_caveats", []))
     return "\n".join(out)
 
 
@@ -421,7 +452,9 @@ def render_summary(report: dict, limit: int = MAX_LISTED) -> str:
 async def narrate_impact(llm, question: str, report: dict) -> str:
     try:
         out = await structured_chain(NL_IMPACT_PROMPT, llm, ImpactExplanation).ainvoke({
-            "question": question, "target": report["target"], "facts": render_summary(report, LLM_LISTED)})
+            "question": question, "target": report["target"], "facts": render_summary(report, LLM_LISTED),
+            "dynamic_evidence": "\n".join(report.get("dynamic_caveats", [])) or "No specific dynamic target was resolved.",
+        })
     except Exception as e:  # noqa: BLE001
         raise LLMCallError(str(e)) from e
     return out.explanation + ("\n\nSuggested checks:\n" + "\n".join(f"- {c}" for c in out.suggested_checks) if out.suggested_checks else "")

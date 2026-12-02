@@ -166,7 +166,8 @@ def test_report_for_a_file_and_a_folder(graphs):
 def test_report_when_nothing_depends_on_the_target(graphs):
     fg, sg = graphs
     r = build_report(sg, fg, symbol_target(sg, "shop/api.py::checkout"), 3)
-    assert r["totals"]["symbols"] == 0 and "Nothing else in this repository calls it" in r["summary"]
+    assert r["totals"]["symbols"] == 0 and "does not establish that changing" in r["summary"]
+    assert "Manually review callback/handler registration" in r["summary"]
     assert "entry point" in r["summary"] and r["dependencies"]["calls"][0]["qualname"] == "charge_card"
     assert "For context, it relies on: `charge_card` (shop/payments.py)." in r["summary"]
 

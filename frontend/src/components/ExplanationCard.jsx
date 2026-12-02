@@ -37,6 +37,23 @@ function initialState(cacheKey, autoLoad) {
 export default function ExplanationCard({ repoId, kind, target, autoLoad = false, onOpenFile, onSelectSymbol }) {
   const cacheKey = `${repoId}|${kind}|${target}`;
   const [state, setState] = useState(() => initialState(cacheKey, autoLoad));
+  const [retryTick, setRetryTick] = useState(0);
+
+  useEffect(() => {
+    if (state.status !== 'error' || !state.retryAfter) return undefined;
+    const timer = setInterval(() => {
+      setRetryTick((tick) => {
+        if (tick + 1 >= state.retryAfter) {
+          clearInterval(timer);
+          return state.retryAfter;
+        }
+        return tick + 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [state.status, state.retryAfter]);
+
+  const retrySeconds = Math.max(0, (state.retryAfter || 0) - retryTick);
 
   // Automatic first load (no synchronous setState here: the initial state is already "loading")
   useEffect(() => {
@@ -48,7 +65,7 @@ export default function ExplanationCard({ repoId, kind, target, autoLoad = false
         if (!cancelled) setState({ status: 'done', data });
       })
       .catch((err) => {
-        if (!cancelled) setState({ status: 'error', message: err.message });
+        if (!cancelled) setState({ status: 'error', message: err.message, retryAfter: err.retryAfter });
       });
     return () => {
       cancelled = true;
@@ -57,13 +74,14 @@ export default function ExplanationCard({ repoId, kind, target, autoLoad = false
 
   const load = useCallback(
     async (refresh = false) => {
+      setRetryTick(0);
       setState({ status: 'loading' });
       try {
         const data = await fetchExplanation(repoId, kind, target, refresh);
         sessionCache.set(cacheKey, data);
         setState({ status: 'done', data });
       } catch (err) {
-        setState({ status: 'error', message: err.message });
+        setState({ status: 'error', message: err.message, retryAfter: err.retryAfter });
       }
     },
     [cacheKey, repoId, kind, target]
@@ -110,6 +128,11 @@ export default function ExplanationCard({ repoId, kind, target, autoLoad = false
           <AlertTriangle size={12} /> Could not explain this {noun}
         </h4>
         <p className="cv-detail-text">{state.message}</p>
+        {state.retryAfter && (
+          <p className="cv-expl__retry" role="status">
+            {retrySeconds > 0 ? `You can retry in ${retrySeconds} second${retrySeconds === 1 ? '' : 's'}.` : 'You can retry now.'}
+          </p>
+        )}
         <Button variant="secondary" size="sm" icon={<RefreshCw size={13} />} onClick={() => load()}>
           Try again
         </Button>
@@ -177,6 +200,13 @@ export default function ExplanationCard({ repoId, kind, target, autoLoad = false
       </div>
 
       {ex && <p className="cv-expl__summary">{ex.summary}</p>}
+
+      {!ex && data.warnings?.length > 0 && (
+        <p className="cv-expl__notice" role="status">
+          <AlertTriangle size={13} aria-hidden="true" />
+          A plain-English explanation is unavailable. The relationship chips below come from the static AST graph and remain available to explore.
+        </p>
+      )}
 
       {data.relationshipSummary && (
         <p className="cv-expl__relsentence">
@@ -254,7 +284,7 @@ export default function ExplanationCard({ repoId, kind, target, autoLoad = false
           )
       )}
 
-      {data.warnings.map((w) => (
+      {(data.warnings || []).map((w) => (
         <p className="cv-expl__warn" key={w}>
           <AlertTriangle size={12} aria-hidden="true" /> {w}
         </p>

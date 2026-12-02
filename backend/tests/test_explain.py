@@ -110,8 +110,27 @@ def test_assemble_source_dedupes_overlap_marks_gaps_and_truncates():
     rows = [(1, 3, "a\nb\nc"), (3, 5, "c\nd\ne"), (9, 10, "i\nj")]          # overlap at line 3, gap 6-8
     assert assemble_source(rows, None, None, 1000).split("\n") == ["a", "b", "c", "d", "e", "...", "i", "j"]
     assert assemble_source(rows, 2, 4, 1000) == "b\nc\nd"                      # restricted to a symbol's line range
-    assert assemble_source(rows, None, None, 4).endswith("... (truncated)")
+    assert len(assemble_source(rows, None, None, 4)) <= 4
+    assert assemble_source(rows, None, None, 15).endswith("... (truncated)")
     assert assemble_source([], None, None, 100) == ""
+
+
+def test_oversized_file_outline_keeps_late_signatures_and_selected_late_body():
+    lines = ["# large file"]
+    symbols = []
+    for i in range(45):
+        start = len(lines) + 1
+        lines.extend([f"def function_{i:03d}(value):", f"    return value + {i}"])
+        lines.extend([f"    # filler body line {n} {'x' * 100}" for n in range(20)])
+        lines.append("")
+        symbols.append({"uid": f"large.py::function_{i:03d}", "qualname": f"function_{i:03d}",
+                        "kind": "function", "start_line": start, "end_line": start + 1,
+                        "signature": f"def function_{i:03d}(value)"})
+    source = assemble_source([(1, len(lines), "\n".join(lines))], None, None, 7000, symbols)
+    assert len(source) <= 7000
+    assert "def function_000(value)" in source
+    assert "def function_044(value)" in source
+    assert "L" + str(symbols[-1]["start_line"] + 1) + ":     return value + 44" in source
 
 
 def test_enrich_modules_adds_relationships_without_touching_existing_keys():
@@ -148,12 +167,39 @@ async def test_explain_file_is_grounded_validated_and_cached(client, git_repo):
     prompt = llm.prompts[0]                                                                     # the LLM saw the facts, not just names
     assert "def charge_card" in prompt and "shop/db.py" in prompt and "Orders and payments" in prompt
     assert "AKIA" not in prompt                                                                 # redaction survived end to end
-
     again = (await explain(client, rid, file="shop/payments.py")).json()
     assert again["source"] == "cache" and again["explanation"] == ex and len(llm.calls) == 1
     forced = (await explain(client, rid, file="shop/payments.py", refresh="true")).json()
     assert forced["source"] == "llm" and len(llm.calls) == 2
 
+
+async def test_large_file_explanation_keeps_late_ast_symbol_and_its_note(client, tmp_path):
+    from tests.conftest import REPO_FILES, make_git_repo
+
+    filler = "# " + ("large source context " * 8)
+    content = "\n".join([filler] * 180 + [
+        "def late_marker(value):",
+        "    return f'late:{value}'",
+    ])
+    repo_path = make_git_repo(tmp_path / "large_repo", {**REPO_FILES, "shop/large.py": content})
+    rid = await index(client, repo_path)
+
+    class LateSymbolLLM(ExplainLLM):
+        def _respond(self, schema, prompt):
+            if schema is FileExplanation:
+                self.prompts.append(prompt)
+                return FileExplanation(summary="Contains a late marker.", explanation="Returns a late marker.",
+                                       key_symbols=[SymbolNote(name="late_marker", note="Formats a late value.")],
+                                       how_it_fits="Provides a late formatting helper.")
+            return super()._respond(schema, prompt)
+
+    llm = use_llm(LateSymbolLLM())
+    response = await explain(client, rid, file="shop/large.py")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert any(note["name"] == "late_marker" for note in body["explanation"]["key_symbols"])
+    assert "def late_marker(value)" in llm.prompts[0]
+    assert "late:" in llm.prompts[0]
 
 async def test_explain_symbol_by_name_and_uid(client, git_repo):
     rid = await index(client, git_repo)

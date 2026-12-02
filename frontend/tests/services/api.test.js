@@ -143,6 +143,11 @@ describe('request — error parsing', () => {
     await expect(request('/test')).rejects.toThrow('Too many requests');
   });
 
+  it('preserves a numeric Retry-After header on 429 errors', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(429, {}, { 'Retry-After': '12' }));
+    await expect(request('/test')).rejects.toMatchObject({ status: 429, retryAfter: 12 });
+  });
+
   it('uses status-specific fallback for 503 (no LLM)', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(503, {}));
     await expect(request('/test')).rejects.toThrow('LLM is not configured');

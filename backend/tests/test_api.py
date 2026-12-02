@@ -148,6 +148,22 @@ async def test_search_finds_payment_code_and_never_leaks_secrets(client, git_rep
     assert leaked == 0
 
 
+async def test_search_falls_back_to_full_text_when_embedding_quota_is_exceeded(client, git_repo):
+    from ai_pipeline.embeddings import EmbeddingQuotaError
+
+    class QuotaEmbedder:
+        async def aembed_query(self, _query):
+            raise EmbeddingQuotaError("Workers AI quota exceeded")
+
+    rid = await index(client, git_repo)
+    app.dependency_overrides[deps.get_embedder_dep] = lambda: QuotaEmbedder()
+    response = await client.post(f"/repos/{rid}/search", json={"query": "payment logic", "k": 4})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["hits"] and body["hits"][0]["file_path"] == "shop/payments.py"
+    assert any("PostgreSQL full-text search" in warning for warning in body["warnings"])
+
+
 async def test_ask_validates_citations(client, git_repo):
     rid = await index(client, git_repo)
     r = (await client.post(f"/repos/{rid}/ask", json={"question": "where is the payment logic handled?"})).json()
@@ -171,6 +187,24 @@ async def test_impact_symbol_file_and_ambiguity(client, git_repo):
     assert amb.status_code == 409 and amb.json()["detail"]["candidates"]
     assert (await client.get(f"/repos/{rid}/impact")).status_code == 422
     assert (await client.get(f"/repos/{rid}/impact", params={"symbol": "zzzz"})).status_code == 404
+
+
+async def test_dynamic_dispatch_is_tagged_and_impact_recommends_manual_review(client, tmp_path):
+    from tests.conftest import REPO_FILES, make_git_repo
+
+    repo_path = make_git_repo(tmp_path / "dynamic_repo", {
+        **REPO_FILES,
+        "shop/handlers.py": (
+            "def invoke(registry):\n    return getattr(registry, 'on_order_saved')()\n\n"
+            "def on_order_saved():\n    return True\n"
+        ),
+    })
+    rid = await index(client, repo_path)
+    response = await client.get(f"/repos/{rid}/impact", params={"symbol": "on_order_saved"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert any("dynamic invocation" in caveat and "invoke" in caveat for caveat in body["dynamic_caveats"])
+    assert any("No static callers were found" in caveat for caveat in body["dynamic_caveats"])
 
 
 async def test_reindex_replaces_data_without_duplicates(client, git_repo):
@@ -377,6 +411,27 @@ async def test_streamed_answer_is_persisted(client, git_repo, structured):
         "Payments are handled in shop/payments.py."
     )
     assert messages[1]["status"] == "completed"
+    assert messages[1]["citations"] == []  # retrieved chunks are not citations unless the answer cites them
+
+
+async def test_stream_emits_only_post_generation_referenced_citations(client, git_repo):
+    class CitingLLM:
+        async def astream(self, _messages):
+            yield SimpleNamespace(content="Relevant code is shop/payments.py:3-7.")
+
+    rid = await index(client, git_repo)
+    app.dependency_overrides[deps.get_llm_dep] = lambda: CitingLLM()
+    response = await _ask(client, rid, "Where are payments handled?")
+    events = _sse(response)
+    token_index = next(i for i, event in enumerate(events) if event["type"] == "token")
+    citations_index = next(i for i, event in enumerate(events) if event["type"] == "sources")
+    assert citations_index > token_index
+    assert events[citations_index]["citations"] == [
+        {"path": "shop/payments.py", "start_line": 3, "end_line": 7}
+    ]
+    conversation = next(event["conversation_id"] for event in events if event["type"] == "conversation")
+    saved = await _messages(client, rid, conversation)
+    assert saved[1]["citations"] == events[citations_index]["citations"]
 
 
 
@@ -579,11 +634,27 @@ async def test_a_closed_connection_does_not_leave_the_answer_pending(client, git
                                     get_embedder(), NeverEndingLLM())
         stream = response.body_iterator
         started = json.loads((await stream.__anext__()).removeprefix("data: "))
-        await stream.__anext__()                                # sources
-        await stream.__anext__()                                # the first token
+        first_generation_event = json.loads((await stream.__anext__()).removeprefix("data: "))
+        assert first_generation_event["type"] == "token"
         await stream.aclose()                                   # the browser tab was closed here
     saved = await _messages(client, rid, started["conversation_id"])
     assert saved[1]["status"] == "failed" and saved[1]["content"].startswith("more")
+
+
+def test_stream_citations_require_a_valid_explicit_source_range():
+    from langchain_core.documents import Document
+
+    from app.api.repos import citations_referenced_in_answer
+
+    docs = [Document(page_content="", metadata={"file_path": "shop/payments.py", "start_line": 10, "end_line": 20}),
+            Document(page_content="", metadata={"file_path": "shop/db.py", "start_line": 1, "end_line": 8}),
+            Document(page_content="", metadata={"file_path": "src/My Component.py", "start_line": 1, "end_line": 3})]
+    answer = ("The payment path is documented in shop/payments.py:12-14; shop/db.py:1-99 is unsupported; "
+              "the UI lives in `src/My Component.py:2`.")
+    assert citations_referenced_in_answer(answer, docs) == [
+        {"path": "shop/payments.py", "start_line": 12, "end_line": 14},
+        {"path": "src/My Component.py", "start_line": 2, "end_line": 2},
+    ]
 
 
 async def test_conversations_cannot_be_used_across_repositories_or_users(client, git_repo, make_user):

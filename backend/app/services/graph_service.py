@@ -12,8 +12,17 @@ async def load_graphs(session: AsyncSession, repo_id: int) -> tuple[nx.DiGraph, 
     for s in (await session.execute(select(Symbol).where(Symbol.repo_id == repo_id))).scalars():
         sg.add_node(s.uid, path=s.file_path, name=s.name, qualname=s.qualname, kind=s.kind,
                     start_line=s.start_line, end_line=s.end_line)
-    for e in (await session.execute(select(Edge).where(Edge.repo_id == repo_id))).scalars():
-        (fg if e.kind == "imports" else sg).add_edge(e.src, e.dst)
+    edges = (await session.execute(select(Edge).where(Edge.repo_id == repo_id))).scalars()
+    for e in edges:
+        if e.kind == "imports":
+            fg.add_edge(e.src, e.dst)
+        elif e.kind == "calls":
+            sg.add_edge(e.src, e.dst)
+        elif e.kind == "dynamic" and e.src in sg:
+            if e.src == e.dst:
+                sg.nodes[e.src]["dynamic_dispatch"] = True
+            else:
+                sg.nodes[e.src].setdefault("dynamic_references", []).append(e.dst)
     return fg, sg
 
 

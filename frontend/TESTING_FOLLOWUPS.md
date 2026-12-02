@@ -20,6 +20,12 @@ Application source, backend files, and PDF reports are not modified.
 - Keep fresh mocks and globals per test; never replace a meaningful assertion with an empty catch.
 - Do not claim full path coverage or MC/DC from a line/branch coverage percentage.
 
+## Completed GUI integration follow-ups
+
+- [x] QAPage renders streamed answers over 4,000 characters with multi-byte Unicode and keeps
+  follow-up requests tied to the server conversation without replaying the full history. Covered
+  in `tests/browser/qa.spec.js` and included in the GUI coverage map.
+
 ## Guidance-only handoff
 
 Each assignment has its own document. None represents implemented tests or recorded execution results.

@@ -65,6 +65,8 @@ async function parseError(response) {
   const error = new Error(message);
   error.status = response.status;
   error.code = code;
+  const retryAfter = Number(response.headers?.get?.('Retry-After'));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) error.retryAfter = retryAfter;
   return error;
 }
 
@@ -580,6 +582,7 @@ export async function searchCode(repoId, query, k = 8) {
   return {
     success: true,
     hits: res.hits || [],
+    warnings: res.warnings || [],
   };
 }
 

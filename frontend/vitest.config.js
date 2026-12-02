@@ -6,7 +6,7 @@ export default defineConfig({
     env: { VITE_API_BASE_URL: '/api' },
     maxWorkers: 4,
     setupFiles: ['./tests/setup.js'],
-    include: ['tests/**/*.test.js'],
+    include: ['tests/**/*.test.js', 'src/**/*.test.js', 'src/**/*.test.jsx'],
     clearMocks: true,
     coverage: {
       provider: 'v8',

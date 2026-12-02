@@ -67,8 +67,10 @@ export default function QAPage() {
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [conversationId, setConversationId] = useState(null);
   const [loadingConversation, setLoadingConversation] = useState(true);
+  const [queuedQuestions, setQueuedQuestions] = useState([]);
   const [mode, setMode] = useState('ask'); // 'ask' | 'search'
   const [searchResults, setSearchResults] = useState([]);
+  const [searchWarnings, setSearchWarnings] = useState([]);
   const [searching, setSearching] = useState(false);
   const [searchedQuery, setSearchedQuery] = useState('');
   const [searchError, setSearchError] = useState('');
@@ -79,6 +81,7 @@ export default function QAPage() {
   const followMessages = useRef(true);
   const messageSeqRef = useRef(1);
   const askAbortRef = useRef(null);
+  const dispatchedQueuedCountRef = useRef(0);
 
   // Leaving the page cancels a question that is still waiting for the backend to wake up
   useEffect(() => () => askAbortRef.current?.abort(), []);
@@ -108,6 +111,8 @@ export default function QAPage() {
 
   async function loadConversation() {
     setLoadingConversation(true);
+    setQueuedQuestions([]);
+    dispatchedQueuedCountRef.current = 0;
     setDeleteChatTarget(null);
     setConversationId(null);
     setMessages(INITIAL_MESSAGES);
@@ -157,6 +162,11 @@ export default function QAPage() {
       }
     } catch (error) {
       console.error('Failed to restore conversation:', error);
+      if (!cancelled) {
+        setQueuedQuestions([]);
+        dispatchedQueuedCountRef.current = 0;
+        showToast('Could not initialize this conversation. Please try again.', 'error');
+      }
     } finally {
       if (!cancelled) {
         setLoadingConversation(false);
@@ -194,9 +204,11 @@ export default function QAPage() {
         setSearchedQuery(q);
         setSearchError('');
         setSearchResults([]);
+        setSearchWarnings([]);
         try {
           const res = await searchCode(repoId, q, 8);
           setSearchResults(res.hits || []);
+          setSearchWarnings(res.warnings || []);
         } catch (error) {
           setSearchError(error.message || 'Try searching again.');
         } finally {
@@ -205,7 +217,10 @@ export default function QAPage() {
         return;
       }
 
-      if (loadingConversation || !conversationId) return;
+      if (loadingConversation || !conversationId) {
+        setQueuedQuestions((pending) => [...pending, { query: q, hints }]);
+        return;
+      }
       followMessages.current = true;
       messageSeqRef.current += 1;
       const currentSeq = messageSeqRef.current;
@@ -243,6 +258,10 @@ export default function QAPage() {
           } else if (event.type === 'sources') {
             setMessages((prev) => prev.map((m) => m.id === assistantId ? {
               ...m, citations: event.citations || [], referencedFiles: (event.citations || []).map((c) => c.path),
+            } : m));
+          } else if (event.type === 'warning') {
+            setMessages((prev) => prev.map((m) => m.id === assistantId ? {
+              ...m, warnings: [...(m.warnings || []), event.message],
             } : m));
           } else if (event.type === 'result') {
             const res = event.payload || {};
@@ -289,6 +308,14 @@ export default function QAPage() {
       loadingConversation,
     ]
   );
+
+  useEffect(() => {
+    if (loadingConversation || !conversationId || isAsking) return;
+    if (dispatchedQueuedCountRef.current >= queuedQuestions.length) return;
+    const queued = queuedQuestions[dispatchedQueuedCountRef.current];
+    dispatchedQueuedCountRef.current += 1;
+    handleSend(queued.query, queued.hints);
+  }, [conversationId, handleSend, isAsking, loadingConversation, queuedQuestions]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -499,6 +526,10 @@ export default function QAPage() {
               </span>
             </div>
 
+            {searchWarnings.map((warning) => (
+              <p key={warning} className="cv-qa-retrieval-warning" role="status">{warning}</p>
+            ))}
+
             {searchError ? (
               <div role="alert">
                 <p>Could not search this codebase. {searchError}</p>
@@ -664,6 +695,10 @@ export default function QAPage() {
                           />
                         )}
 
+                        {msg.intent !== 'impact' && msg.warnings?.map((warning) => (
+                          <p key={warning} className="cv-qa-retrieval-warning" role="status">{warning}</p>
+                        ))}
+
                         {/* Citations with line numbers if returned */}
                         {msg.citations && msg.citations.length > 0 && (
                           <div style={{ marginTop: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
@@ -749,7 +784,7 @@ export default function QAPage() {
                   type="text"
                   className="cv-qa-input-field"
                   aria-label="Ask a question about this codebase"
-                  placeholder={isAsking ? 'Waiting for the answer…' : 'Ask about architecture, functions, hooks, state flow...'}
+                  placeholder={loadingConversation ? 'Preparing your conversation…' : isAsking ? 'Waiting for the answer…' : 'Ask about architecture, functions, hooks, state flow...'}
                   value={inputQuery}
                   onChange={(e) => setInputQuery(e.target.value)}
                   onKeyDown={handleKeyDown}

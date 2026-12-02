@@ -57,6 +57,7 @@ class ParsedFile:
     imports: list[str] = field(default_factory=list)          # module specifiers as written
     bindings: dict = field(default_factory=dict)              # local name -> (module spec, original name)
     parse_error: bool = False
+    dynamic_calls: list[dict] = field(default_factory=list)
 
 
 class _Base:
@@ -66,6 +67,7 @@ class _Base:
         self.imports: list[str] = []
         self.bindings: dict = {}
         self.module_calls: set = set()
+        self.dynamic_calls: list[dict] = []
         self._uids: dict[str, int] = {}
 
     def text(self, node) -> str:
@@ -88,6 +90,27 @@ class _Base:
 
     def record_call(self, scope, name: str, obj):
         (scope[-1].calls if scope else self.module_calls).add((name, obj))
+
+    def record_dynamic_call(self, node, scope, mechanism: str, target: str | None = None):
+        self.dynamic_calls.append({
+            "caller_uid": scope[-1].uid if scope else None,
+            "mechanism": mechanism,
+            "target": target,
+            "line": node.start_point.row + 1,
+        })
+
+    def literal_argument(self, call, index: int) -> str | None:
+        args = call.child_by_field_name("arguments")
+        if args is None or index >= len(args.named_children):
+            return None
+        node = args.named_children[index]
+        if node.type not in ("string", "string_literal"):
+            return None
+        content = next((child for child in node.named_children if child.type in ("string_content", "string_fragment")), None)
+        if content is not None:
+            return self.text(content)
+        raw = self.text(node)
+        return raw[1:-1] if len(raw) >= 2 and raw[0] in "'\"" else None
 
     def visit(self, node, scope: list[Symbol]):
         if self.handle(node, scope):
@@ -174,10 +197,20 @@ class _Py(_Base):
         if t == "call":
             fn = node.child_by_field_name("function")
             if fn is not None and fn.type == "identifier":
-                self.record_call(scope, self.text(fn), None)
+                name = self.text(fn)
+                if name in ("getattr", "setattr"):
+                    self.record_dynamic_call(node, scope, name, self.literal_argument(node, 1))
+                elif name in ("eval", "exec", "__import__"):
+                    self.record_dynamic_call(node, scope, name, self.literal_argument(node, 0))
+                self.record_call(scope, name, None)
             elif fn is not None and fn.type == "attribute":
                 obj = fn.child_by_field_name("object")
                 attr = fn.child_by_field_name("attribute")
+                method = self.text(attr) if attr is not None else ""
+                if method == "import_module" and obj is not None and self.text(obj).endswith("importlib"):
+                    self.record_dynamic_call(node, scope, "importlib.import_module", self.literal_argument(node, 0))
+                elif method in ("emit", "dispatch", "dispatchEvent"):
+                    self.record_dynamic_call(node, scope, f"event.{method}", self.literal_argument(node, 0))
                 self.record_call(scope, self.text(attr),
                                  self.text(obj) if obj is not None and obj.type == "identifier" else "?")
         return False
@@ -321,18 +354,31 @@ class _Js(_Base):
         fn = node.child_by_field_name("function")
         if fn is None:
             return False
+        if fn.type == "import" or self.text(fn) == "import":
+            self.record_dynamic_call(node, scope, "dynamic import", self.literal_argument(node, 0))
+            return False
         if fn.type == "identifier":
+            name = self.text(fn)
+            if name in ("eval", "Function"):
+                self.record_dynamic_call(node, scope, name, self.literal_argument(node, 0))
             if self.text(fn) == "require":
                 spec = self._require_spec(node)
                 if spec:
                     self.imports.append(spec)
                     return True
-            self.record_call(scope, self.text(fn), None)
+            self.record_call(scope, name, None)
         elif fn.type == "member_expression":
             prop, obj = fn.child_by_field_name("property"), fn.child_by_field_name("object")
             if prop is not None:
+                method = self.text(prop)
+                if method in ("emit", "dispatch", "dispatchEvent"):
+                    self.record_dynamic_call(node, scope, f"event.{method}", self.literal_argument(node, 0))
+                elif method == "get" and obj is not None and self.text(obj).endswith("Reflect"):
+                    self.record_dynamic_call(node, scope, "Reflect.get", self.literal_argument(node, 1))
                 self.record_call(scope, self.text(prop),
                                  self.text(obj) if obj is not None and obj.type in ("identifier", "this") else "?")
+        elif fn.type in ("subscript_expression", "computed_member_expression"):
+            self.record_dynamic_call(node, scope, "computed member call")
         return False
 
 
@@ -352,4 +398,4 @@ def parse_file(path: str, text: str) -> ParsedFile | None:
         ex.visit(tree.root_node, [])
     except RecursionError:                       # pathological/generated file: fall back to text chunking
         return ParsedFile(path, lang, parse_error=True)
-    return ParsedFile(path, lang, ex.symbols, ex.imports, ex.bindings, tree.root_node.has_error)
+    return ParsedFile(path, lang, ex.symbols, ex.imports, ex.bindings, tree.root_node.has_error, ex.dynamic_calls)

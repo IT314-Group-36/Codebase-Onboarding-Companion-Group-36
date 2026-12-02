@@ -25,7 +25,7 @@ import {
   loginWithGitHub,
 } from '../services/api';
 import { parseIndexingError } from '../services/adapters';
-import { parseGitHubUrl } from '../utils/github';
+import { getGitHubUrlError, parseGitHubUrl } from '../utils/github';
 import { useAuth } from '../context/useAuth';
 import { showToast } from '../utils/toast';
 import './ConnectRepoPage.css';
@@ -143,7 +143,7 @@ export default function ConnectRepoPage() {
       return 'Choose a repository or enter its URL.';
     }
     if (!parseGitHubUrl(url)) {
-      return 'Use the form https://github.com/owner/repository (https only).';
+      return getGitHubUrlError(url);
     }
     return '';
   };
