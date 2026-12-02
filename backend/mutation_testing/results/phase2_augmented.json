@@ -1,0 +1,591 @@
+{
+  "seed": 42,
+  "tests": [
+    "tests/test_units.py",
+    "tests/test_secret_security.py",
+    "tests/test_clone_security.py",
+    "tests/test_clone_env.py",
+    "tests/test_readme_security.py",
+    "tests/test_mutation_augmented.py"
+  ],
+  "modules": {
+    "ai_pipeline/secrets.py": {
+      "total_sites": 32,
+      "tested": 6,
+      "killed": 5,
+      "survived": 1,
+      "mutation_score": 83.33,
+      "mutants": [
+        {
+          "op": "CRP",
+          "line": 72,
+          "desc": "1->2",
+          "status": "killed",
+          "secs": 4.15
+        },
+        {
+          "op": "AOR",
+          "line": 73,
+          "desc": "Sub->Add",
+          "status": "killed",
+          "secs": 2.26
+        },
+        {
+          "op": "AOR",
+          "line": 73,
+          "desc": "Sub->Add",
+          "status": "killed",
+          "secs": 4.34
+        },
+        {
+          "op": "CRP",
+          "line": 74,
+          "desc": "0->1",
+          "status": "killed",
+          "secs": 4.43
+        },
+        {
+          "op": "CRP",
+          "line": 74,
+          "desc": "0->1",
+          "status": "killed",
+          "secs": 2.27
+        },
+        {
+          "op": "CRP",
+          "line": 70,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.08
+        }
+      ]
+    },
+    "ai_pipeline/chunker.py": {
+      "total_sites": 90,
+      "tested": 14,
+      "killed": 8,
+      "survived": 6,
+      "mutation_score": 57.14,
+      "mutants": [
+        {
+          "op": "LCR",
+          "line": 62,
+          "desc": "And<->Or",
+          "status": "killed",
+          "secs": 4.13
+        },
+        {
+          "op": "COI",
+          "line": 65,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.18
+        },
+        {
+          "op": "ROR",
+          "line": 28,
+          "desc": "LtE->Gt",
+          "status": "killed",
+          "secs": 4.19
+        },
+        {
+          "op": "AOR",
+          "line": 34,
+          "desc": "Add->Sub",
+          "status": "killed",
+          "secs": 4.13
+        },
+        {
+          "op": "CRP",
+          "line": 77,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.2
+        },
+        {
+          "op": "CRP",
+          "line": 79,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.17
+        },
+        {
+          "op": "ROR",
+          "line": 28,
+          "desc": "LtE->Gt",
+          "status": "killed",
+          "secs": 4.07
+        },
+        {
+          "op": "CRP",
+          "line": 29,
+          "desc": "1->2",
+          "status": "killed",
+          "secs": 4.12
+        },
+        {
+          "op": "AOR",
+          "line": 28,
+          "desc": "Add->Sub",
+          "status": "survived",
+          "secs": 4.39
+        },
+        {
+          "op": "AOR",
+          "line": 28,
+          "desc": "Add->Sub",
+          "status": "killed",
+          "secs": 4.18
+        },
+        {
+          "op": "CRP",
+          "line": 28,
+          "desc": "1->2",
+          "status": "killed",
+          "secs": 4.38
+        },
+        {
+          "op": "CRP",
+          "line": 29,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.24
+        },
+        {
+          "op": "CRP",
+          "line": 28,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.42
+        },
+        {
+          "op": "CRP",
+          "line": 91,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.26
+        }
+      ]
+    },
+    "ai_pipeline/repo.py": {
+      "total_sites": 62,
+      "tested": 3,
+      "killed": 1,
+      "survived": 2,
+      "mutation_score": 33.33,
+      "mutants": [
+        {
+          "op": "LCR",
+          "line": 106,
+          "desc": "And<->Or",
+          "status": "killed",
+          "secs": 4.22
+        },
+        {
+          "op": "BCR",
+          "line": 123,
+          "desc": "break<->continue",
+          "status": "survived",
+          "secs": 4.39
+        },
+        {
+          "op": "CRP",
+          "line": 119,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.18
+        }
+      ]
+    },
+    "ai_pipeline/clone_limits.py": {
+      "total_sites": 60,
+      "tested": 9,
+      "killed": 5,
+      "survived": 4,
+      "mutation_score": 55.56,
+      "mutants": [
+        {
+          "op": "CRP",
+          "line": 12,
+          "desc": "1024->1025",
+          "status": "killed",
+          "secs": 4.21
+        },
+        {
+          "op": "CRP",
+          "line": 12,
+          "desc": "1024->1025",
+          "status": "killed",
+          "secs": 4.44
+        },
+        {
+          "op": "AOR",
+          "line": 26,
+          "desc": "Mult->Div",
+          "status": "killed",
+          "secs": 4.18
+        },
+        {
+          "op": "ROR",
+          "line": 46,
+          "desc": "Eq->NotEq",
+          "status": "survived",
+          "secs": 3.91
+        },
+        {
+          "op": "CRP",
+          "line": 23,
+          "desc": "20->21",
+          "status": "killed",
+          "secs": 4.11
+        },
+        {
+          "op": "CRP",
+          "line": 24,
+          "desc": "256->257",
+          "status": "killed",
+          "secs": 4.27
+        },
+        {
+          "op": "ROR",
+          "line": 73,
+          "desc": "Eq->NotEq",
+          "status": "survived",
+          "secs": 3.92
+        },
+        {
+          "op": "CRP",
+          "line": 100,
+          "desc": "0->1",
+          "status": "survived",
+          "secs": 4.29
+        },
+        {
+          "op": "CRP",
+          "line": 56,
+          "desc": "5->6",
+          "status": "survived",
+          "secs": 4.08
+        }
+      ]
+    },
+    "ai_pipeline/stack_detector.py": {
+      "total_sites": 64,
+      "tested": 20,
+      "killed": 15,
+      "survived": 5,
+      "mutation_score": 75.0,
+      "mutants": [
+        {
+          "op": "COI",
+          "line": 137,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.44
+        },
+        {
+          "op": "COI",
+          "line": 143,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.28
+        },
+        {
+          "op": "COI",
+          "line": 69,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.23
+        },
+        {
+          "op": "ASR",
+          "line": 88,
+          "desc": "Add=->Sub=",
+          "status": "killed",
+          "secs": 4.47
+        },
+        {
+          "op": "ROR",
+          "line": 141,
+          "desc": "Eq->NotEq",
+          "status": "killed",
+          "secs": 4.11
+        },
+        {
+          "op": "ROR",
+          "line": 143,
+          "desc": "Eq->NotEq",
+          "status": "killed",
+          "secs": 4.1
+        },
+        {
+          "op": "CRP",
+          "line": 148,
+          "desc": "1000000->1000001",
+          "status": "survived",
+          "secs": 4.5
+        },
+        {
+          "op": "LCR",
+          "line": 57,
+          "desc": "And<->Or",
+          "status": "survived",
+          "secs": 4.33
+        },
+        {
+          "op": "LCR",
+          "line": 79,
+          "desc": "And<->Or",
+          "status": "killed",
+          "secs": 4.26
+        },
+        {
+          "op": "AOR",
+          "line": 97,
+          "desc": "Add->Sub",
+          "status": "killed",
+          "secs": 4.61
+        },
+        {
+          "op": "LCR",
+          "line": 108,
+          "desc": "And<->Or",
+          "status": "killed",
+          "secs": 4.45
+        },
+        {
+          "op": "AOR",
+          "line": 118,
+          "desc": "Add->Sub",
+          "status": "killed",
+          "secs": 4.21
+        },
+        {
+          "op": "AOR",
+          "line": 123,
+          "desc": "Add->Sub",
+          "status": "killed",
+          "secs": 4.31
+        },
+        {
+          "op": "BCR",
+          "line": 153,
+          "desc": "break<->continue",
+          "status": "survived",
+          "secs": 4.21
+        },
+        {
+          "op": "BCR",
+          "line": 155,
+          "desc": "break<->continue",
+          "status": "survived",
+          "secs": 4.14
+        },
+        {
+          "op": "ROR",
+          "line": 158,
+          "desc": "Gt->LtE",
+          "status": "killed",
+          "secs": 4.41
+        },
+        {
+          "op": "BCR",
+          "line": 160,
+          "desc": "break<->continue",
+          "status": "killed",
+          "secs": 4.31
+        },
+        {
+          "op": "CRP",
+          "line": 58,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.24
+        },
+        {
+          "op": "AOR",
+          "line": 173,
+          "desc": "Div->Mult",
+          "status": "killed",
+          "secs": 4.41
+        },
+        {
+          "op": "CRP",
+          "line": 107,
+          "desc": "1->2",
+          "status": "killed",
+          "secs": 4.46
+        }
+      ]
+    },
+    "ai_pipeline/module_map.py": {
+      "total_sites": 42,
+      "tested": 22,
+      "killed": 17,
+      "survived": 5,
+      "mutation_score": 77.27,
+      "mutants": [
+        {
+          "op": "COI",
+          "line": 55,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.27
+        },
+        {
+          "op": "COI",
+          "line": 66,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.35
+        },
+        {
+          "op": "COI",
+          "line": 82,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.28
+        },
+        {
+          "op": "LCR",
+          "line": 109,
+          "desc": "And<->Or",
+          "status": "killed",
+          "secs": 4.23
+        },
+        {
+          "op": "ROR",
+          "line": 55,
+          "desc": "LtE->Gt",
+          "status": "killed",
+          "secs": 4.31
+        },
+        {
+          "op": "COI",
+          "line": 72,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.13
+        },
+        {
+          "op": "ROR",
+          "line": 92,
+          "desc": "Eq->NotEq",
+          "status": "killed",
+          "secs": 4.21
+        },
+        {
+          "op": "CRP",
+          "line": 92,
+          "desc": "2->3",
+          "status": "survived",
+          "secs": 4.26
+        },
+        {
+          "op": "CRP",
+          "line": 92,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.08
+        },
+        {
+          "op": "BCR",
+          "line": 100,
+          "desc": "break<->continue",
+          "status": "survived",
+          "secs": 4.45
+        },
+        {
+          "op": "LCR",
+          "line": 102,
+          "desc": "And<->Or",
+          "status": "killed",
+          "secs": 4.43
+        },
+        {
+          "op": "ASR",
+          "line": 50,
+          "desc": "Add=->Sub=",
+          "status": "killed",
+          "secs": 4.3
+        },
+        {
+          "op": "COI",
+          "line": 74,
+          "desc": "insert not",
+          "status": "killed",
+          "secs": 4.3
+        },
+        {
+          "op": "CRP",
+          "line": 92,
+          "desc": "1->2",
+          "status": "killed",
+          "secs": 4.19
+        },
+        {
+          "op": "ROR",
+          "line": 99,
+          "desc": "Lt->GtE",
+          "status": "killed",
+          "secs": 4.33
+        },
+        {
+          "op": "LCR",
+          "line": 109,
+          "desc": "And<->Or",
+          "status": "killed",
+          "secs": 4.12
+        },
+        {
+          "op": "CRP",
+          "line": 57,
+          "desc": "1->2",
+          "status": "survived",
+          "secs": 4.17
+        },
+        {
+          "op": "CRP",
+          "line": 63,
+          "desc": "1->2",
+          "status": "killed",
+          "secs": 4.25
+        },
+        {
+          "op": "LCR",
+          "line": 76,
+          "desc": "And<->Or",
+          "status": "killed",
+          "secs": 4.37
+        },
+        {
+          "op": "CRP",
+          "line": 103,
+          "desc": "1->2",
+          "status": "killed",
+          "secs": 4.31
+        },
+        {
+          "op": "AOR",
+          "line": 76,
+          "desc": "Add->Sub",
+          "status": "killed",
+          "secs": 4.38
+        },
+        {
+          "op": "CRP",
+          "line": 101,
+          "desc": "0->1",
+          "status": "survived",
+          "secs": 4.13
+        }
+      ]
+    }
+  },
+  "overall": {
+    "tested": 74,
+    "killed": 51,
+    "survived": 23,
+    "mutation_score": 68.92
+  }
+}
