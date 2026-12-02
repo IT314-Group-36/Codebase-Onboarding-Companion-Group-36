@@ -1,14 +1,14 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 ComponentType = Literal["frontend", "api", "backend", "database", "ai_pipeline", "other"]
-RelationshipType = Literal["verified", "inferred"]
+RelationshipType = Literal["verified", "inferred", "none"]
 
 
 class GenerateWalkthroughIn(BaseModel):
-    query: str = Field(..., min_length=2, max_length=500)
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
 
 
 class StepProgressIn(BaseModel):
@@ -17,7 +17,7 @@ class StepProgressIn(BaseModel):
 
 class FollowUpIn(BaseModel):
     step_id: str = Field(..., min_length=1, max_length=64)
-    question: str = Field(..., min_length=2, max_length=1000)
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=1000)]
 
 
 class WalkthroughStepOut(BaseModel):
@@ -49,6 +49,7 @@ class SourceRefOut(BaseModel):
 class WalkthroughOut(BaseModel):
     id: int
     repo_id: int
+    commit_sha: str | None
     feature_query: str
     title: str
     summary: str

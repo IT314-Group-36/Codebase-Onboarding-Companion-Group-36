@@ -219,11 +219,9 @@ async def trace_feature(session: AsyncSession, repo_id: int, query: str, embedde
 
 
 def verify_step_connection(ctx: TraceContext, curr_file: str, curr_uid: str | None, next_file: str, next_uid: str | None) -> tuple[bool, str | None]:
-    """Check whether a verified static call or import edge supports the transition between two steps."""
+    """Verify a statically resolved call between the two selected symbols."""
     if curr_uid and next_uid and (curr_uid, next_uid) in ctx.call_edge_set:
         return True, f"Verified call edge: {curr_uid} -> {next_uid}"
     if (curr_file, next_file) in ctx.import_edge_set:
-        return True, f"Verified import edge: {curr_file} imports {next_file}"
-    if curr_file == next_file:
-        return True, f"Same-file execution flow within {curr_file}"
+        return False, f"{curr_file} imports {next_file}; this does not establish a call between these steps."
     return False, None

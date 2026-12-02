@@ -1,6 +1,8 @@
 """Business logic and persistence for Interactive Feature Explorer."""
+import json
 from typing import List, Literal
 
+from fastapi import HTTPException
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -10,8 +12,10 @@ from ai_pipeline.llm import structured_chain
 from ai_pipeline.module_map import SYSTEM as BASE_SYSTEM
 from app.features.feature_explorer.models import FeatureWalkthrough
 from app.features.feature_explorer.trace_engine import TraceContext, trace_feature, verify_step_connection
+from app.models import Repository
 from app.services.qa import LLMCallError
 from app.services.retrieval import hybrid_search
+from app.services.storage import WALKTHROUGH_OVERHEAD_BYTES, check_storage_budget, lock_storage
 
 
 class _LLMStep(BaseModel):
@@ -32,7 +36,7 @@ class _LLMStep(BaseModel):
 class _LLMWalkthrough(BaseModel):
     title: str = Field(description="Concise title for the feature walkthrough")
     summary: str = Field(description="2-3 sentence beginner-friendly overview of how the feature works")
-    steps: List[_LLMStep] = Field(description="Ordered execution steps grounded strictly in the provided code excerpts")
+    steps: List[_LLMStep] = Field(max_length=16, description="Ordered steps grounded in the provided code excerpts")
     limitations: str | None = Field(
         default=None,
         description="Any gaps or missing parts if the retrieved excerpts do not cover the full end-to-end flow",
@@ -113,18 +117,12 @@ def _format_excerpts(ctx: TraceContext) -> str:
 
 def _snap_to_verified_unit(ctx: TraceContext, file_path: str, symbol_name: str | None, start_line: int, end_line: int):
     """Ensure every step references a real retrieved file and valid line range."""
-    units = ctx.chunks_by_file.get(file_path)
+    units = [u for u in ctx.units[:16] if u.file_path == file_path]
     if not units:
         return None
-    # Prefer unit matching symbol_name or overlapping lines
-    chosen = units[0]
-    for u in units:
-        if symbol_name and u.symbol_name and symbol_name.lower() in u.symbol_name.lower():
-            chosen = u
-            break
-        if u.start_line <= start_line <= u.end_line:
-            chosen = u
-            break
+    chosen = next((u for u in units if symbol_name and u.symbol_name == symbol_name), None)
+    if chosen is None:
+        chosen = next((u for u in units if u.start_line <= start_line <= u.end_line), units[0])
 
     s_line = max(chosen.start_line, min(start_line, chosen.end_line))
     e_line = max(s_line, min(end_line, chosen.end_line))
@@ -147,11 +145,11 @@ def _ground_steps(ctx: TraceContext, llm_steps: list[_LLMStep]) -> list[dict]:
                 "step_id": f"step-{len(grounded) + 1}",
                 "order": len(grounded) + 1,
                 "title": raw.title.strip() or f"Inspect {unit.file_path}",
-                "component_type": raw.component_type or unit.component_type,
+                "component_type": unit.component_type,
                 "what_happens": raw.what_happens.strip(),
                 "why_necessary": raw.why_necessary.strip(),
                 "file_path": unit.file_path,
-                "symbol_name": unit.symbol_name or raw.symbol_name,
+                "symbol_name": unit.symbol_name,
                 "symbol_uid": unit.symbol_uid,
                 "start_line": s_line,
                 "end_line": e_line,
@@ -196,18 +194,26 @@ def _ground_steps(ctx: TraceContext, llm_steps: list[_LLMStep]) -> list[dict]:
             curr["evidence_note"] = note or "Sequence inferred from retrieval relevance and architectural layer order."
         else:
             grounded[idx]["connection_to_next"] = None
-            grounded[idx]["relationship_type"] = "verified"
-            grounded[idx]["evidence_note"] = "Final traced step in this walkthrough."
+            grounded[idx]["relationship_type"] = "none"
 
     return grounded
 
 
 def serialize_walkthrough(row: FeatureWalkthrough) -> dict:
-    steps = row.steps or []
+    steps = list(row.steps or [])
+    if steps:
+        steps[-1] = {**steps[-1], "relationship_type": "none", "evidence_note": None}
+    if not row.commit_sha:
+        for i, step in enumerate(steps[:-1]):
+            if step.get("relationship_type") == "verified" and not (step.get("evidence_note") or "").startswith(
+                "Verified call edge:"
+            ):
+                steps[i] = {**step, "relationship_type": "inferred", "evidence_note": None}
     completed = sum(1 for s in steps if s.get("completed"))
     return {
         "id": row.id,
         "repo_id": row.repo_id,
+        "commit_sha": row.commit_sha,
         "feature_query": row.feature_query,
         "title": row.title,
         "summary": row.summary,
@@ -241,40 +247,31 @@ async def generate_and_save_walkthrough(
     session: AsyncSession,
     *,
     user_id: int,
-    repo_id: int,
+    repo: Repository,
     query: str,
     llm,
     embedder,
 ) -> FeatureWalkthrough:
+    repo_id, commit_sha = repo.id, repo.commit_sha
     ctx = await trace_feature(session, repo_id, query, embedder)
-    if not ctx.units:
-        row = FeatureWalkthrough(
-            user_id=user_id,
-            repo_id=repo_id,
-            feature_query=query,
-            title=query[:180],
-            summary="No indexed source code matched this feature query.",
-            steps=[],
-            source_references=[],
-            limitations="Insufficient indexed source evidence was found for this query. Try more specific symbol, endpoint, or module keywords.",
-        )
-        session.add(row)
-        await session.commit()
-        await session.refresh(row)
-        return row
+    title, summary = query[:180], "No indexed source code matched this feature query."
+    limitations = "Insufficient indexed source evidence was found for this query. Try more specific symbol, endpoint, or module keywords."
+    steps = []
+    if ctx.units:
+        try:
+            llm_out = await structured_chain(WALKTHROUGH_PROMPT, llm, _LLMWalkthrough).ainvoke(
+                {
+                    "query": query,
+                    "relationships": _format_relationships(ctx),
+                    "excerpts": _format_excerpts(ctx),
+                }
+            )
+        except Exception as e:  # noqa: BLE001
+            raise LLMCallError("Could not generate the walkthrough.") from e
+        title, summary = llm_out.title[:200], llm_out.summary
+        limitations = llm_out.limitations
+        steps = _ground_steps(ctx, llm_out.steps)
 
-    try:
-        llm_out = await structured_chain(WALKTHROUGH_PROMPT, llm, _LLMWalkthrough).ainvoke(
-            {
-                "query": query,
-                "relationships": _format_relationships(ctx),
-                "excerpts": _format_excerpts(ctx),
-            }
-        )
-    except Exception as e:  # noqa: BLE001
-        raise LLMCallError(str(e)) from e
-
-    steps = _ground_steps(ctx, llm_out.steps)
     source_refs = [
         {
             "file_path": u.file_path,
@@ -286,39 +283,62 @@ async def generate_and_save_walkthrough(
         for u in ctx.units[:16]
     ]
 
-    row = FeatureWalkthrough(
-        user_id=user_id,
-        repo_id=repo_id,
-        feature_query=query,
-        title=llm_out.title[:200],
-        summary=llm_out.summary,
-        steps=steps,
-        source_references=source_refs,
-        limitations=llm_out.limitations,
-    )
+    values = {
+        "user_id": user_id,
+        "repo_id": repo_id,
+        "commit_sha": commit_sha,
+        "feature_query": query,
+        "title": title,
+        "summary": summary,
+        "steps": steps,
+        "source_references": source_refs,
+        "limitations": limitations,
+    }
+    await lock_storage(session)
+    if not await _index_matches(session, repo_id, commit_sha, lock=True):
+        raise HTTPException(409, "The indexed repository changed during generation. Please try again.")
+    # Leave room for the generated ID and timestamps included in storage usage.
+    reservation = len(json.dumps(values, ensure_ascii=False).encode("utf-8")) + WALKTHROUGH_OVERHEAD_BYTES + 256
+    await check_storage_budget(session, reservation)
+    row = FeatureWalkthrough(**values)
     session.add(row)
-    await session.commit()
+    await session.flush()
     await session.refresh(row)
+    await session.commit()
     return row
 
 
-async def list_walkthroughs(session: AsyncSession, *, user_id: int, repo_id: int) -> list[FeatureWalkthrough]:
+async def _index_matches(session: AsyncSession, repo_id: int, commit_sha: str | None, *, lock: bool = False) -> bool:
+    stmt = select(Repository.status, Repository.commit_sha).where(Repository.id == repo_id)
+    if lock:
+        stmt = stmt.with_for_update()
+    return (await session.execute(stmt)).one_or_none() == ("ready", commit_sha)
+
+
+async def list_walkthroughs(
+    session: AsyncSession, *, user_id: int, repo_id: int, before_id: int | None, limit: int
+) -> list[FeatureWalkthrough]:
     stmt = (
         select(FeatureWalkthrough)
         .where(FeatureWalkthrough.user_id == user_id, FeatureWalkthrough.repo_id == repo_id)
-        .order_by(FeatureWalkthrough.updated_at.desc(), FeatureWalkthrough.id.desc())
+        .order_by(FeatureWalkthrough.id.desc())
+        .limit(limit)
     )
+    if before_id is not None:
+        stmt = stmt.where(FeatureWalkthrough.id < before_id)
     return list((await session.execute(stmt)).scalars())
 
 
 async def get_walkthrough(
-    session: AsyncSession, *, walkthrough_id: int, user_id: int, repo_id: int
+    session: AsyncSession, *, walkthrough_id: int, user_id: int, repo_id: int, lock: bool = False
 ) -> FeatureWalkthrough | None:
     stmt = select(FeatureWalkthrough).where(
         FeatureWalkthrough.id == walkthrough_id,
         FeatureWalkthrough.user_id == user_id,
         FeatureWalkthrough.repo_id == repo_id,
     )
+    if lock:
+        stmt = stmt.with_for_update()
     return (await session.execute(stmt)).scalar_one_or_none()
 
 
@@ -341,8 +361,9 @@ async def update_step_completion(
     if not found:
         return None
     walkthrough.steps = updated_steps
-    await session.commit()
+    await session.flush()
     await session.refresh(walkthrough)
+    await session.commit()
     return walkthrough
 
 
@@ -363,6 +384,8 @@ async def answer_step_followup(
     step = next((s for s in (walkthrough.steps or []) if s.get("step_id") == step_id), None)
     if step is None:
         return None
+    if not walkthrough.commit_sha or not await _index_matches(session, walkthrough.repo_id, walkthrough.commit_sha):
+        raise HTTPException(409, "This walkthrough is from an older or unknown index. Generate a new walkthrough.")
 
     retrieval_query = f"{walkthrough.feature_query} {step.get('file_path', '')} {step.get('symbol_name') or ''} {question}"
     hits = await hybrid_search(session, walkthrough.repo_id, retrieval_query, embedder, k=6, pool=24)
@@ -385,7 +408,10 @@ async def answer_step_followup(
             }
         )
     except Exception as e:  # noqa: BLE001
-        raise LLMCallError(str(e)) from e
+        raise LLMCallError("Could not answer the follow-up.") from e
+
+    if not await _index_matches(session, walkthrough.repo_id, walkthrough.commit_sha):
+        raise HTTPException(409, "The indexed repository changed while answering. Generate a new walkthrough.")
 
     valid_citations = [
         c.model_dump()

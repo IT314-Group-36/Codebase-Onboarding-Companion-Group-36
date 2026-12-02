@@ -13,11 +13,13 @@ class FeatureWalkthrough(Base):
     __tablename__ = "feature_walkthroughs"
     __table_args__ = (
         Index("ix_feature_walkthroughs_user_repo_updated", "user_id", "repo_id", "updated_at"),
+        Index("ix_feature_walkthroughs_user_repo_id", "user_id", "repo_id", "id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     repo_id: Mapped[int] = mapped_column(ForeignKey("repositories.id", ondelete="CASCADE"), index=True)
+    commit_sha: Mapped[str | None] = mapped_column(String(40))
     feature_query: Mapped[str] = mapped_column(String(500))
     title: Mapped[str] = mapped_column(String(200))
     summary: Mapped[str] = mapped_column(Text, default="")

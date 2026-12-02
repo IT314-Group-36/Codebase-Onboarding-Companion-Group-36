@@ -1,11 +1,52 @@
 """Unit and API tests for Interactive Feature Explorer."""
-from app.features.feature_explorer.service import _ground_steps, _LLMStep
+import asyncio
+import re
+
+from sqlalchemy import update
+
+from app.api import deps
+from app.core.config import get_settings
+from app.db.session import SessionLocal
+from app.features.feature_explorer.service import _ground_steps, _LLMFollowUp, _LLMStep, _LLMWalkthrough
 from app.features.feature_explorer.trace_engine import (
     TraceContext,
     TracedUnit,
     classify_component,
     verify_step_connection,
 )
+from app.main import app
+from app.models import Repository
+from app.services.storage import storage_usage_bytes
+from tests.test_api import FakeLLM, client, index  # noqa: F401  (client is a fixture)
+
+
+class WalkthroughLLM(FakeLLM):
+    def _respond(self, schema, prompt):
+        if schema is _LLMWalkthrough:
+            excerpts = re.findall(r"file_path=(.*?) \| layer=(\w+).*? \| lines (\d+)-(\d+)", prompt)
+            return schema(
+                title="Checkout walkthrough",
+                summary="Trace the implementation of checkout.",
+                steps=[
+                    _LLMStep(title=f"Read {path}", component_type=layer, what_happens="Read the implementation.",
+                             why_necessary="Understand checkout.", file_path=path, start_line=start, end_line=end)
+                    for path, layer, start, end in excerpts[:2]
+                ],
+            )
+        if schema is _LLMFollowUp:
+            path, start, end = re.search(r"\[1\] (.+?) lines (\d+)-(\d+)", prompt).groups()
+            return schema(answer="The checkout handler forwards the payment.", citations=[
+                {"path": path, "start_line": start, "end_line": end},
+                {"path": "made-up.py", "start_line": 1, "end_line": 2},
+                {"path": path, "start_line": start, "end_line": int(end) + 10_000},
+            ])
+        return super()._respond(schema, prompt)
+
+
+async def generate(client, base):
+    response = await client.post(f"{base}/generate", json={"query": "How does checkout run?"})
+    assert response.status_code == 201, response.text
+    return response.json()
 
 
 def test_classify_component_layers():
@@ -23,7 +64,8 @@ def test_verify_step_connection_distinguishes_verified_and_inferred():
         import_edge_set={("service.py", "models.py")},
     )
     assert verify_step_connection(ctx, "api.py", "api.py::trigger", "service.py", "service.py::run_index")[0] is True
-    assert verify_step_connection(ctx, "service.py", None, "models.py", None)[0] is True
+    assert verify_step_connection(ctx, "service.py", None, "models.py", None)[0] is False
+    assert verify_step_connection(ctx, "api.py", "api.py::trigger", "api.py", "api.py::unrelated")[0] is False
     assert verify_step_connection(ctx, "frontend.jsx", None, "other.py", None)[0] is False
 
 
@@ -75,3 +117,93 @@ def test_ground_steps_rejects_fabricated_files_and_clamps_lines():
     assert grounded[0]["file_path"] == "backend/app/services/indexing.py"
     assert grounded[0]["start_line"] == 10
     assert grounded[0]["end_line"] == 45
+    assert grounded[0]["relationship_type"] == "none"
+    assert grounded[0]["evidence_note"] is None
+
+
+async def test_walkthrough_lifecycle_and_step_citations(client, git_repo):
+    rid = await index(client, git_repo)
+    app.dependency_overrides[deps.get_llm_dep] = WalkthroughLLM
+    base = f"/repos/{rid}/feature-explorer"
+    assert (await client.post(f"{base}/generate", json={"query": "  "})).status_code == 422
+    assert (await client.get(base)).json() == []
+    walkthrough = await generate(client, base)
+    url = f"{base}/{walkthrough['id']}"
+    assert len(walkthrough["commit_sha"]) == 40
+    assert walkthrough["title"] == "Checkout walkthrough"
+    assert len(walkthrough["steps"]) == 2
+    assert walkthrough["steps"][-1]["relationship_type"] == "none"
+    assert (await client.get(url)).json() == walkthrough
+    assert (await client.get(base)).json()[0]["id"] == walkthrough["id"]
+
+    step_id = walkthrough["steps"][0]["step_id"]
+    assert (await client.patch(f"{url}/steps/missing", json={"completed": True})).status_code == 404
+    response = await client.patch(f"{url}/steps/{step_id}", json={"completed": True})
+    assert response.status_code == 200 and response.json()["completed_steps"] == 1
+    assert (await client.get(url)).json()["steps"][0]["completed"] is True
+    assert (await client.get(base)).json()[0]["completed_steps"] == 1
+
+    follow_up = f"{url}/follow-up"
+    body = {"step_id": step_id, "question": "Why is this needed?"}
+    assert (await client.post(follow_up, json={**body, "step_id": "missing"})).status_code == 404
+    assert (await client.post(follow_up, json={**body, "question": "  "})).status_code == 422
+    response = await client.post(follow_up, json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["answer"] == "The checkout handler forwards the payment."
+    assert len(response.json()["citations"]) == 1
+    assert (await client.delete(url)).status_code == 204
+    assert (await client.get(url)).status_code == 404
+    assert (await client.get(base)).json() == []
+
+
+async def test_concurrent_completion_keeps_both_updates(client, git_repo):
+    rid = await index(client, git_repo)
+    app.dependency_overrides[deps.get_llm_dep] = WalkthroughLLM
+    base = f"/repos/{rid}/feature-explorer"
+    walkthrough = await generate(client, base)
+    url = f"{base}/{walkthrough['id']}"
+    responses = await asyncio.gather(*(
+        client.patch(f"{url}/steps/{step['step_id']}", json={"completed": True})
+        for step in walkthrough["steps"]
+    ))
+    assert [response.status_code for response in responses] == [200, 200]
+    assert (await client.get(url)).json()["completed_steps"] == 2
+
+
+async def test_stale_walkthrough_keeps_progress_but_rejects_followup(client, git_repo):
+    rid = await index(client, git_repo)
+    app.dependency_overrides[deps.get_llm_dep] = WalkthroughLLM
+    base = f"/repos/{rid}/feature-explorer"
+    walkthrough = await generate(client, base)
+    url = f"{base}/{walkthrough['id']}"
+    async with SessionLocal() as session:
+        await session.execute(update(Repository).where(Repository.id == rid).values(commit_sha="0" * 40))
+        await session.commit()
+
+    step_id = walkthrough["steps"][0]["step_id"]
+    response = await client.post(f"{url}/follow-up", json={"step_id": step_id, "question": "Why this step?"})
+    assert response.status_code == 409
+    assert (await client.get(url)).json()["commit_sha"] == walkthrough["commit_sha"]
+    assert (await client.patch(f"{url}/steps/{step_id}", json={"completed": True})).status_code == 200
+
+
+async def test_walkthrough_pagination_and_storage_budget(client, git_repo, monkeypatch):
+    rid = await index(client, git_repo)
+    app.dependency_overrides[deps.get_llm_dep] = WalkthroughLLM
+    base = f"/repos/{rid}/feature-explorer"
+    async with SessionLocal() as session:
+        before = await storage_usage_bytes(session)
+    first, second = await generate(client, base), await generate(client, base)
+    assert [row["id"] for row in (await client.get(base, params={"limit": 1})).json()] == [second["id"]]
+    page = await client.get(base, params={"limit": 1, "before_id": second["id"]})
+    assert [row["id"] for row in page.json()] == [first["id"]]
+    assert (await client.get(base, params={"limit": 51})).status_code == 422
+    async with SessionLocal() as session:
+        used = await storage_usage_bytes(session)
+    assert used > before
+    monkeypatch.setattr(get_settings(), "storage_budget_bytes", used)
+    response = await client.post(f"{base}/generate", json={"query": "How does checkout run?"})
+    assert response.status_code == 503
+    assert (await client.delete(f"{base}/{second['id']}")).status_code == 204
+    async with SessionLocal() as session:
+        assert before < await storage_usage_bytes(session) < used

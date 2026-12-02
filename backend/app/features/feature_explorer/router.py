@@ -1,5 +1,5 @@
 """API routes for Interactive Feature Explorer."""
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -51,8 +51,8 @@ async def generate_walkthrough(
         row = await generate_and_save_walkthrough(
             session,
             user_id=user.id,
-            repo_id=repo.id,
-            query=body.query.strip(),
+            repo=repo,
+            query=body.query,
             llm=llm,
             embedder=embedder,
         )
@@ -63,11 +63,13 @@ async def generate_walkthrough(
 
 @router.get("", response_model=list[WalkthroughSummaryOut])
 async def list_saved_walkthroughs(
+    before_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=20, ge=1, le=50),
     repo: Repository = Depends(get_user_repo),
     session: AsyncSession = Depends(get_session),
     user: User = Depends(limit_read),
 ):
-    rows = await list_walkthroughs(session, user_id=user.id, repo_id=repo.id)
+    rows = await list_walkthroughs(session, user_id=user.id, repo_id=repo.id, before_id=before_id, limit=limit)
     return [serialize_walkthrough_summary(r) for r in rows]
 
 
@@ -93,7 +95,7 @@ async def patch_step_progress(
     session: AsyncSession = Depends(get_session),
     user: User = Depends(limit_write),
 ):
-    row = await get_walkthrough(session, walkthrough_id=walkthrough_id, user_id=user.id, repo_id=repo.id)
+    row = await get_walkthrough(session, walkthrough_id=walkthrough_id, user_id=user.id, repo_id=repo.id, lock=True)
     if row is None:
         raise HTTPException(404, "Walkthrough not found")
     updated = await update_step_completion(
@@ -124,7 +126,7 @@ async def ask_step_followup(
             session,
             walkthrough=row,
             step_id=body.step_id,
-            question=body.question.strip(),
+            question=body.question,
             llm=llm,
             embedder=embedder,
         )
