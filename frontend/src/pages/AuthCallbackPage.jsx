@@ -3,7 +3,9 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import CosmicBackground from '../components/CosmicBackground';
-import Button from '../components/Button';
+import LoadingState from '../components/LoadingState';
+import StandaloneState from '../components/StandaloneState';
+import '../components/Button.css';
 import './LoginPage.css';
 
 /**
@@ -39,59 +41,34 @@ export default function AuthCallbackPage() {
   }, [status, navigate]);
 
   return (
-    <div className="cv-login-view">
+    <StandaloneState>
       <CosmicBackground intensity="full" />
-      <div className="cv-login-container" style={{ maxWidth: '480px', margin: '0 auto', textAlign: 'center' }}>
-        <div className="cv-login-action-card" style={{ width: '100%' }}>
-          <div className="cv-login-card-header" style={{ alignItems: 'center' }}>
-            <div className="cv-login-badge">
-              <Sparkles size={16} />
-              <span>GitHub Sign-in</span>
+      <div className="cv-auth-box cv-auth-callback">
+        <div className="cv-auth-callback__label"><Sparkles size={16} aria-hidden="true" /> GitHub Sign-in</div>
+        {status === 'processing' && (
+          <>
+            <h1 className="cv-auth-box__title">Signing you in</h1>
+            <LoadingState message="Finishing sign-in with GitHub..." />
+          </>
+        )}
+        {status === 'success' && (
+          <div role="status">
+            <CheckCircle2 size={36} className="cv-auth-success-icon" aria-hidden="true" />
+            <h1 className="cv-auth-box__title">Signed in</h1>
+            <p>Redirecting to your dashboard...</p>
+          </div>
+        )}
+        {status === 'error' && (
+          <>
+            <div role="alert">
+              <AlertCircle size={36} className="cv-auth-callback__error-icon" aria-hidden="true" />
+              <h1 className="cv-auth-box__title">Sign-in Failed</h1>
+              <p>{errorMsg}</p>
             </div>
-            <h2 className="cv-login-card-title">Signing you in</h2>
-          </div>
-
-          <div style={{ padding: '2rem 1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.25rem' }}>
-            {status === 'processing' && (
-              <>
-                <div className="cv-login-spinner" style={{ width: 36, height: 36, borderWidth: 3 }} />
-                <p style={{ color: 'var(--cv-text-secondary)', fontSize: '0.9375rem' }}>
-                  Finishing sign-in with GitHub...
-                </p>
-              </>
-            )}
-
-            {status === 'success' && (
-              <>
-                <CheckCircle2 size={42} style={{ color: 'var(--cv-success)' }} />
-                <div>
-                  <h3 style={{ color: 'var(--cv-text-primary)', marginBottom: '0.25rem' }}>Signed in</h3>
-                  <p style={{ color: 'var(--cv-text-secondary)', fontSize: '0.875rem' }}>
-                    Redirecting to your dashboard...
-                  </p>
-                </div>
-              </>
-            )}
-
-            {status === 'error' && (
-              <>
-                <AlertCircle size={42} style={{ color: 'var(--cv-danger)' }} />
-                <div>
-                  <h3 style={{ color: 'var(--cv-text-primary)', marginBottom: '0.25rem' }}>Sign-in Failed</h3>
-                  <p style={{ color: 'var(--cv-text-secondary)', fontSize: '0.875rem', marginBottom: '1rem' }}>
-                    {errorMsg}
-                  </p>
-                  <Link to="/">
-                    <Button variant="primary" size="md">
-                      Return to Sign In
-                    </Button>
-                  </Link>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+            <Link className="cv-btn cv-btn--primary cv-btn--md" to="/">Return to Sign In</Link>
+          </>
+        )}
       </div>
-    </div>
+    </StandaloneState>
   );
 }

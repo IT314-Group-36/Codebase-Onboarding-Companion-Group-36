@@ -1,0 +1,14 @@
+.cv-standalone-state {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+}
+
+.cv-standalone-state > .cv-error-state {
+  width: min(100%, 480px);
+  text-align: start;
+}
