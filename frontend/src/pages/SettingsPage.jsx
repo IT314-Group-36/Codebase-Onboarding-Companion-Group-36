@@ -6,7 +6,6 @@ import {
   LogOut,
   Eye,
   Shield,
-  Sliders,
   RotateCcw,
 } from 'lucide-react';
 import GithubIcon from '../components/GithubIcon';
@@ -20,8 +19,7 @@ import './SettingsPage.css';
 
 /**
  * Page 6: Repository and Account Management
- * Clean settings dashboard with grouped sections, repository list,
- * interface preferences, and session controls.
+ * Settings dashboard with GitHub account details, repositories, and session controls.
  */
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -34,12 +32,6 @@ export default function SettingsPage() {
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [reindexingId, setReindexingId] = useState(null);
-
-  // Preference switches
-  const [emailDigest, setEmailDigest] = useState(true);
-  const [onboardingQuests, setOnboardingQuests] = useState(true);
-  const [autoExpandTree, setAutoExpandTree] = useState(true);
-  const [telemetryOptIn, setTelemetryOptIn] = useState(false);
 
   useEffect(() => {
     async function loadRepos() {
@@ -112,7 +104,7 @@ export default function SettingsPage() {
       <div className="cv-settings-header">
         <h1 className="cv-settings-title">Settings</h1>
         <p className="cv-settings-desc">
-          Manage your developer profile, connected GitHub projects, and ingestion preferences.
+          Manage your developer profile, connected GitHub projects, and session.
         </p>
       </div>
 
@@ -240,80 +232,8 @@ export default function SettingsPage() {
           </section>
         </div>
 
-        {/* Right Column: Preferences & Danger Zone */}
+        {/* Right Column: Session Controls */}
         <div className="cv-settings-side-col">
-          {/* Preferences */}
-          <section className="cv-settings-section" aria-label="Interface Preferences">
-            <div className="cv-settings-section__head">
-              <div className="cv-settings-section__title-group">
-                <Sliders size={16} className="cv-settings-section__icon" />
-                <h2 className="cv-settings-section__title">Preferences</h2>
-              </div>
-            </div>
-
-            <div className="cv-settings-switches">
-              <label className="cv-switch-label">
-                <input
-                  type="checkbox"
-                  checked={emailDigest}
-                  onChange={(e) => {
-                    setEmailDigest(e.target.checked);
-                    showToast('Notification preference updated.', 'info');
-                  }}
-                />
-                <div>
-                  <span className="cv-switch-title">Email Analysis Digest</span>
-                  <p className="cv-switch-desc">Receive summaries when AST indexing finishes.</p>
-                </div>
-              </label>
-
-              <label className="cv-switch-label">
-                <input
-                  type="checkbox"
-                  checked={onboardingQuests}
-                  onChange={(e) => {
-                    setOnboardingQuests(e.target.checked);
-                    showToast('Onboarding journey tips updated.', 'info');
-                  }}
-                />
-                <div>
-                  <span className="cv-switch-title">Guided Onboarding Quests</span>
-                  <p className="cv-switch-desc">Display beginner-friendly tasks on dashboard.</p>
-                </div>
-              </label>
-
-              <label className="cv-switch-label">
-                <input
-                  type="checkbox"
-                  checked={autoExpandTree}
-                  onChange={(e) => {
-                    setAutoExpandTree(e.target.checked);
-                    showToast('File tree expansion preference saved.', 'info');
-                  }}
-                />
-                <div>
-                  <span className="cv-switch-title">Auto-Expand Explorer Trees</span>
-                  <p className="cv-switch-desc">Automatically expand nested src directories.</p>
-                </div>
-              </label>
-
-              <label className="cv-switch-label">
-                <input
-                  type="checkbox"
-                  checked={telemetryOptIn}
-                  onChange={(e) => {
-                    setTelemetryOptIn(e.target.checked);
-                    showToast('Telemetry preference updated.', 'info');
-                  }}
-                />
-                <div>
-                  <span className="cv-switch-title">Anonymous Parsing Telemetry</span>
-                  <p className="cv-switch-desc">Help improve module detection heuristics.</p>
-                </div>
-              </label>
-            </div>
-          </section>
-
           {/* Session Termination */}
           <section className="cv-settings-section cv-settings-section--danger" aria-label="Session Termination">
             <h2 className="cv-settings-section__title cv-settings-section__title--danger">Session Controls</h2>
