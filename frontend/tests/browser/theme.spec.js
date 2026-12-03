@@ -62,9 +62,9 @@ async function expectInside(container, control) {
   expect(child.x + child.width, message).toBeLessThanOrEqual(parent.x + parent.width + 1);
 }
 
-async function expectContrast(target, minimum, { foreground = 'color', surface } = {}) {
+async function expectContrast(target, minimum, { foreground = 'color', surface, selection = false } = {}) {
   await expect(target).toBeVisible();
-  await expect.poll(() => target.evaluate((element, { foreground, surface }) => {
+  await expect.poll(() => target.evaluate((element, { foreground, surface, selection }) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -90,11 +90,13 @@ async function expectContrast(target, minimum, { foreground = 'color', surface }
       const stops = backgroundImage.match(/(?:rgba?|color)\([^)]+\)/g);
       layers.push(readColor(stops?.at(-1) ?? backgroundColor));
     }
+    const style = getComputedStyle(element, selection ? '::selection' : null);
+    if (selection) layers.unshift(readColor(style.backgroundColor));
     const background = layers.reduceRight((base, color) => blend(color, base), [255, 255, 255]);
-    const color = readColor(getComputedStyle(element).getPropertyValue(foreground));
+    const color = readColor(style.getPropertyValue(foreground));
     const levels = [luminance(blend(color, background)), luminance(background)].sort((a, b) => b - a);
     return (levels[0] + 0.05) / (levels[1] + 0.05);
-  }, { foreground, surface }), { message: `${target} contrast` }).toBeGreaterThanOrEqual(minimum);
+  }, { foreground, surface, selection }), { message: `${target} contrast` }).toBeGreaterThanOrEqual(minimum);
 }
 
 for (const width of [320, 390]) {
@@ -140,6 +142,36 @@ test('Connect and dependency search show a keyboard focus outline', async ({ pag
   await expect(search).toHaveCSS('outline-style', 'solid');
 });
 
+test('long profile and repository labels fit the shared header and repository pages', async ({ page }) => {
+  const name = 'LongRepositoryName'.repeat(5);
+  const branch = `feature/${'LongBranchSegment'.repeat(9)}`;
+  const longRepo = { ...repo, url: `https://github.com/example/${name}`, branch };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route(/\/api\/(?:auth\/me|repos(?:\/1)?)$/, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = path.endsWith('/auth/me')
+      ? { id: 1, login: 'tester', name: 'LongDisplayName'.repeat(5), github_connected: true }
+      : path.endsWith('/repos') ? [longRepo] : longRepo;
+    return route.fulfill({ json });
+  });
+
+  for (const width of [320, 1100]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/dashboard');
+    await expectInside(page.locator('.cv-home-header'), page.locator('.cv-dashboard-title'));
+    await expectInside(page.getByRole('banner'), page.getByRole('button', { name: 'User profile menu' }));
+    await page.goto('/dependencies/1');
+    await expectInside(page.locator('.cv-depmap-header'), page.locator('.cv-depmap-branch-chip'));
+    await page.goto('/onboarding/1');
+    await expectInside(page.locator('.cv-onboarding-header'), page.locator('.cv-onboarding-branch-chip'));
+    await page.goto('/history/1');
+    await expectInside(page.locator('.cv-history-header'), page.locator('.cv-history-refresh'));
+    await expectInside(page.locator('.cv-history-toolbar'), page.locator('.cv-history-toolbar > span'));
+    await page.goto('/settings');
+    await expectInside(page.locator('.cv-settings-repo-item').first(), page.locator('.cv-settings-repo-item__branch').first());
+  }
+});
+
 test('completion, status, task difficulty, and fallback initials are readable', async ({ page }) => {
   await page.goto('/dashboard');
   for (const selector of ['.cv-home-step__num.is-done', '.cv-home-chip--done', '.cv-home-project .cv-home-chip', '.cv-badge--analyzed', '.cv-topbar__avatar']) {
@@ -179,6 +211,7 @@ test('all editor palettes keep readable syntax without changing the app theme', 
     await expect(editor).toHaveAttribute('data-editor-theme', theme);
     for (const selector of ['.cv-token--comment', '.cv-token--keyword']) {
       await expectContrast(editor.locator(selector).first(), 4.5, { surface: '.cv-code-viewport' });
+      await expectContrast(editor.locator(selector).first(), 4.5, { surface: '.cv-code-viewport', selection: true });
     }
     await expectContrast(editor.locator('.cv-code-footer-banner'), 4.5);
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');

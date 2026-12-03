@@ -3,7 +3,7 @@ import json
 from types import SimpleNamespace
 
 from fastapi import HTTPException
-from sqlalchemy import Text, case, cast, exists, func, select
+from sqlalchemy import Text, case, cast, exists, func, select, tuple_
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -80,16 +80,24 @@ async def create_chat(session: AsyncSession, repo: Repository, title: str) -> Co
     return conversation
 
 
-async def message_page(session: AsyncSession, conversation_id: int, limit: int, offset: int = 0):
+def _message_position():
+    return tuple_(ConversationMessage.created_at, ConversationMessage.id)
+
+
+async def message_page(session: AsyncSession, conversation_id: int, limit: int, offset: int = 0, *,
+                       before: ConversationMessage | None = None):
     """Bound SQL payloads too, so large legacy messages cannot create huge responses."""
     cfg = get_settings()
-    rows = (await session.execute(select(
+    query = select(
         ConversationMessage.id, ConversationMessage.role, ConversationMessage.status, ConversationMessage.created_at,
         func.left(ConversationMessage.content, cfg.max_message_content_bytes).label("content"),
         (func.octet_length(ConversationMessage.content) > cfg.max_message_content_bytes).label("truncated"),
         case((func.octet_length(cast(ConversationMessage.citations, Text)) <= cfg.max_message_citations_bytes,
               ConversationMessage.citations), else_=cast("[]", JSONB)).label("citations"),
     ).where(ConversationMessage.conversation_id == conversation_id)
+    if before is not None:
+        query = query.where(_message_position() < tuple_(before.created_at, before.id))
+    rows = (await session.execute(query
         .order_by(ConversationMessage.created_at.desc(), ConversationMessage.id.desc())
         .limit(limit).offset(offset))).all()
     return [SimpleNamespace(id=row.id, role=row.role, status=row.status, created_at=row.created_at,
@@ -98,7 +106,8 @@ async def message_page(session: AsyncSession, conversation_id: int, limit: int, 
             for row in reversed(rows)]
 
 
-async def reserve_turn(session: AsyncSession, repo: Repository, question: str, conversation_id: int | None):
+async def reserve_turn(session: AsyncSession, repo: Repository, question: str, conversation_id: int | None, *,
+                       ask_hints: dict | None = None):
     """Atomically reserve parent/turn rows; release the lock BEFORE provider work."""
     cfg = get_settings()
     if len(question.encode("utf-8")) > cfg.max_message_content_bytes:
@@ -124,7 +133,8 @@ async def reserve_turn(session: AsyncSession, repo: Repository, question: str, c
         raise HTTPException(403, "Your message limit is reached. Delete an old chat or start a new one if this chat is full.")
     if total + 2 > cfg.max_total_messages:
         raise HTTPException(503, "The server's message storage is full.")
-    await check_storage_budget(session, 2 * message_reservation_bytes()
+    hint_bytes = len(json.dumps(ask_hints, ensure_ascii=False).encode("utf-8")) if ask_hints else 0
+    await check_storage_budget(session, 2 * message_reservation_bytes() + hint_bytes
                                + (CONVERSATION_BYTES if conversation is None else 0))
     if conversation is None:
         conversation = Conversation(user_id=repo.owner_id, repo_id=repo.id,
@@ -137,8 +147,43 @@ async def reserve_turn(session: AsyncSession, repo: Repository, question: str, c
     if conversation.title == DEFAULT_TITLE and not previous:
         conversation.title = question.strip()[:200] or DEFAULT_TITLE
     user_message = ConversationMessage(conversation_id=conversation.id, role="user", content=question, status="completed")
-    assistant_message = ConversationMessage(conversation_id=conversation.id, role="assistant", content="", status="pending")
+    assistant_message = ConversationMessage(conversation_id=conversation.id, role="assistant", content="",
+                                            status="pending", ask_hints=ask_hints)
     session.add_all([user_message, assistant_message])
+    await session.commit()
+    return conversation, user_message, assistant_message, previous
+
+
+async def retry_turn(session: AsyncSession, repo: Repository, conversation_id: int | None, message_id: int):
+    """Reopen an owned failed turn without appending duplicates or spending another storage slot."""
+    await lock_storage(session)
+    conversation = await session.scalar(select(Conversation).where(
+        Conversation.id == conversation_id, Conversation.repo_id == repo.id,
+        Conversation.user_id == repo.owner_id,
+    ))
+    if conversation is None:
+        raise HTTPException(404, "Conversation not found")
+    assistant_message = await session.scalar(select(ConversationMessage).where(
+        ConversationMessage.id == message_id, ConversationMessage.conversation_id == conversation.id,
+        ConversationMessage.role == "assistant",
+    ))
+    if assistant_message is None:
+        raise HTTPException(404, "Answer not found")
+    if assistant_message.status != "failed":
+        raise HTTPException(409, "Only failed answers can be retried.")
+    user_message = await session.scalar(select(ConversationMessage).where(
+        ConversationMessage.conversation_id == conversation.id,
+        _message_position() < tuple_(assistant_message.created_at, assistant_message.id),
+    ).order_by(ConversationMessage.created_at.desc(), ConversationMessage.id.desc()).limit(1))
+    if user_message is None or user_message.role != "user":
+        raise HTTPException(409, "The original question is unavailable.")
+    cfg = get_settings()
+    if len(user_message.content.encode("utf-8")) > cfg.max_message_content_bytes:
+        raise HTTPException(413, "The original question exceeds the configured message byte limit.")
+    previous = await message_page(session, conversation.id, CONTEXT_ROWS, before=user_message)
+    conversation.updated_at = func.now()
+    assistant_message.status = "pending"
+    assistant_message.citations = []
     await session.commit()
     return conversation, user_message, assistant_message, previous
 

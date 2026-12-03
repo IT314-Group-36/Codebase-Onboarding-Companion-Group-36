@@ -119,6 +119,7 @@ function OnboardingJourney({ repoId }) {
   const [guiding, setGuiding] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [genOpen, setGenOpen] = useState(false); // the "describe what you want" panel
+  const [generationError, setGenerationError] = useState('');
   const [genText, setGenText] = useState('');
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -233,6 +234,7 @@ function OnboardingJourney({ repoId }) {
     event?.preventDefault?.();
     if (generating) return;
     setGenerating(true);
+    setGenerationError('');
     try {
       const result = await generateManagedTasks(repoId, genText);
       if (!aliveRef.current) return;
@@ -247,7 +249,7 @@ function OnboardingJourney({ repoId }) {
         .join(', ');
       showToast(`${added.length} new tasks added${mix ? ` (${mix})` : ''}. Existing progress preserved.`, 'success');
     } catch (err) {
-      if (aliveRef.current) showToast(err.message || 'Could not generate tasks', 'error');
+      if (aliveRef.current) setGenerationError(err.message || 'Could not generate tasks. Please try again.');
     } finally {
       if (aliveRef.current) setGenerating(false);
     }
@@ -609,7 +611,8 @@ function OnboardingJourney({ repoId }) {
       <div className="cv-task-actions">
         <div><strong>Generate AI Tasks</strong>
           <p>Analyze README, files, dependencies and issues and get 3 tasks. Describe what you want to work on and what you already know. Each batch has one easy, one medium and one hard task.</p>
-          <Button variant="primary" icon={<Sparkles size={15}/>} onClick={() => setGenOpen((open) => !open)} aria-expanded={genOpen}>
+          <Button variant="primary" icon={<Sparkles size={15}/>} disabled={generating}
+            onClick={() => setGenOpen((open) => !open)} aria-expanded={genOpen}>
             {tasks.length ? 'Generate More Tasks' : 'Generate AI Tasks'}
           </Button>
         </div>
@@ -625,9 +628,10 @@ function OnboardingJourney({ repoId }) {
             onChange={(e) => setGenText(e.target.value)} />
           <span className="cv-gen-count">{genText.length}/{FOCUS_MAX}</span>
         </label>
+        {generationError && <p role="alert" className="cv-onboarding-notice cv-onboarding-notice--error">{generationError}</p>}
         <div className="cv-task-form-actions">
           <Button variant="primary" type="submit" icon={<Sparkles size={15}/>} disabled={generating}>
-            {generating ? 'Generating...' : 'Generate 3 tasks'}
+            {generating ? 'Generating...' : generationError ? 'Try again' : 'Generate 3 tasks'}
           </Button>
           <Button variant="secondary" type="button" disabled={generating} onClick={() => setGenOpen(false)}>Cancel</Button>
         </div>

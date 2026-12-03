@@ -124,4 +124,22 @@ describe('dependency graph — white-box traversal and normalization paths', () 
       expect(Number.isFinite(node.position.y)).toBe(true);
     }
   });
+
+  it('reserves extra layout space for long names and paths, including wide Unicode characters', () => {
+    const nodes = [
+      { id: 'root', data: { name: 'App', path: 'src/app.js' } },
+      { id: 'long-name', data: { name: 'MW@ I/O 模块 '.repeat(8), path: 'src/app.js' } },
+      { id: 'long-path', data: { name: 'App', path: `src/${'archive'.repeat(16)}.js` } },
+    ];
+    const edges = [
+      { source: 'root', target: 'long-name' },
+      { source: 'long-name', target: 'long-path' },
+    ];
+    const { nodes: [root, longName, longPath] } = getLayoutedElements(nodes, edges, { direction: 'TB' });
+
+    expect(longName.height).toBeGreaterThan(root.height);
+    expect(longPath.height).toBeGreaterThan(root.height);
+    expect(longName.position.y).toBeGreaterThan(root.position.y + root.height);
+    expect(longPath.position.y).toBeGreaterThan(longName.position.y + longName.height);
+  });
 });

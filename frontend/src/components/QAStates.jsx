@@ -1,4 +1,5 @@
 import { Sparkles, Loader2 } from 'lucide-react';
+import Button from './Button';
 import ErrorState from './ErrorState';
 import './QAStates.css';
 
@@ -29,25 +30,29 @@ export function StreamingLabel() {
 }
 
 /** Failure inside an assistant bubble: plain words plus one clear next step. */
-export function AnswerError({ kind, message, onRetry, onUseSearch }) {
+export function AnswerError({ kind, message, onRetry, onUseSearch, retryDisabled, retryAfter }) {
   if (kind === 'llm-unconfigured') {
     return (
-      <ErrorState
-        compact
-        title="AI answers are not set up"
-        message="The backend has no LLM key (LLM_API_KEY in backend/.env), so it cannot write answers. Code Search still works without it."
-        actionLabel="Switch to Code Search"
-        onAction={onUseSearch}
-      />
+      <>
+        <ErrorState
+          compact
+          title="AI answers are not set up"
+          message="The backend has no LLM key, so it cannot write answers. Code Search still works without it."
+          actionLabel="Switch to Code Search"
+          onAction={onUseSearch}
+        />
+        {onRetry && <Button variant="secondary" size="sm" onClick={onRetry} disabled={retryDisabled}>Try again</Button>}
+      </>
     );
   }
   return (
     <ErrorState
       compact
       title="Couldn't get an answer"
-      message={message}
+      message={retryAfter ? `${message} The server asked you to wait ${retryAfter} seconds before retrying.` : message}
       actionLabel="Try again"
       onAction={onRetry}
+      actionDisabled={retryDisabled}
     />
   );
 }

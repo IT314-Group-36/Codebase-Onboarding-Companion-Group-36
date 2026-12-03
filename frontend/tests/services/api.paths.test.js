@@ -64,7 +64,7 @@ describe('auth and repository wrapper paths', () => {
     returns({ github_login_enabled: true });
     expect(await api.getAuthConfig()).toEqual({ github_login_enabled: true });
     fetchStub.mockRejectedValueOnce(new Error('offline'));
-    expect(await api.getAuthConfig()).toEqual({ github_login_enabled: false });
+    await expect(api.getAuthConfig()).rejects.toThrow();
   });
 
   it('delegates OAuth to location.assign without making a fetch', () => {
