@@ -218,7 +218,7 @@ export default function HistoryPage() {
   const retry = () => setReloadTick((t) => t + 1);
   const goToPage = (nextPage) => setSelection({ repoId, path: selectedPath, page: nextPage });
 
-  if (loading && !history && !error) return <LoadingState message="Loading repository history…" />;
+  if (loading && !history && !error) return <LoadingState message="Loading repository history…" fullPage />;
 
   return (
     <main className="cv-history-page">

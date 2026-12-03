@@ -13,8 +13,16 @@
 }
 
 .cv-loading--full {
-  min-height: 50vh;
+  /* Page-level loader: fill the whole content area (below the top bar) and sit in its exact centre,
+     so the spinner appears in the same place on every page. 72px = content padding (24 top + 48 bottom). */
+  min-height: calc(100dvh - var(--topbar-height, 56px) - 72px);
   width: 100%;
+}
+
+@media (max-width: 900px) {
+  .cv-loading--full {
+    min-height: calc(100dvh - var(--topbar-height, 56px) - 54px); /* content padding 18 + 36 */
+  }
 }
 
 .cv-backend-wake-notice {
