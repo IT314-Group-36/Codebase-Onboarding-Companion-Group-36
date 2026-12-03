@@ -39,8 +39,7 @@ frontend/
 │   ├── styles/       global CSS and design tokens
 │   └── utils/        helpers (toasts, GitHub URL and branch rules shared with the backend)
 ├── public/
-├── tests/            white-box unit tests: services/, utils/, graph/, setup.js
-├── docs/testing/     guidance for testing categories owned by other team members
+├── tests/            Playwright browser specs and Vitest tests for services, utilities, and graphs
 ├── Dockerfile        dev stage (Vite) and prod stage (nginx)
 ├── nginx.conf        serves the build and proxies /api to the api container
 ├── vite.config.js
@@ -83,8 +82,20 @@ the Playwright traces and failure context.
 
 To run the same suite in Firefox and WebKit locally, use `npx playwright install firefox webkit` followed by
 `npm run test:browser:cross`. On Linux, add `--with-deps` to the install command if browser system libraries
-are missing. Use `npm run test:browser -- --headed` to watch a Chromium run. See the
-[GUI coverage map](docs/testing/GUI_TESTING.md) for scope and limits.
+are missing. Use `npm run test:browser -- --headed` to watch a Chromium run.
+
+| Coverage | Specs |
+|---|---|
+| Protected routes, sign-in and callback, session expiry, repository selection and indexing | [`account-connect.spec.js`](tests/browser/account-connect.spec.js) |
+| Explorer citations, keyboard navigation, source fallback, editor preferences, workspace layout, and dependency map interactions | [`explorer-map.spec.js`](tests/browser/explorer-map.spec.js), [`explorer-workspace.spec.js`](tests/browser/explorer-workspace.spec.js) |
+| Q&A streaming (including long Unicode answers), conversation initialization, follow-ups, clarification, retry, search, and chat deletion | [`qa.spec.js`](tests/browser/qa.spec.js), [`issue-82-conversation-init.spec.js`](tests/browser/issue-82-conversation-init.spec.js) |
+| Walkthrough generation, progress, follow-ups and citations; code explanation fallback and retry | [`feature-explorer.spec.js`](tests/browser/feature-explorer.spec.js), [`issues-83-explanation.spec.js`](tests/browser/issues-83-explanation.spec.js) |
+| Task creation and edits, failed saves, issue sync, guides, History filters, and Settings confirmations | [`tasks-history-settings.spec.js`](tests/browser/tasks-history-settings.spec.js), [`tasks-unified.spec.js`](tests/browser/tasks-unified.spec.js) |
+| Narrow viewports, contrast, keyboard focus, editor palettes, and chart visibility | [`theme.spec.js`](tests/browser/theme.spec.js) |
+
+The [specs](tests/browser/) define the exact assertions. These regressions do not verify live GitHub
+OAuth, database persistence, or the full browser-to-backend stack, and they are not a comprehensive
+visual or accessibility audit.
 
 ## Run with Docker
 
@@ -120,18 +131,13 @@ Install the locked development dependencies with `npm ci` (Node 22).
 | `npm run test:watch` | Rerun tests while editing |
 | `npm run test:coverage` | Generate terminal and HTML coverage reports in `coverage/` |
 
-Vitest runs in Node, without rendering React or launching a browser. The suite inspects branches,
-conditions, loops, transformations, and error handling in the API client, adapters, GitHub validation,
-and dependency-graph algorithms. Network and browser-event dependencies are function stubs.
-No backend, database, credentials, DOM environment, or UI testing packages are required.
+Vitest runs in Node and tests the API client, adapters, GitHub validation, dependency-graph algorithms,
+and selected React components with mocks. These tests do not launch a browser or need a backend,
+database, or credentials.
 
 Coverage is explicitly scoped to five JavaScript modules listed in `vitest.config.js`; it is not
 whole-frontend coverage. Minimums: 95% statements/lines/functions and 85% branches.
 See [tests/README.md](tests/README.md) for the white-box coverage matrix and commands.
-
-GUI, non-functional, mutation, system/black-box, and acceptance testing are separate assignments.
-Their **guidance only** is in [docs/testing/README.md](docs/testing/README.md); no runners, scripts,
-test implementations, or CI jobs for those categories are included here. PDF reports are unchanged.
 
 ### Chat storage controls
 

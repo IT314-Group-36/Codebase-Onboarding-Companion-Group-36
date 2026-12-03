@@ -1,8 +1,7 @@
 # Frontend white-box testing
 
-The Vitest suite described here belongs only to the **white-box assignment**. It examines implementation decisions in
-JavaScript functions. It does not render components, interact with a GUI, start a server, run system
-or acceptance scenarios, measure non-functional qualities, or mutate production code.
+Vitest covers JavaScript logic and selected React components. This guide's coverage matrix describes
+the five logic modules measured by V8. For real-browser tests, see the [Playwright GUI suite](../README.md#gui-tests).
 
 ## Setup and execution
 
@@ -18,10 +17,10 @@ Use Node 22. From `frontend/`, install the locked dependencies with `npm ci`.
 | `npm run lint` | Static code check, not a test category |
 | `npm run build` | Production compilation check, not a system/acceptance test |
 
-Dependencies added for this assignment: Vitest and its V8 coverage provider.
-The Node environment supplies `Event`, `EventTarget`, `Headers`, and text encoders/decoders.
+Vitest runs in Node, which supplies `Event`, `EventTarget`, `Headers`, and text encoders/decoders.
 Each API test substitutes `fetch`; tests never intentionally contact a backend.
-`window` is a small event/redirect stub where required, not a rendered browser environment.
+Logic tests stub `window` where needed. Component tests under `src/` use mocks to inspect component
+output and handlers.
 
 ## Centralized layout
 
@@ -36,13 +35,14 @@ tests/
 │   ├── api.paths.test.js
 │   └── managedTasks.test.js
 ├── utils/
+│   ├── filePicker.test.js
 │   └── github.test.js
 ├── setup.js
 └── README.md
 ```
 
 The unit test files import the implementation from `src/`. The shared setup restores spies, substituted
-globals, and timers after each test. For rendered-page tests, see the [GUI coverage map](../docs/testing/GUI_TESTING.md).
+globals, and timers after each test.
 
 ## White-box design and traceability
 
@@ -72,21 +72,15 @@ Report measurements as **coverage of the white-box module scope**, never whole-f
 Branch coverage does not prove all feasible paths, MC/DC, system correctness, UI usability, security,
 performance, or mutation resistance. Never remove meaningful cases just to improve a percentage.
 
-Verified Node 22 baseline: **203 tests in five files**. Scoped coverage: 99.42% statements,
+Historical Node 22 baseline: **203 tests in five files**. Scoped coverage: 99.42% statements,
 90.12% branches, 100% functions, and 99.79% lines. These figures are measurements of the five
 listed logic modules only, not evidence for any other testing assignment.
 
 ### Known uncovered source issue
 
 `normalizeGraphData` has a bare-array input branch that assigns `rawNodes` but leaves `rawEdges`
-and `rawStats` undefined. Later edge iteration therefore throws rather than returning a model.
-That branch is not claimed as covered/supported by this suite. A production-code decision/fix and
-a dedicated regression case are follow-up work; this assignment does not change application source.
+undefined. Later edge iteration therefore throws rather than returning a model.
+Decide whether to support or reject bare-array input explicitly and add a regression case for that behavior.
 
-Other coverage gaps are visible in the HTML report. Tests cover selected structural paths, not every
-combination of optional fields or every malformed external payload.
-
-## Other testing assignments
-
-Only guidance is provided for teammates in `../docs/testing/`. Their implementation, execution,
-test data, and results belong to their own branches/reports. No completion claims are made here.
+Review uncovered branches in the HTML report when conditions, defaults, or loops change.
+Tests cover selected structural paths, not every combination of optional fields or every malformed external payload.

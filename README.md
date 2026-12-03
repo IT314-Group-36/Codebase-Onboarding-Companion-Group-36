@@ -213,11 +213,17 @@ cd backend && uv run pytest        # needs Postgres with pgvector; skipped other
 cd frontend && npm run lint && npm test && npm run build
 ```
 
-Frontend **white-box unit tests only** are centralized in `frontend/tests/`.
-Run `npm run test:coverage` from `frontend/` for coverage of the explicitly scoped logic modules.
-See [frontend/tests/README.md](frontend/tests/README.md) for setup and scope.
-Other frontend testing assignments have guidance only in
-[frontend/docs/testing/](frontend/docs/testing/README.md); they are not implemented here.
+- [Frontend unit tests](frontend/tests/README.md): run `npm run test:coverage` from `frontend/`
+  for coverage of the scoped logic modules.
+- [Frontend GUI tests](frontend/README.md#gui-tests): run the Playwright browser suite with API fixtures.
+- [Non-functional tests](nft/README.md): run the smoke or full profile against a disposable stack.
+- [Backend mutation testing](backend/mutation_testing/REPORT.md): see the method and before/after scores.
+
+Recorded results are in [Testing_Reports/](Testing_Reports/). The
+[functional and black-box report](Testing_Reports/FUNCTIONAL_TESTING_REPORT.pdf) notes that successful
+end-to-end onboarding task retrieval, Q&A, and code search were blocked in the recorded environment.
+The [acceptance report](Testing_Reports/Acceptance_Testing_Report.pdf) recommends conditional acceptance
+and describes its response-data limitations in section 2.5.
 
 ## Troubleshooting
 
