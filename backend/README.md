@@ -49,7 +49,7 @@ at a scratch database; the suite runs the Alembic migration up and down.
 | GET | `/auth/me` | the signed-in user (401 if not signed in); `github_connected` says a token is saved |
 | POST | `/auth/logout` | signs out for real: clears the cookie and raises the account's `session_version`, so a copied cookie stops working (on every device) |
 | POST | `/auth/logout-all` | "log out everywhere" (needs a session): same revocation, returns 401 without a valid session |
-| POST | `/auth/github/disconnect` | revokes the saved GitHub token at GitHub, then deletes the encrypted copy and leaves the CODEVERSE session active. If GitHub cannot be reached it answers 502 and keeps the token so you can retry |
+| POST | `/auth/github/disconnect` | revokes the saved GitHub token at GitHub, then deletes the encrypted copy and leaves the RepoFox session active. If GitHub cannot be reached it answers 502 and keeps the token so you can retry |
 | GET | `/github/repos?page=&per_page=&q=` | repos the signed-in user can access on GitHub (public and private); `q` filters the page |
 | GET | `/github/branches?repo=owner/name` | default branch and branch names (first 100) |
 | POST | `/repos` | `{url, branch?, access_token?}` register + enqueue indexing (202). Idempotent per user+url+branch |
