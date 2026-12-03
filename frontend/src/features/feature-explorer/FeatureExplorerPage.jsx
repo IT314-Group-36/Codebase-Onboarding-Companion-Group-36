@@ -209,7 +209,7 @@ function FeatureExplorer({ repoId }) {
   };
 
   if (pageLoading) {
-    return <LoadingState message="Loading Feature Explorer…" />;
+    return <LoadingState message="Loading Feature Explorer…" fullPage />;
   }
 
   if (pageError) {

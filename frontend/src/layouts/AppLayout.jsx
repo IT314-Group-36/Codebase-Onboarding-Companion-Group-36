@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
+import LoadingState from '../components/LoadingState';
 import Topbar from '../components/Topbar';
 import CosmicBackground from '../components/CosmicBackground';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -88,7 +89,9 @@ export default function AppLayout() {
           onLogoutRequest={() => setLogoutModalOpen(true)}
         />
         <main className="cv-app-shell__content">
-          <Outlet context={{ explorerPath, reposLoading }} />
+          <Suspense fallback={<LoadingState message="Loading…" fullPage />}>
+            <Outlet context={{ explorerPath, reposLoading }} />
+          </Suspense>
         </main>
       </div>
 

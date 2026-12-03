@@ -27,7 +27,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Suspense fallback={<LoadingState message="Loading…" />}>
+        <Suspense fallback={<LoadingState message="Loading…" fullPage />}>
         <Routes>
           {/* Public / auth */}
           <Route path="/" element={<LoginPage />} />
