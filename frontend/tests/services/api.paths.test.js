@@ -136,8 +136,10 @@ describe('file and explanation paths', () => {
     returns([{ path: 'src/a.py', size: 1 }]);
     expect((await api.getFileTree('007')).tree[0].name).toBe('src');
     returns({ file: {}, symbols: [], imported_by: [], imports: [] });
-    expect((await api.getFileDetails(7, 'src/my file#1.py')).success).toBe(true);
+    const { signal } = new AbortController();
+    expect((await api.getFileDetails(7, 'src/my file#1.py', { signal })).success).toBe(true);
     expect(sent(1).url).toBe('/api/repos/7/files/src/my%20file%231.py');
+    expect(sent(1).signal).toBe(signal);
   });
 
   it.each([['code', 'code'], [undefined, '']])('uses the direct-source branch for content %j', async (content, expected) => {

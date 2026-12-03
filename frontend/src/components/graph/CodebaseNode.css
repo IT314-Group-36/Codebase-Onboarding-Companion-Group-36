@@ -180,14 +180,6 @@
   transition: all 150ms ease;
 }
 
-.cv-node-handle--left {
-  left: -4px !important;
-}
-
-.cv-node-handle--right {
-  right: -4px !important;
-}
-
 .cv-node-card:hover .cv-node-handle,
 .cv-node-card--selected .cv-node-handle {
   background-color: var(--primary) !important;

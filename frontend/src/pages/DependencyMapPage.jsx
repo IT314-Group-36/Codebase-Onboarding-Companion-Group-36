@@ -21,13 +21,14 @@ import {
   RotateCcw,
   Eye,
 } from 'lucide-react';
-import { getDependencyGraph, getRepositoryById } from '../services/api';
+import { getDependencyGraph, getFileDetails, getRepositoryById } from '../services/api';
 import LoadingState from '../components/LoadingState';
 import EmptyState from '../components/EmptyState';
 import StaticAnalysisBadge from '../components/StaticAnalysisBadge';
 import Button from '../components/Button';
 import CodebaseGraph from '../components/graph/CodebaseGraph';
-import { normalizeGraphData } from '../components/graph/graphAdapter';
+import { computeVisibleGraph, normalizeGraphData } from '../components/graph/graphAdapter';
+import { showToast } from '../utils/toast';
 import './DependencyMapPage.css';
 
 /**
@@ -45,9 +46,15 @@ import './DependencyMapPage.css';
  */
 export default function DependencyMapPage() {
   const { repoId } = useParams();
+  return <RepositoryDependencyMap key={repoId} repoId={repoId} />;
+}
+
+function RepositoryDependencyMap({ repoId }) {
   const navigate = useNavigate();
   const graphRef = useRef(null);
   const inspectorRef = useRef(null);
+  const detailsButtonRef = useRef(null);
+  const explorerRequestRef = useRef(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -60,9 +67,14 @@ export default function DependencyMapPage() {
   const [expandedNodeIds, setExpandedNodeIds] = useState(new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLayer, setSelectedLayer] = useState('ALL');
-  const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [layoutDirection, setLayoutDirection] = useState('LR');
+  const [fitRevision, setFitRevision] = useState(0);
+  const [focusRequest, setFocusRequest] = useState(null);
+  const [openingExplorer, setOpeningExplorer] = useState(false);
+
+  useEffect(() => () => explorerRequestRef.current?.abort(), []);
 
   // Load backend data asynchronously without synchronous effect setState
   useEffect(() => {
@@ -118,6 +130,15 @@ export default function DependencyMapPage() {
   const graphModel = useMemo(() => {
     return normalizeGraphData(rawGraphData);
   }, [rawGraphData]);
+  const { visibleNodes, visibleEdges } = useMemo(() => computeVisibleGraph({
+    graphModel,
+    expandedNodeIds,
+    searchQuery,
+    selectedLayer,
+    revealedNodeId: focusRequest?.nodeId,
+  }), [graphModel, expandedNodeIds, searchQuery, selectedLayer, focusRequest]);
+  const canExpand = graphModel.rawEdges.some(({ source }) => !expandedNodeIds.has(source));
+  const searchMatchCount = visibleNodes.filter((node) => node.data.isSearchMatch).length;
 
   // Escape key exits fullscreen
   useEffect(() => {
@@ -152,12 +173,19 @@ export default function DependencyMapPage() {
       }
     }
     setExpandedNodeIds(allExpandable);
+    setFitRevision((revision) => revision + 1);
   }, [graphModel.outEdgesMap]);
 
   // Collapse all branches back to root seeds
   const handleCollapseAll = useCallback(() => {
-    setExpandedNodeIds(new Set(graphModel.rootNodeIds));
-  }, [graphModel.rootNodeIds]);
+    setExpandedNodeIds(new Set());
+    setFocusRequest(null);
+    if (!graphModel.rootNodeIds.includes(selectedNodeId)) {
+      setSelectedNodeId(graphModel.rootNodeIds[0] ?? null);
+      setIsInspectorOpen(false);
+    }
+    setFitRevision((revision) => revision + 1);
+  }, [graphModel.rootNodeIds, selectedNodeId]);
 
   // Node selection & camera focus
   const handleSelectNode = useCallback((nodeId) => {
@@ -170,9 +198,7 @@ export default function DependencyMapPage() {
   const handleSelectAndFocusNode = useCallback((nodeId) => {
     setSelectedNodeId(nodeId);
     setIsInspectorOpen(true);
-    if (graphRef.current) {
-      graphRef.current.focusNode(nodeId);
-    }
+    setFocusRequest({ nodeId });
   }, []);
 
   // Open file in Code Explorer
@@ -189,14 +215,6 @@ export default function DependencyMapPage() {
     return graphModel.nodesMap.get(selectedNodeId) || null;
   }, [selectedNodeId, graphModel.nodesMap]);
 
-  // Plain-English "uses X, used by Y" sentence for the selected module (comes from the /map modules list)
-  const moduleSummary = useMemo(() => {
-    if (!selectedNodeId || !rawGraphData?.modules) return '';
-    const norm = (p) => String(p || '').replace(/\/+$/, '');
-    const mod = rawGraphData.modules.find((m) => norm(m.path) === norm(selectedNodeId));
-    return mod?.relationship_summary || '';
-  }, [selectedNodeId, rawGraphData]);
-
   // Connected incoming (dependents) and outgoing (dependencies)
   const connectedLists = useMemo(() => {
     if (!selectedNodeId) return { incoming: [], outgoing: [] };
@@ -210,6 +228,32 @@ export default function DependencyMapPage() {
     const normalizePath = (path) => String(path || '').replace(/\/+$/, '');
     return rawGraphData.modules.find((module) => normalizePath(module.path) === normalizePath(selectedNode.path)) || null;
   }, [selectedNode, rawGraphData]);
+  const keyFiles = selectedModule?.key_files || selectedNode?.metadata?.keyFiles || [];
+
+  async function openSelectedInExplorer() {
+    if (explorerRequestRef.current) return;
+    if (keyFiles.length) {
+      handleOpenInExplorer(keyFiles[0]);
+      return;
+    }
+    const path = selectedNode.path;
+    const controller = new AbortController();
+    explorerRequestRef.current = controller;
+    setOpeningExplorer(true);
+    try {
+      // Paths can refer to either a file or a folder, including names with dots
+      // or files without an extension. Use the indexed file endpoint to tell.
+      await getFileDetails(repoId, path, { signal: controller.signal });
+      if (!controller.signal.aborted) handleOpenInExplorer(path);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error.status === 404) handleOpenInExplorer();
+      else showToast(error.message || 'Could not open this module in Explore code.', 'error');
+    } finally {
+      explorerRequestRef.current = null;
+      if (!controller.signal.aborted) setOpeningExplorer(false);
+    }
+  }
 
   const moduleGroups = useMemo(() => {
     const counts = new Map();
@@ -288,34 +332,29 @@ export default function DependencyMapPage() {
                 <GitBranch size={12} /> {effectiveRepo.branch}
               </span>
             </div>
-            <p className="cv-depmap-subtitle">
-              A picture of how the parts of this project connect to each other. Click a part to see details.
-            </p>
-            <StaticAnalysisBadge kind="graph" />
           </div>
         </div>
 
-        {/* Graph Telemetry Stats */}
-        <div className="cv-depmap-header__stats">
-          <div className="cv-depmap-stat-pill" title="How many parts of the project we found">
-            <span className="cv-depmap-stat-num">{graphModel.stats.totalNodes}</span>
-            <span className="cv-depmap-stat-label">Parts</span>
+        <div className="cv-depmap-header__tools">
+          <div className="cv-depmap-header__stats" aria-label="Map statistics" role="group">
+            <div className="cv-depmap-stat-pill" title="How many parts of the project we found">
+              <span className="cv-depmap-stat-num">{graphModel.stats.totalNodes}</span>
+              <span className="cv-depmap-stat-label">Parts</span>
+            </div>
+            <div className="cv-depmap-stat-pill" title="How many links connect those parts">
+              <span className="cv-depmap-stat-num">{graphModel.stats.totalEdges}</span>
+              <span className="cv-depmap-stat-label">Links</span>
+            </div>
+            <div className="cv-depmap-stat-pill" title="Strongly connected groups of modules">
+              <span className="cv-depmap-stat-num cv-depmap-stat-num--cycles">{graphModel.stats.circularDependencies}</span>
+              <span className="cv-depmap-stat-label">Cycles</span>
+            </div>
+            <div className="cv-depmap-stat-pill" title="Maximum hierarchy depth">
+              <span className="cv-depmap-stat-num">{graphModel.stats.maxDepth}</span>
+              <span className="cv-depmap-stat-label">{graphModel.stats.maxDepth === 1 ? 'Level' : 'Levels'}</span>
+            </div>
           </div>
-          <div className="cv-depmap-stat-pill" title="How many links connect those parts">
-            <span className="cv-depmap-stat-num">{graphModel.stats.totalEdges}</span>
-            <span className="cv-depmap-stat-label">Links</span>
-          </div>
-          <div className="cv-depmap-stat-pill" title="Strongly connected groups of modules">
-            <span className="cv-depmap-stat-num cv-depmap-stat-num--cycles">
-              {graphModel.stats.circularDependencies}
-            </span>
-            <span className="cv-depmap-stat-label">Cycles</span>
-          </div>
-          <div className="cv-depmap-stat-pill" title="Maximum Hierarchy Depth">
-            <span className="cv-depmap-stat-num">{graphModel.stats.maxDepth}</span>
-            <span className="cv-depmap-stat-label">Levels</span>
-          </div>
-
+          <StaticAnalysisBadge kind="graph" className="cv-depmap-analysis" />
           <Button
             variant="secondary"
             size="sm"
@@ -326,17 +365,6 @@ export default function DependencyMapPage() {
             Explore code
           </Button>
 
-          {isFullscreen && (
-            <button
-              type="button"
-              className="cv-depmap-exit-fs-btn"
-              onClick={() => setIsFullscreen(false)}
-              title="Exit Fullscreen (Esc)"
-            >
-              <Minimize size={14} />
-              <span>Exit Fullscreen</span>
-            </button>
-          )}
         </div>
       </header>
 
@@ -350,14 +378,21 @@ export default function DependencyMapPage() {
             className="cv-depmap-search-input"
             placeholder="Search for a part of the project..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(event) => {
+              const query = event.target.value;
+              setSearchQuery(query);
+              if (!query.trim()) setFitRevision((revision) => revision + 1);
+            }}
             aria-label="Search for a part of the project"
           />
           {searchQuery && (
             <button
               type="button"
               className="cv-depmap-clear-search"
-              onClick={() => setSearchQuery('')}
+              onClick={() => {
+                setSearchQuery('');
+                setFitRevision((revision) => revision + 1);
+              }}
               aria-label="Clear search"
             >
               <X size={13} />
@@ -365,33 +400,29 @@ export default function DependencyMapPage() {
           )}
         </div>
 
-        {/* Repository-aware module group filters */}
-        <div className="cv-depmap-filters" role="tablist" aria-label="Highlight a module group">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={selectedLayer === 'ALL'}
-            className={`cv-depmap-filter-chip ${selectedLayer === 'ALL' ? 'cv-depmap-filter-chip--active' : ''}`}
-            onClick={() => setSelectedLayer('ALL')}
-          >
-            All modules <span className="cv-depmap-filter-count">{graphModel.stats.totalNodes}</span>
-          </button>
+        <select
+          className="cv-depmap-filter"
+          value={selectedLayer}
+          aria-label="Highlight a module group"
+          onChange={(event) => {
+            setSelectedLayer(event.target.value);
+            setFitRevision((revision) => revision + 1);
+          }}
+        >
+          <option value="ALL">All modules ({graphModel.stats.totalNodes})</option>
           {moduleGroups.map(([group, count]) => (
-            <button key={group} type="button" role="tab" aria-selected={selectedLayer === `folder:${group}`}
-              className={`cv-depmap-filter-chip ${selectedLayer === `folder:${group}` ? 'cv-depmap-filter-chip--active' : ''}`}
-              onClick={() => setSelectedLayer(`folder:${group}`)}>
-              {group} <span className="cv-depmap-filter-count">{count}</span>
-            </button>
+            <option key={group} value={`folder:${group}`}>{group} ({count})</option>
           ))}
-        </div>
+        </select>
 
         {/* Viewport & Hierarchy Tools */}
         <div className="cv-depmap-viewport-tools">
           <button
             type="button"
             className="cv-depmap-tool-btn"
+            disabled={visibleEdges.length === 0}
             onClick={() => setLayoutDirection((direction) => direction === 'LR' ? 'TB' : 'LR')}
-            title={layoutDirection === 'LR' ? 'Switch to vertical layout' : 'Switch to horizontal layout'}
+            title={visibleEdges.length === 0 ? 'Unconnected modules use a grid' : layoutDirection === 'LR' ? 'Switch to vertical layout' : 'Switch to horizontal layout'}
             aria-label={layoutDirection === 'LR' ? 'Switch to vertical layout' : 'Switch to horizontal layout'}
           >
             <GitBranch size={15} />
@@ -401,15 +432,17 @@ export default function DependencyMapPage() {
           {selectedNode && (
             <button
               type="button"
-              className={`cv-depmap-tool-btn${isInspectorOpen ? ' cv-depmap-tool-btn--inline-details' : ''}`}
+              className={`cv-depmap-tool-btn${isInspectorOpen ? ' cv-depmap-tool-btn--active' : ''}`}
+              ref={detailsButtonRef}
               onClick={() => {
-                setIsInspectorOpen(true);
-                if (!isFullscreen && window.matchMedia('(max-width: 700px)').matches) {
+                setIsInspectorOpen(!isInspectorOpen);
+                if (!isInspectorOpen && !isFullscreen && window.matchMedia('(max-width: 700px)').matches) {
                   requestAnimationFrame(() => inspectorRef.current?.scrollIntoView({ block: 'start' }));
                 }
               }}
-              title="Open module details"
-              aria-label="Open module details"
+              title={isInspectorOpen ? 'Hide module details' : 'Open module details'}
+              aria-label={isInspectorOpen ? 'Hide module details' : 'Open module details'}
+              aria-expanded={isInspectorOpen}
             >
               <Eye size={15} /><span className="cv-depmap-tool-btn-text">Details</span>
             </button>
@@ -419,7 +452,8 @@ export default function DependencyMapPage() {
             type="button"
             className="cv-depmap-tool-btn"
             onClick={handleExpandAll}
-            title="Show every connection"
+            disabled={!canExpand}
+            title={graphModel.rawEdges.length ? 'Expand all module branches' : 'No connections to expand'}
             aria-label="Expand all module branches"
           >
             <Plus size={15} />
@@ -430,7 +464,8 @@ export default function DependencyMapPage() {
             type="button"
             className="cv-depmap-tool-btn"
             onClick={handleCollapseAll}
-            title="Collapse to Root Seeds"
+            disabled={graphModel.rawEdges.length === 0 || (!expandedNodeIds.size && !focusRequest)}
+            title={graphModel.rawEdges.length ? 'Collapse to root modules' : 'No connections to collapse'}
             aria-label="Collapse to root seeds"
           >
             <Minus size={15} />
@@ -473,7 +508,7 @@ export default function DependencyMapPage() {
             type="button"
             className="cv-depmap-tool-btn"
             onClick={() => graphRef.current?.resetView()}
-            title="Reset Camera"
+            title="Restore the starting camera view"
             aria-label="Reset camera"
           >
             <RotateCcw size={14} />
@@ -487,6 +522,7 @@ export default function DependencyMapPage() {
             onClick={() => setIsFullscreen(!isFullscreen)}
             title={isFullscreen ? 'Exit Fullscreen' : 'Full-Screen Graph Mode'}
             aria-label="Toggle fullscreen mode"
+            aria-pressed={isFullscreen}
           >
             {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
           </button>
@@ -495,32 +531,40 @@ export default function DependencyMapPage() {
 
       {/* Main Workspace Canvas Area */}
       <div className="cv-depmap-workspace">
-        <CodebaseGraph
-          ref={graphRef}
-          graphModel={graphModel}
-          expandedNodeIds={expandedNodeIds}
-          selectedNodeId={selectedNodeId}
-          searchQuery={searchQuery}
-          selectedLayer={selectedLayer}
-          direction={layoutDirection}
-          onSelectNode={handleSelectNode}
-          onToggleExpand={handleToggleExpand}
-          isFullscreen={isFullscreen}
-        />
-
-        {/* Legend (top left, so the details panel never covers it) */}
-        <div className="cv-depmap-hud-legend">
-          <div className="cv-depmap-hud-item">
-            <span className="cv-depmap-hud-dot cv-depmap-hud-dot--active" />
-            <span>Selected connection</span>
-          </div>
-          <div className="cv-depmap-hud-item">
-            <span className="cv-depmap-hud-dot cv-depmap-hud-dot--inactive" />
-            <span>Other connections</span>
-          </div>
-          <div className="cv-depmap-hud-item cv-depmap-hud-hint">
-            <span>Click a part for details · Click +N to show what it uses</span>
-          </div>
+        <div className="cv-depmap-canvas">
+          <CodebaseGraph
+            ref={graphRef}
+            visibleNodes={visibleNodes}
+            visibleEdges={visibleEdges}
+            fitRevision={fitRevision}
+            focusRequest={focusRequest}
+            selectedNodeId={selectedNodeId}
+            searchQuery={searchQuery}
+            direction={layoutDirection}
+            onSelectNode={handleSelectNode}
+            onToggleExpand={handleToggleExpand}
+            isFullscreen={isFullscreen}
+          />
+          {searchQuery.trim() && (
+            <div className="cv-depmap-canvas-notice" role="status">
+              {searchMatchCount ? `${searchMatchCount} matching ${searchMatchCount === 1 ? 'module' : 'modules'}` : 'No matching modules'}
+            </div>
+          )}
+          {!searchQuery.trim() && graphModel.stats.totalEdges === 0 && (
+            <p className="cv-depmap-canvas-notice">No links detected. Select a module for details.</p>
+          )}
+          {visibleEdges.length > 0 && (
+            <div className="cv-depmap-hud-legend">
+              <div className="cv-depmap-hud-item">
+                <span className="cv-depmap-hud-dot cv-depmap-hud-dot--active" />
+                <span>Selected connection</span>
+              </div>
+              <div className="cv-depmap-hud-item">
+                <span className="cv-depmap-hud-dot cv-depmap-hud-dot--inactive" />
+                <span>Other connections</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Module Details Inspector Drawer (Right Side) */}
@@ -537,7 +581,10 @@ export default function DependencyMapPage() {
               <button
                 type="button"
                 className="cv-depmap-inspector__close"
-                onClick={() => setIsInspectorOpen(false)}
+                onClick={() => {
+                  setIsInspectorOpen(false);
+                  detailsButtonRef.current?.focus({ preventScroll: true });
+                }}
                 title="Close Inspector"
                 aria-label="Close inspector"
               >
@@ -555,7 +602,7 @@ export default function DependencyMapPage() {
                 <div className="cv-depmap-inspector__meta-item">
                     <span className="cv-depmap-inspector__meta-label">Key files</span>
                   <span className="cv-depmap-inspector__meta-val">
-                    {(selectedModule?.key_files || selectedNode.metadata?.keyFiles || []).length || 'Not listed'}
+                    {keyFiles.length || 'Not listed'}
                   </span>
                 </div>
                 <div className="cv-depmap-inspector__meta-item">
@@ -574,21 +621,22 @@ export default function DependencyMapPage() {
                   variant="primary"
                   size="md"
                   icon={<FolderTree size={16} />}
-                  onClick={() => handleOpenInExplorer(selectedModule?.key_files?.[0] || selectedNode.metadata?.keyFiles?.[0] || null)}
+                  onClick={openSelectedInExplorer}
+                  loading={openingExplorer}
                   className="cv-depmap-open-explorer-btn"
                 >
                   Open in Explorer
                 </Button>
               </div>
 
-              {(selectedModule?.key_files || selectedNode.metadata?.keyFiles || []).length > 0 && (
+              {keyFiles.length > 0 && (
                 <div className="cv-depmap-inspector__section">
                   <h4 className="cv-depmap-inspector__section-title">Key files</h4>
                   <div className="cv-depmap-key-files">
-                    {(selectedModule?.key_files || selectedNode.metadata.keyFiles).slice(0, 8).map((path) => (
+                    {keyFiles.slice(0, 8).map((path) => (
                       <button type="button" key={path} title={`Open ${path} in Explorer`} onClick={() => handleOpenInExplorer(path)}>{path}</button>
                     ))}
-                    {(selectedModule?.key_files || selectedNode.metadata.keyFiles).length > 8 && <span>+{(selectedModule?.key_files || selectedNode.metadata.keyFiles).length - 8} more</span>}
+                    {keyFiles.length > 8 && <span>+{keyFiles.length - 8} more</span>}
                   </div>
                 </div>
               )}
@@ -605,7 +653,7 @@ export default function DependencyMapPage() {
                   <div className="cv-depmap-pill-list">
                     {connectedLists.incoming.map((edge) => (
                       <button
-                        key={`incoming-${edge.source}`}
+                        key={edge.edgeId}
                         type="button"
                         className="cv-depmap-rel-chip cv-depmap-rel-chip--incoming"
                         onClick={() => handleSelectAndFocusNode(edge.source)}
@@ -632,7 +680,7 @@ export default function DependencyMapPage() {
                   <div className="cv-depmap-pill-list">
                     {connectedLists.outgoing.map((edge) => (
                       <button
-                        key={`outgoing-${edge.target}`}
+                        key={edge.edgeId}
                         type="button"
                         className="cv-depmap-rel-chip cv-depmap-rel-chip--outgoing"
                         onClick={() => handleSelectAndFocusNode(edge.target)}
@@ -663,9 +711,9 @@ export default function DependencyMapPage() {
                     (selectedNode.type === 'util' && 'A small helper used in many places.') ||
                     'A part of the project.'}
                 </p>
-                {moduleSummary && (
+                {selectedModule?.relationship_summary && (
                   <p className="cv-depmap-inspector__box-text" style={{ marginTop: '0.5rem', opacity: 0.85 }}>
-                    {moduleSummary}
+                    {selectedModule.relationship_summary}
                   </p>
                 )}
               </div>

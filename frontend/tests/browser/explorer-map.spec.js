@@ -88,22 +88,33 @@ test('Dependency Map expands modules, finds a match, operates the viewport, and 
   });
   await page.goto('/dependencies/1');
   const node = page.getByRole('button', { name: /Module: Formatter/ });
+  const viewport = page.locator('.react-flow__viewport');
+  const camera = () => viewport.evaluate((el) => el.style.transform);
+  await expect.poll(camera).not.toMatch(/^(?:|translate\(0px, 0px\) scale\(1\))$/);
+  const startingCamera = await camera();
   await page.getByRole('button', { name: 'Collapse to root seeds' }).click();
   await expect(node).toHaveCount(0);
   await page.getByRole('button', { name: 'Expand all module branches' }).click();
   await expect(node).toBeVisible();
-  const library = page.getByRole('tab', { name: /^lib\b/ });
-  await library.click();
-  await expect(library).toHaveAttribute('aria-selected', 'true');
+  const folder = page.getByRole('combobox', { name: 'Highlight a module group' });
+  await folder.selectOption('folder:lib');
+  await expect(folder).toHaveValue('folder:lib');
+  await expect(page.getByRole('button', { name: /Module: Application/ })).toHaveClass(/--dimmed/);
   await page.getByRole('textbox', { name: 'Search for a part of the project' }).fill('Formatter');
   await expect(node).toHaveClass(/--search-match/);
   await page.getByRole('button', { name: 'Clear search' }).click();
-  await page.getByRole('button', { name: 'Close inspector' }).click();
+  await expect(page.getByRole('complementary', { name: 'Module Details Inspector' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Fit graph to viewport' }).click();
-  const viewport = page.locator('.react-flow__viewport');
-  const beforeZoom = await viewport.evaluate((el) => el.style.transform);
+  await expect.poll(camera).not.toBe(startingCamera);
+  const beforeZoom = await camera();
   await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect.poll(() => viewport.evaluate((el) => el.style.transform)).not.toBe(beforeZoom);
+  await expect.poll(camera).not.toBe(beforeZoom);
+  await page.getByRole('button', { name: 'Reset camera' }).click();
+  await expect.poll(camera).toBe(startingCamera);
+  await page.getByRole('button', { name: 'Switch to vertical layout' }).click();
+  await expect(node.locator('.react-flow__handle-top')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Switch to horizontal layout' }).click();
+  await expect(node.locator('.react-flow__handle-left')).toHaveCount(1);
   await page.getByRole('button', { name: 'Toggle fullscreen mode' }).click();
   await expect(page.locator('.cv-depmap-page')).toHaveClass(/--fullscreen/);
   await page.keyboard.press('Escape');
@@ -126,6 +137,7 @@ test('Dependency Map lets the page scroll over the graph and shows mobile detail
   });
   await page.setViewportSize({ width: 390, height: 760 });
   await page.goto('/dependencies/1');
+  await page.getByRole('button', { name: 'Open module details' }).click();
   const graph = page.locator('.react-flow__pane');
   await graph.hover({ position: { x: 25, y: 145 } });
   const before = await page.evaluate(() => window.scrollY);
@@ -134,6 +146,71 @@ test('Dependency Map lets the page scroll over the graph and shows mobile detail
   const inspector = page.getByRole('complementary', { name: 'Module Details Inspector' });
   await expect(inspector).toHaveCSS('position', 'static');
   await expect(inspector.locator('.cv-depmap-inspector__content')).toHaveCSS('overflow-y', 'visible');
+  await inspector.getByRole('button', { name: 'Close inspector' }).click();
   await page.getByRole('button', { name: 'Open module details' }).click();
   await expect(inspector.getByRole('heading', { name: 'Application' })).toBeInViewport();
+});
+
+test('Dependency Map reveals a collapsed relationship and opens the exact source file', async ({ page }) => {
+  await mockApi(page, {
+    'GET /api/repos/1/map': {
+      graph: {
+        nodes: [
+          { id: 'app', name: 'Application', path: 'src/app.js' },
+          { id: 'helpers', name: 'Helpers', path: 'src/helpers.js' },
+          { id: 'a', name: 'Cycle A', path: 'cycle/a.js' },
+          { id: 'b', name: 'Cycle B', path: 'cycle/b.js' },
+        ],
+        edges: [{ source: 'app', target: 'helpers' }, { source: 'a', target: 'b' }, { source: 'b', target: 'a' }],
+      },
+    },
+  });
+  await page.goto('/dependencies/1');
+  const app = page.getByRole('button', { name: /Module: Application/ });
+  const helpers = page.getByRole('button', { name: /Module: Helpers/ });
+  await page.getByRole('button', { name: 'Collapse to root seeds' }).click();
+  await expect(helpers).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Module: Cycle B/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Expand all module branches' }).click();
+  await expect(page.getByRole('button', { name: /Module: Cycle B/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Collapse to root seeds' }).click();
+  await app.press('Enter');
+  const inspector = page.getByRole('complementary', { name: 'Module Details Inspector' });
+  await expect(inspector.getByRole('heading', { name: 'Application' })).toBeVisible();
+  await inspector.getByTitle('Select & focus helpers').click();
+  await expect(helpers).toHaveAttribute('aria-pressed', 'true');
+  await expect(helpers).toBeInViewport();
+  await expect(inspector.getByRole('heading', { name: 'Helpers' })).toBeVisible();
+  await inspector.getByRole('button', { name: 'Open in Explorer' }).click();
+  await expect(page).toHaveURL(/\/explorer\/1\?file=src%2Fhelpers\.js$/);
+  await expect(page.locator('.cv-code-syntax')).toContainText('export const helper');
+});
+
+test('Dependency Map gives disconnected modules room on desktop and in mobile fullscreen', async ({ page }) => {
+  const names = ['Binary Search Trees', 'Dynamic Programming', 'Graphs', 'Snippets', 'Stack & Queue', 'Trees', 'Two Pointers'];
+  await mockApi(page, {
+    'GET /api/repos/1/map': {
+      graph: { nodes: names.map((name) => ({ id: name, path: name, name })), edges: [] },
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 670 });
+  await page.goto('/dependencies/1');
+  const map = page.locator('.cv-depmap-page');
+  const canvas = page.locator('.cv-depmap-canvas');
+  await expect(map.getByText('No links detected.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Expand all module branches' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Collapse to root seeds' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Switch to vertical layout' })).toBeDisabled();
+  await expect.poll(() => canvas.evaluate((el) => el.clientHeight / el.closest('.cv-depmap-page').clientHeight))
+    .toBeGreaterThan(0.7);
+  for (const name of names) {
+    await expect(page.getByRole('button', { name: `Module: ${name}, Layer: Directory Module`, exact: true })).toBeInViewport({ ratio: 0.95 });
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole('button', { name: 'Toggle fullscreen mode' }).click();
+  await expect.poll(() => canvas.evaluate((el) => el.clientHeight)).toBeGreaterThan(480);
+  await page.getByRole('textbox', { name: 'Search for a part of the project' }).fill('no-such-module');
+  await expect(map.getByRole('status')).toHaveText('No matching modules');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(map.getByRole('status')).toHaveCount(0);
 });
