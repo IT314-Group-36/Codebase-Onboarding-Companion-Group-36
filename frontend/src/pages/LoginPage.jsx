@@ -13,7 +13,8 @@ import CosmicBackground from '../components/CosmicBackground';
 import Button from '../components/Button';
 import GithubIcon from '../components/GithubIcon';
 import { useAuth } from '../context/useAuth';
-import { getAuthConfig, warmUpBackend } from '../services/api';
+import { getAuthConfig } from '../services/api';
+import ErrorState from '../components/ErrorState';
 import './LoginPage.css';
 
 /**
@@ -24,22 +25,23 @@ import './LoginPage.css';
 export default function LoginPage() {
   const { login, isAuthenticated, loading } = useAuth();
   const [githubEnabled, setGithubEnabled] = useState(null); // null = still checking
+  const [configError, setConfigError] = useState(false);
+  const [configAttempt, setConfigAttempt] = useState(0);
   const [redirecting, setRedirecting] = useState(false);
 
-  // Start waking a sleeping free-tier backend right away, before the user reaches the Q&A page
   useEffect(() => {
-    warmUpBackend();
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    getAuthConfig().then((config) => {
-      if (alive) setGithubEnabled(Boolean(config.github_login_enabled));
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
+    if (loading || isAuthenticated) return undefined;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
+    getAuthConfig(signal)
+      .then((config) => {
+        if (!controller.signal.aborted) setGithubEnabled(Boolean(config.github_login_enabled));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setConfigError(true);
+      });
+    return () => controller.abort();
+  }, [loading, isAuthenticated, configAttempt]);
 
   // Already signed in: skip the login screen
   if (!loading && isAuthenticated) return <Navigate to="/dashboard" replace />;
@@ -146,11 +148,23 @@ export default function LoginPage() {
                 </div>
               )}
 
+              {configError && (
+                <ErrorState
+                  compact
+                  title="Couldn’t check GitHub sign-in"
+                  message="The backend didn’t respond. Try again to check whether sign-in is available."
+                  onAction={() => {
+                    setConfigError(false);
+                    setConfigAttempt((attempt) => attempt + 1);
+                  }}
+                />
+              )}
+
               <div className="cv-auth-cta-stack">
                 <Button
                   variant="primary"
                   size="lg"
-                  loading={redirecting || loading || githubEnabled === null}
+                  loading={redirecting || loading || (githubEnabled === null && !configError)}
                   disabled={githubEnabled !== true}
                   icon={<GithubIcon size={18} />}
                   onClick={handleGitHubAuth}

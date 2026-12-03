@@ -25,7 +25,7 @@ const {
   checkHealth,
   askCodebaseQuestionStream,
   fetchWithWakeRetry,
-  warmUpBackend,
+  waitForBackendReady,
   BACKEND_WAKING_CODE,
   connectRepository,
   searchCode,
@@ -148,14 +148,14 @@ describe('request — error parsing', () => {
     await expect(request('/test')).rejects.toMatchObject({ status: 429, retryAfter: 12 });
   });
 
-  it('uses status-specific fallback for 503 (no LLM)', async () => {
+  it('describes a 503 without AI-specific detail as a backend outage', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(503, {}));
-    await expect(request('/test')).rejects.toThrow('LLM is not configured');
+    await expect(request('/test')).rejects.toThrow('backend is temporarily unavailable');
   });
 
   it('uses status-specific fallback for 502', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(502, {}));
-    await expect(request('/test')).rejects.toThrow('AI provider call failed');
+    await expect(request('/test')).rejects.toThrow('backend could not complete the request');
   });
 
   it('uses generic fallback for unknown status codes', async () => {
@@ -414,18 +414,17 @@ describe('fetchWithWakeRetry / askCodebaseQuestionStream — backend cold start'
   });
 });
 
-describe('warmUpBackend', () => {
-  it('pings /health, tries again after a failure, then only once per page load', async () => {
-    mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    expect(await warmUpBackend()).toBe(false);
+describe('waitForBackendReady', () => {
+  it('waits for readiness even if the service responds before the database is available', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(503, { status: 'unavailable' }))
+      .mockResolvedValueOnce(jsonResponse(200, { status: 'ready' }));
+    await waitForBackendReady(undefined, [0]);
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual(['/api/ready', '/api/ready']);
+  });
 
-    mockFetch.mockResolvedValueOnce(jsonResponse(200, { status: 'ok' }));
-    expect(await warmUpBackend()).toBe(true);
-    expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(mockFetch.mock.calls[1][0]).toMatch(/\/health$/);
-
-    expect(await warmUpBackend()).toBe(true); // cached: no third request
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+  it('rejects when the backend never becomes ready within the retry budget', async () => {
+    mockFetch.mockResolvedValue(textResponse(502, 'Bad Gateway'));
+    await expect(waitForBackendReady(undefined, [0])).rejects.toMatchObject({ code: BACKEND_WAKING_CODE });
   });
 });
 

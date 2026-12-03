@@ -53,8 +53,8 @@ async function parseError(response) {
     404: 'Requested resource not found (HTTP 404).',
     422: 'Invalid request payload or URL format (HTTP 422).',
     429: 'Too many requests (or a GitHub rate limit). Please wait a moment and try again.',
-    503: 'LLM is not configured on the backend (LLM_API_KEY). Code search, file explorer, and dependency maps are available without it.',
-    502: 'The backend AI provider call failed (rate limit or timeout).',
+    503: 'The backend is temporarily unavailable. Please try again shortly.',
+    502: 'The backend could not complete the request. Please try again shortly.',
   };
   const message =
     detailMessage ||
@@ -80,6 +80,7 @@ export async function request(endpoint, options = {}) {
   };
 
   const url = `${BASE_URL}${endpoint}`;
+  await prepareBackendRequest(options.signal);
 
   let response;
   try {
@@ -89,12 +90,16 @@ export async function request(endpoint, options = {}) {
       credentials: 'include', // send the session cookie
     });
   } catch (err) {
+    if (options.signal?.aborted) throw err;
     throw new Error(
       `Unable to reach the backend server (${BASE_URL}). If it was idle it may be waking up, which can take up to a minute on free hosting: please try again shortly. (${err.message})`,
       { cause: err }
     );
   }
 
+  if (response.status < 500 || response.headers?.get?.('content-type')?.includes('application/json')) {
+    lastBackendResponse = Date.now();
+  }
   if (!response.ok) {
     const error = await parseError(response);
     // Signed out (or the session expired): let the app send the user back to the login page.
@@ -126,26 +131,11 @@ export async function checkHealth() {
 export const WAKE_RETRY_DELAYS_MS = [2000, 4000, 8000, 16000, 16000];
 export const BACKEND_WAKING_CODE = 'backend_waking';
 
-let warmUpPromise = null;
-
-/**
- * Lightweight wake-up ping. Call it when the site is first opened so a sleeping backend starts
- * booting before the user reaches a feature that needs it. Fire and forget: it never throws and
- * only runs once per page load (a failed ping may be tried again by the next call).
- * GET /health does not touch the database.
- */
-export function warmUpBackend() {
-  if (!warmUpPromise) {
-    warmUpPromise = fetch(`${BASE_URL}/health`, { method: 'GET', cache: 'no-store' })
-      .then((res) => res.ok)
-      .catch(() => false)
-      .then((ok) => {
-        if (!ok) warmUpPromise = null;
-        return ok;
-      });
-  }
-  return warmUpPromise;
-}
+export const BACKEND_WAKE_EVENT = 'backend:waking';
+// Render can spin down after 15 minutes without a request. Probe on demand in an idle tab.
+const IDLE_CHECK_MS = 14 * 60_000;
+let lastBackendResponse = null;
+let idleReadiness = null;
 
 function abortError() {
   const err = new Error('Request cancelled.');
@@ -166,6 +156,52 @@ function sleep(ms, signal) {
     }
     signal?.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+export async function waitForBackendReady(signal, retryDelaysMs = WAKE_RETRY_DELAYS_MS) {
+  const deadline = AbortSignal.timeout(60_000);
+  const waiting = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  for (let attempt = 0; ; attempt += 1) {
+    if (signal?.aborted) throw abortError();
+    if (waiting.aborted || globalThis.navigator?.onLine === false) throw backendWakingError();
+    try {
+      const response = await fetch(`${BASE_URL}/ready`, {
+        cache: 'no-store',
+        signal: AbortSignal.any([waiting, AbortSignal.timeout(6_000)]),
+      });
+      if (response.ok && (await response.json()).status === 'ready') {
+        lastBackendResponse = Date.now();
+        return;
+      }
+    } catch {
+      // Gateways can fail, return HTML, or hold the request open while the server is starting.
+    }
+    if (signal?.aborted) throw abortError();
+    if (attempt >= retryDelaysMs.length) throw backendWakingError();
+    try {
+      await sleep(retryDelaysMs[attempt], waiting);
+    } catch {
+      if (signal?.aborted) throw abortError();
+      throw backendWakingError();
+    }
+  }
+}
+
+async function prepareBackendRequest(signal) {
+  if (signal?.aborted) throw abortError();
+  if (lastBackendResponse === null || Date.now() - lastBackendResponse < IDLE_CHECK_MS) return;
+  if (!idleReadiness) {
+    const notice = setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(BACKEND_WAKE_EVENT, { detail: true }));
+    }, 1200);
+    idleReadiness = waitForBackendReady().finally(() => {
+      clearTimeout(notice);
+      idleReadiness = null;
+      window.dispatchEvent(new CustomEvent(BACKEND_WAKE_EVENT, { detail: false }));
+    });
+  }
+  await idleReadiness;
+  if (signal?.aborted) throw abortError();
 }
 
 /**
@@ -235,12 +271,8 @@ export async function fetchWithWakeRetry(url, init = {}, options = {}) {
 // so the frontend never sees the GitHub token.
 
 /** Whether the backend has GitHub sign-in configured. GET /auth/config */
-export async function getAuthConfig() {
-  try {
-    return await request('/auth/config');
-  } catch {
-    return { github_login_enabled: false };
-  }
+export async function getAuthConfig(signal) {
+  return request('/auth/config', { signal });
 }
 
 /** Sends the browser to GitHub (full-page redirect). GET /auth/github/login */
@@ -255,8 +287,8 @@ export async function logout() {
 }
 
 /** The signed-in user. GET /auth/me (rejects with status 401 when signed out) */
-export async function getUserProfile() {
-  const raw = await request('/auth/me');
+export async function getUserProfile(signal) {
+  const raw = await request('/auth/me', { signal });
   return { success: true, user: adaptUser(raw) };
 }
 
@@ -690,6 +722,7 @@ export async function askCodebaseQuestionStream(
   for (const key of ['symbol', 'file', 'depth']) {
     if (hints?.[key] != null) body[key] = hints[key];
   }
+  await prepareBackendRequest(options.signal);
   const response = await fetchWithWakeRetry(
     `${BASE_URL}/repos/${encodeURIComponent(repoId)}/ask/stream`,
     {
@@ -705,6 +738,7 @@ export async function askCodebaseQuestionStream(
     if (response.status === 401) window.dispatchEvent(new Event('auth:expired'));
     throw error;
   }
+  lastBackendResponse = Date.now();
   if (!response.body) throw new Error('This browser does not support streamed responses.');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
