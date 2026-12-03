@@ -356,6 +356,16 @@
 
 .cv-code-line-number::before { content: attr(data-line-number); }
 .cv-source-line__text { flex: 1; padding-inline: 20px; }
+.cv-source-line__text::selection,
+.cv-source-line__text *::selection {
+  background-color: var(--editor-selection);
+  color: var(--editor-selection-fg, #fff);
+}
+
+.cv-explorer-code-pane[data-editor-theme="github-light"] {
+  --editor-selection-fg: #24292f;
+}
+
 .cv-source-line--citation .cv-source-line__text {
   background: rgb(var(--warn-rgb) / 0.2);
   box-shadow: inset 3px 0 var(--status-warning);
@@ -647,6 +657,7 @@
 /* Code header: meta on the left, theme + copy on the right, and they wrap instead of squeezing each other on small screens */
 .cv-code-head { flex-wrap: wrap; gap: 10px 16px; }
 .cv-code-head__meta { flex-wrap: wrap; min-width: 0; white-space: normal; row-gap: 6px; }
+.cv-code-head__path { min-width: 0; overflow-wrap: anywhere; }
 .cv-code-head__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
 .cv-editor-theme-control__label { font: 600 0.72rem var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; }
 

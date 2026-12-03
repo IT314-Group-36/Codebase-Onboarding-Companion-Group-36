@@ -27,6 +27,33 @@ function walkthrough(id, title) {
   };
 }
 
+test('long source paths and actions fit the walkthrough at phone and desktop widths', async ({ page }) => {
+  const saved = walkthrough(1, 'LongWalkthroughTitle'.repeat(12));
+  saved.steps[0].file_path = 'Binary-Search-Trees/Search_in_a_Binary_Search_Tree.cpp';
+  saved.steps[0].symbol_name = 'LongUnbrokenSymbolName'.repeat(8);
+  await mockApi(page, {
+    'GET /api/repos/1': currentRepo,
+    [`GET ${base}`]: [saved],
+    [`GET ${base}/1`]: saved,
+  });
+  await page.goto('/feature-explorer/1');
+
+  for (const width of [320, 1100, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const selector of ['.fe-source-box__path code', '.fe-followup__form button', '.fe-progress-pill']) {
+      const element = page.locator(selector);
+      await expect(element).toBeVisible();
+      await expect.poll(() => element.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const card = node.closest('.fe-source-box, .fe-followup__form, .fe-walkthrough__header');
+        const limit = Math.min(card.getBoundingClientRect().right, document.documentElement.clientWidth);
+        return Math.max(node.getBoundingClientRect().right, range.getBoundingClientRect().right) - limit;
+      })).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test('generates a walkthrough, saves progress, and confirms deletion', async ({ page }) => {
   let saved = null;
   await mockApi(page, {

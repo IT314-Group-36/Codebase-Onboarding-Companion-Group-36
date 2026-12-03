@@ -504,6 +504,7 @@
 }
 
 .cv-connect-picker__desc {
+  overflow-wrap: anywhere;
   font-size: 0.76rem;
   color: var(--text-secondary);
   display: -webkit-box;

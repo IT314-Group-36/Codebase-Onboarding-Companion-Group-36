@@ -5,6 +5,8 @@
   padding: 1.5rem;
   max-width: 1440px;
   margin: 0 auto;
+  container: feature-explorer / inline-size;
+  overflow-wrap: anywhere;
 }
 
 .fe-header__eyebrow {
@@ -50,6 +52,7 @@
 
 .fe-search-form__input {
   flex: 1 1 320px;
+  min-width: 0;
 }
 
 .fe-examples {
@@ -107,6 +110,11 @@
   grid-template-columns: 270px minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
+}
+
+.fe-main-col {
+  container: feature-walkthrough / inline-size;
+  min-width: 0;
 }
 
 .fe-saved {
@@ -215,6 +223,12 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.fe-walkthrough__header > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .fe-walkthrough__query {
@@ -249,7 +263,7 @@
 
 .fe-workspace {
   display: grid;
-  grid-template-columns: minmax(290px, 380px) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   align-items: start;
 }
@@ -446,6 +460,15 @@
   align-items: center;
   gap: 0.6rem;
   min-width: 0;
+  max-width: 100%;
+}
+
+.fe-source-box__info > div {
+  min-width: 0;
+}
+
+.fe-source-box__info > svg {
+  flex: none;
 }
 
 .fe-source-box__path {
@@ -454,6 +477,16 @@
   gap: 0.5rem;
   flex-wrap: wrap;
   font-size: 0.84rem;
+}
+
+.fe-source-box__path code,
+.fe-citation-chip {
+  max-width: 100%;
+}
+
+.fe-source-box > button {
+  max-width: 100%;
+  white-space: normal;
 }
 
 .fe-source-box__lines {
@@ -507,10 +540,12 @@
 .fe-followup__form {
   display: flex;
   gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .fe-followup__input {
-  flex: 1;
+  flex: 1 1 10rem;
+  min-width: 0;
   padding: 0.5rem 0.75rem;
   border-radius: 8px;
   border: 1px solid var(--border-default);
@@ -566,11 +601,20 @@
   background: var(--primary-subtle);
 }
 
-@media (max-width: 1024px) {
+@container feature-explorer (width < 960px) {
   .fe-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
+}
+
+@container feature-walkthrough (width < 640px) {
   .fe-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .fe-page {
+    padding-inline: 0;
   }
 }

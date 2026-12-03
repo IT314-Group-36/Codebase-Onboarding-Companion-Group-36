@@ -52,6 +52,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .cv-depmap-back-btn {
@@ -65,6 +66,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all var(--duration-fast) var(--ease-default);
 }
 
@@ -78,12 +80,15 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cv-depmap-header__repo-line {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .cv-depmap-owner {
@@ -111,6 +116,11 @@
   background: var(--primary-subtle);
   border: 1px solid var(--primary-border);
   color: var(--primary-text);
+  min-width: 0;
+}
+
+.cv-depmap-branch-chip > svg {
+  flex-shrink: 0;
 }
 
 .cv-depmap-subtitle {
