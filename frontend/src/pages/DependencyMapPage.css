@@ -32,7 +32,32 @@
 }
 
 /* ---------------------------------------------------
-   1. Top Header Bar
+   0. Page shell: shared PageHeader on top, graph frame below.
+   The old toolbar below (.cv-depmap-header) is now only used in fullscreen mode.
+   --------------------------------------------------- */
+.cv-depmap-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cv-depmap-shell > .cv-page-header { margin-bottom: 18px; }
+
+@media (min-width: 701px) {
+  .cv-depmap-shell {
+    height: calc(100dvh - 150px);
+    min-height: 650px;
+  }
+
+  .cv-depmap-shell > .cv-depmap-page:not(.cv-depmap-page--fullscreen) {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* ---------------------------------------------------
+   1. Fullscreen toolbar (header bar shown only in fullscreen mode)
    --------------------------------------------------- */
 .cv-depmap-header {
   display: flex;

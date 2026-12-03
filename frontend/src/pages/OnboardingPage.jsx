@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Circle,
   Clock,
-  ArrowLeft,
   GitBranch,
   FolderTree,
   RefreshCw,
@@ -39,6 +38,7 @@ import {
 } from '../services/api';
 import LoadingState from '../components/LoadingState';
 import Button from '../components/Button';
+import PageHeader from '../components/PageHeader';
 import FilePicker from '../components/FilePicker';
 import SyncedIssuesPanel from '../components/SyncedIssuesPanel';
 const DimensionalProgressRing = lazy(() => import('../components/3d/DimensionalProgressRing'));
@@ -422,50 +422,42 @@ function OnboardingJourney({ repoId }) {
 
   return (
     <div className="cv-onboarding-page">
-      {/* Page Header */}
-      <header className="cv-onboarding-header">
-        <div className="cv-onboarding-header__main">
-          <button
-            type="button"
-            className="cv-onboarding-back-btn"
-            onClick={() => navigate(`/repository/${repoId}`)}
-            title="Back to Repository Overview"
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <div>
-            <div className="cv-onboarding-title-row">
-              <span className="cv-onboarding-owner">{effectiveRepo.owner} /</span>
-              <h1 className="cv-onboarding-name">{effectiveRepo.name}</h1>
-              <span className="cv-onboarding-branch-chip">
-                <GitBranch size={12} /> {effectiveRepo.branch}
-              </span>
-            </div>
-            <p className="cv-onboarding-subtitle">Tasks — ongoing learning and contributions for this repository</p>
-          </div>
-        </div>
+      {/* Page Header (shared layout, same as Git History) */}
+      <PageHeader
+        eyebrow="Tasks"
+        titlePrefix={`${effectiveRepo.owner} /`}
+        title={effectiveRepo.name}
+        badge={
+          <span className="cv-page-header__chip">
+            <GitBranch size={12} /> {effectiveRepo.branch}
+          </span>
+        }
+        subtitle="Ongoing learning and contributions for this repository"
+        onBack={() => navigate(`/repository/${repoId}`)}
+        backLabel="Back to Repository Overview"
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<FolderTree size={15} />}
+              onClick={() => navigate(`/explorer/${repoId}`)}
+            >
+              Code Explorer
+            </Button>
 
-        <div className="cv-onboarding-header__actions">
-          <Button
-            variant="secondary"
-            size="md"
-            icon={<FolderTree size={15} />}
-            onClick={() => navigate(`/explorer/${repoId}`)}
-          >
-            Code Explorer
-          </Button>
-
-          <Button
-            variant="primary"
-            size="md"
-            icon={<RefreshCw size={15} />}
-            onClick={handleSync}
-            disabled={syncBusy}
-          >
-            {syncBusy ? 'Syncing issues...' : 'Sync issues'}
-          </Button>
-        </div>
-      </header>
+            <Button
+              variant="primary"
+              size="md"
+              icon={<RefreshCw size={15} />}
+              onClick={handleSync}
+              disabled={syncBusy}
+            >
+              {syncBusy ? 'Syncing issues...' : 'Sync issues'}
+            </Button>
+          </>
+        }
+      />
 
       {loadError && (
         <div className="cv-onboarding-notice cv-onboarding-notice--error" role="alert">

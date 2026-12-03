@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Compass, Sparkles, AlertTriangle } from 'lucide-react';
 import { getRepositoryById } from '../../services/api';
 import Button from '../../components/Button';
+import PageHeader from '../../components/PageHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import SearchInput from '../../components/SearchInput';
 import LoadingState from '../../components/LoadingState';
@@ -236,19 +237,18 @@ function FeatureExplorer({ repoId }) {
         onConfirm={handleDeleteSaved}
         onCancel={() => setDeleteTarget(null)}
       />
-      <header className="fe-header">
-        <div>
-          <div className="fe-header__eyebrow">
-            <Compass size={15} /> Interactive Feature Explorer
-          </div>
-          <h1 className="fe-header__title">
-            {repo?.name || `Repository #${repoId}`}
-          </h1>
-          <p className="fe-header__subtitle">
-            Trace how a feature works end-to-end across frontend, API routes, services, AI pipelines, and database models.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow={
+          <>
+            <Compass size={13} /> Interactive Feature Explorer
+          </>
+        }
+        titlePrefix={repo?.owner ? `${repo.owner} /` : undefined}
+        title={repo?.name || `Repository #${repoId}`}
+        subtitle="Trace how a feature works end-to-end across frontend, API routes, services, AI pipelines, and database models."
+        onBack={() => navigate(`/repository/${repoId}`)}
+        backLabel="Back to Repository Overview"
+      />
 
       <section className="fe-search-panel">
         <form className="fe-search-form" onSubmit={handleGenerate}>

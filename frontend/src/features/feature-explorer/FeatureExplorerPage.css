@@ -7,29 +7,8 @@
   margin: 0 auto;
 }
 
-.fe-header__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--primary-text);
-  margin-bottom: 0.35rem;
-}
-
-.fe-header__title {
-  margin: 0;
-  font-size: 1.5rem;
-  color: var(--text-strong);
-}
-
-.fe-header__subtitle {
-  margin: 0.35rem 0 0;
-  color: var(--text-secondary);
-  font-size: 0.92rem;
-}
+/* Header: uses the shared PageHeader component (components/PageHeader.css) */
+.fe-page > .cv-page-header { margin-bottom: 4px; }
 
 .fe-search-panel {
   background: var(--bg-surface);

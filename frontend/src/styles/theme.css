@@ -12,7 +12,7 @@ html body .cv-app-shell--qa .cv-app-shell__content { padding-bottom: 12px; }
 /* ---------- Type: display face for headings ---------- */
 html h1, html h2, html h3,
 html .cv-dashboard-title, html .cv-login-headline, html .cv-notfound-title,
-html .cv-settings-title, html .cv-onboarding-name, html .cv-ro-name {
+html .cv-settings-title {
   font-family: var(--font-display);
   color: var(--text-strong);
   letter-spacing: -0.02em;
@@ -180,10 +180,8 @@ html body .cv-app-shell { color: var(--text-primary); background-color: var(--bg
 html body .cv-app-shell__content { background: transparent; }
 html body .cv-history-card,
 html body .cv-history-toolbar,
-html body .cv-ro-header,
 html body .cv-ro-card,
 html body .cv-connect-card,
-html body .cv-onboarding-header,
 html body .cv-onboarding-progress-card,
 html body .cv-explorer-tree-pane,
 html body .cv-explorer-details-pane,
@@ -197,7 +195,6 @@ html body .cv-need-repo__icon {
   border-color: var(--border-default);
 }
 html body .cv-history-card,
-html body .cv-onboarding-header,
 html body .cv-onboarding-progress-card,
 html body .cv-connect-card { background: var(--gradient-card); }
 html body .cv-history-subtitle,
