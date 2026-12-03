@@ -163,13 +163,11 @@ describe('file and explanation paths', () => {
     });
   });
 
-  it.each(['no matches', 'search throws'])('takes the final source fallback when %s', async (branch) => {
+  it.each(['no matches', 'search throws'])('reports the source error when the fallback has %s', async (branch) => {
     fetchStub.mockRejectedValueOnce(new Error('source unavailable'));
     if (branch === 'search throws') fetchStub.mockRejectedValueOnce(new Error('search unavailable'));
     else returns({ hits: [{ file_path: 'other.py' }] });
-    expect(await api.getFileContent(7, 'a.py')).toMatchObject({
-      isPartial: true, content: expect.stringContaining('Source for a.py could not be fetched'),
-    });
+    await expect(api.getFileContent(7, 'a.py')).rejects.toThrow('source unavailable');
   });
 
   it('defaults missing symbols and encodes search text', async () => {

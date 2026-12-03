@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   ChevronRight,
@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   Zap,
   Sparkles,
+  X,
 } from 'lucide-react';
 import SearchInput from '../components/SearchInput';
 import Button from '../components/Button';
@@ -74,12 +75,6 @@ function isNoiseRoot(node) {
   return node.name.startsWith('.') || HIDDEN_ROOT_FILES.test(node.name);
 }
 
-const IMPORTANCE_TEXT = {
-  critical: 'Very important · many parts depend on it',
-  high: 'Important · several parts depend on it',
-};
-const COMPLEXITY_TEXT = { high: 'Complex · take your time', medium: 'Moderate · some effort' };
-
 export default function ExplorerPage() {
   const { repoId } = useParams();
   const [searchParams] = useSearchParams();
@@ -96,20 +91,39 @@ export default function ExplorerPage() {
   const targetEndLine = Number(searchParams.get('end')) || targetLine;
   const [expandedFolders, setExpandedFolders] = useState(new Set());
   const [treeSearch, setTreeSearch] = useState('');
-  const [detailsPanelOpen, setDetailsPanelOpen] = useState(false);
+  const [panel, setPanel] = useState(null);
   const [showHiddenFiles, setShowHiddenFiles] = useState(false);
-  const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
+  const [treeOpen, setTreeOpen] = useState(() => window.matchMedia('(min-width: 769px)').matches);
   const [copied, setCopied] = useState(false);
   const [editorTheme, setEditorTheme] = useState(() => localStorage.getItem('codeverse_editor_theme') || 'github-light');
 
   const [currentFileContent, setCurrentFileContent] = useState('');
+  const [isSourcePartial, setIsSourcePartial] = useState(false);
   const [fileContentLoading, setFileContentLoading] = useState(false);
   const [fileContentError, setFileContentError] = useState('');
   const [currentFileDetails, setCurrentFileDetails] = useState(null);
   const [impactData, setImpactData] = useState(null);
+  const [impactError, setImpactError] = useState('');
   const [analyzingImpact, setAnalyzingImpact] = useState(false);
+  const impactRequest = useRef(null);
+  const panelHeading = useRef(null);
+  const panelTrigger = useRef(null);
   // Function picked for a plain-English explanation. Tied to the file it was picked in, so it resets on file change.
   const [explainPick, setExplainPick] = useState(null); // { file, uid }
+
+  useEffect(() => {
+    if (panel) panelHeading.current?.focus();
+  }, [panel]);
+
+  function openPanel(nextPanel, trigger) {
+    panelTrigger.current = trigger;
+    setPanel(nextPanel);
+  }
+
+  function closePanel() {
+    setPanel(null);
+    panelTrigger.current?.focus();
+  }
 
   useEffect(() => {
     localStorage.setItem('codeverse_editor_theme', editorTheme);
@@ -179,9 +193,14 @@ export default function ExplorerPage() {
 
     async function loadFileDetails() {
       setCurrentFileContent('');
+      setIsSourcePartial(false);
       setCurrentFileDetails(null);
       setFileContentError('');
       setFileContentLoading(true);
+      setCopied(false);
+      setImpactData(null);
+      setImpactError('');
+      setAnalyzingImpact(false);
       try {
         const [detailsResult, contentResult] = await Promise.allSettled([
           getFileDetails(repoId, selectedFileId),
@@ -189,7 +208,6 @@ export default function ExplorerPage() {
         ]);
 
         if (!isMounted) return;
-        setImpactData(null);
 
         if (detailsResult.status === 'fulfilled' && detailsResult.value.success) {
           setCurrentFileDetails(detailsResult.value.details);
@@ -199,6 +217,7 @@ export default function ExplorerPage() {
 
         if (contentResult.status === 'fulfilled' && contentResult.value.success) {
           setCurrentFileContent(contentResult.value.content);
+          setIsSourcePartial(contentResult.value.isPartial);
         } else {
           const error = contentResult.status === 'rejected' ? contentResult.reason : null;
           setFileContentError(error?.message || 'The source file could not be retrieved.');
@@ -216,6 +235,7 @@ export default function ExplorerPage() {
 
     return () => {
       isMounted = false;
+      impactRequest.current = null;
     };
   }, [repoId, selectedFileId, expectedCommit]);
 
@@ -238,9 +258,15 @@ export default function ExplorerPage() {
     return () => cancelAnimationFrame(frame);
   }, [targetLine, targetEndLine, selectedFileId, currentFileContent, loading, fileContentLoading]);
 
-  const handleRunImpact = useCallback(async () => {
-    if (!selectedFileId || analyzingImpact) return;
+  const handleRunImpact = async (event) => {
+    if (!selectedFileId) return;
+    openPanel('impact', event.currentTarget);
+    if (analyzingImpact) return;
+    const request = {};
+    impactRequest.current = request;
     setAnalyzingImpact(true);
+    setImpactError('');
+    setImpactData(null);
     try {
       let res;
       let staticOnly = false;
@@ -251,17 +277,22 @@ export default function ExplorerPage() {
         res = await getImpactAnalysis(repoId, { file: selectedFileId, depth: 3 });
         staticOnly = true;
       }
-      if (res.success) {
-        setImpactData(res);
-        const summary = `Impact analysis complete: ${res.affectedFiles?.length || 0} files affected.`;
-        showToast(staticOnly ? `${summary} The AI explanation is unavailable; showing static analysis.` : summary, 'info');
-      }
+      if (impactRequest.current !== request) return;
+      if (!res.success) throw new Error('Impact analysis could not be completed.');
+      setImpactData({ ...res, staticOnly });
     } catch (err) {
-      showToast(err.message || 'Impact analysis could not be completed.', 'error');
+      if (impactRequest.current === request) {
+        const message = err.message || 'Impact analysis could not be completed.';
+        setImpactError(message);
+        showToast(message, 'error');
+      }
     } finally {
-      setAnalyzingImpact(false);
+      if (impactRequest.current === request) {
+        impactRequest.current = null;
+        setAnalyzingImpact(false);
+      }
     }
-  }, [repoId, selectedFileId, analyzingImpact]);
+  };
 
   const toggleFolder = (id) => {
     setExpandedFolders((prev) => {
@@ -315,7 +346,10 @@ export default function ExplorerPage() {
 
   const hiddenRootCount = useMemo(() => tree.filter(isNoiseRoot).length, [tree]);
 
+  const canCopy = Boolean(currentFileContent) && !fileContentLoading && !fileContentError;
+
   const handleCopyCode = async () => {
+    if (!canCopy) return;
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable in this browser.');
       await navigator.clipboard.writeText(currentFileContent);
@@ -350,16 +384,15 @@ export default function ExplorerPage() {
   };
 
   const codeLines = (currentFileContent || '').split('\n');
-  const importanceText = IMPORTANCE_TEXT[currentFileDetails?.importance] || 'Supporting file';
-  const complexityText = COMPLEXITY_TEXT[currentFileDetails?.complexity] || 'Easy to read';
+  const detailsPanelOpen = panel === 'details' || panel === 'explanation';
 
   return (
     <div className="cv-explorer">
-      {/* 3-Pane Workspace */}
       <div className="cv-explorer-workspace">
-        {/* Pane 1: File Tree (Left) */}
         <aside
-          className={`cv-explorer-tree-pane ${mobileTreeOpen ? 'cv-explorer-tree-pane--mobile-open' : ''}`}
+          id="cv-explorer-files"
+          className="cv-explorer-tree-pane"
+          hidden={!treeOpen}
           aria-label="Repository File Tree"
         >
           <div className="cv-explorer-tree-head">
@@ -396,7 +429,7 @@ export default function ExplorerPage() {
                         toggleFolder(node.id);
                       } else {
                         setSelectedFileId(node.id);
-                        setMobileTreeOpen(false);
+                        if (window.matchMedia('(max-width: 768px)').matches) setTreeOpen(false);
                       }
                     }}
                     onKeyDown={(e) => {
@@ -447,35 +480,12 @@ export default function ExplorerPage() {
           </div>
         </aside>
 
-        {/* Pane 2: Code Viewer (Center) */}
         <main className="cv-explorer-code-pane" data-editor-theme={editorTheme} aria-label="Code viewer">
-          {selectedFileId && currentFileDetails && (
-            <section className="cv-file-intro" aria-label="What is this file?">
-              <div className="cv-file-intro__top">
-                <div>
-                  <span className="cv-file-intro__kicker">What is this file?</span>
-                  <p className="cv-file-intro__text">{currentFileDetails.purpose}</p>
-                </div>
-                <Button variant="primary" size="sm" icon={<Sparkles size={13} />} onClick={() => setDetailsPanelOpen(true)}>
-                  Explain this file
-                </Button>
-              </div>
-              <div className="cv-file-intro__chips">
-                <span className="cv-file-chip">{importanceText}</span>
-                <span className="cv-file-chip">{complexityText}</span>
-                <span className="cv-file-chip">Based on static analysis</span>
-              </div>
-            </section>
-          )}
           <div className="cv-code-head">
             <div className="cv-code-head__meta">
               {getFileIcon(selectedFileId)}
-              <span className="cv-code-head__path">{selectedFileId || 'No file selected'}</span>
-              <span className="cv-code-head__lines">{codeLines.length} lines</span>
-              <span className="cv-code-spatial-pill">
-                <span className="cv-code-spatial-dot" />
-                Read from GitHub
-              </span>
+              <span className="cv-code-head__path" title={selectedFileId}>{selectedFileId || 'No file selected'}</span>
+              {canCopy && <span className="cv-code-head__lines">{codeLines.length} lines</span>}
               {targetLine && <span className="cv-code-spatial-pill" title="Where the cited code is in this file">
                 Citation: lines {targetLine}{targetEndLine && targetEndLine !== targetLine ? `-${targetEndLine}` : ''}
               </span>}
@@ -483,13 +493,33 @@ export default function ExplorerPage() {
 
             <div className="cv-code-head__actions">
               <div className="cv-code-head__tools">
-          <Button
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Folder size={13} />}
+                  onClick={() => setTreeOpen(!treeOpen)}
+                  aria-expanded={treeOpen}
+                  aria-controls="cv-explorer-files"
+                >
+                  Files
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Sparkles size={13} />}
+                  onClick={(event) => openPanel('explanation', event.currentTarget)}
+                  disabled={!selectedFileId}
+                >
+                  Explain this file
+                </Button>
+
+                <Button
                   variant="secondary"
                   size="sm"
                   icon={<Zap size={13} />}
                   onClick={handleRunImpact}
-                  loading={analyzingImpact}
-                  disabled={!selectedFileId || analyzingImpact}
+                  disabled={!selectedFileId}
                   title="See what could break if you change this file"
                 >
                   Impact Analysis
@@ -498,17 +528,9 @@ export default function ExplorerPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="cv-explorer-mobile-toggle-btn"
-                  onClick={() => setMobileTreeOpen(!mobileTreeOpen)}
-                >
-                  Files
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  size="sm"
                   icon={<Info size={13} />}
-                  onClick={() => setDetailsPanelOpen(!detailsPanelOpen)}
+                  aria-expanded={detailsPanelOpen}
+                  onClick={(event) => detailsPanelOpen ? closePanel() : openPanel('details', event.currentTarget)}
                 >
                   {detailsPanelOpen ? 'Hide technical details' : 'Show technical details'}
                 </Button>
@@ -524,9 +546,10 @@ export default function ExplorerPage() {
               </label>
               <button
                 type="button"
-                className="cv-code-copy-btn"
-                onClick={handleCopyCode}
-                title="Copy source code"
+                 className="cv-code-copy-btn"
+                 onClick={handleCopyCode}
+                 disabled={!canCopy}
+                 title={canCopy ? 'Copy source code' : 'No source code to copy'}
               >
                 {copied ? <Check size={13} /> : <Copy size={13} />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -555,21 +578,86 @@ export default function ExplorerPage() {
 
           <div className="cv-code-footer-banner">
             <span>
-              {fileContentLoading ? 'Loading the code…' : fileContentError ? 'Could not load the code.' : 'This is the code exactly as it was when we analyzed your project.'}
+              {canCopy && (isSourcePartial ? 'Indexed excerpts · full source unavailable' : 'Source from the indexed revision')}
+              {!canCopy && (fileContentLoading ? 'Loading source…' : 'No source available')}
             </span>
           </div>
         </main>
 
-        {/* Pane 3: Architectural Details & Module Relationships (Right) */}
-        {detailsPanelOpen && (
-          <aside className="cv-explorer-details-pane" aria-label="Module Insights">
+        {panel && (
+          <aside
+            className="cv-explorer-details-pane"
+            aria-labelledby="cv-explorer-panel-title"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') closePanel();
+            }}
+          >
             <div className="cv-details-head">
-              <span className="cv-details-title">MODULE DETAILS</span>
-              <span className="cv-details-sub">Architectural Role &amp; Dependencies</span>
+              <h2 id="cv-explorer-panel-title" className="cv-details-title" ref={panelHeading} tabIndex={-1}>
+                {panel === 'impact' ? 'Impact analysis' : 'Module details'}
+              </h2>
+              <Button variant="ghost" size="sm" onClick={closePanel} aria-label="Close file panel">
+                <X size={18} aria-hidden="true" />
+              </Button>
             </div>
 
-            {currentFileDetails ? (
-              <div className="cv-details-body">
+            <div className="cv-details-body" key={panel}>
+              {panel === 'impact' ? (
+                <>
+                  {analyzingImpact && <p role="status">Analyzing impact…</p>}
+                  {impactError && <p role="alert">{impactError}</p>}
+                  {!analyzingImpact && !impactError && !impactData && <p>Run Impact Analysis for the selected file.</p>}
+                  {impactData && (
+                    <div className="cv-detail-card">
+                      <h3 className="cv-detail-label">Impact report (depth {impactData.depth})</h3>
+                      {impactData.staticOnly && <p>The AI explanation is unavailable; showing static analysis.</p>}
+                      <p className="cv-detail-text">
+                        {impactData.explanation || impactData.report?.summary?.split('\n')[0] || impactData.caveat}
+                      </p>
+                      <p className="cv-detail-text">
+                        Affected Files: {impactData.affectedFiles?.length || 0} · Affected Symbols: {impactData.affectedSymbols?.length || 0}
+                      </p>
+                      {impactData.report && (
+                        <ImpactReport report={impactData.report} onOpenFile={(path) => {
+                          if (!path) return;
+                          setSelectedFileId(path);
+                          closePanel();
+                        }} />
+                      )}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  {selectedFileId && (
+                    <ExplanationCard
+                      key={`${repoId}:${selectedFileId}`}
+                      repoId={repoId}
+                      kind="file"
+                      target={selectedFileId}
+                      autoLoad={panel === 'explanation'}
+                      onOpenFile={(path) => path && setSelectedFileId(path)}
+                      onSelectSymbol={(uid) => setExplainPick({ file: selectedFileId, uid })}
+                    />
+                  )}
+                  {explainPick && explainPick.file === selectedFileId && (
+                    <ExplanationCard
+                      key={`symbol:${repoId}:${explainPick.uid}`}
+                      repoId={repoId}
+                      kind="symbol"
+                      target={explainPick.uid}
+                      autoLoad
+                      onOpenFile={(path) => path && setSelectedFileId(path)}
+                    />
+                  )}
+                </>
+              )}
+              {detailsPanelOpen && !currentFileDetails && (
+                <p className="cv-detail-text">
+                  {!selectedFileId ? 'Select a file to inspect AST symbols and dependency relations.' : fileContentLoading ? 'Loading technical details…' : 'Technical details are unavailable for this file.'}
+                </p>
+              )}
+              {detailsPanelOpen && currentFileDetails && <>
                 {/* Sensitive Badge if flagged */}
                 {currentFileDetails.sensitive && (
                   <div
@@ -595,26 +683,6 @@ export default function ExplorerPage() {
                   <h4 className="cv-detail-label">Purpose</h4>
                   <p className="cv-detail-text">{currentFileDetails.purpose}</p>
                 </div>
-
-                {/* Plain-English explanation of the file (and of a function picked below) */}
-                <ExplanationCard
-                  key={`file:${selectedFileId}`}
-                  repoId={repoId}
-                  kind="file"
-                  target={selectedFileId}
-                  onOpenFile={(path) => path && setSelectedFileId(path)}
-                  onSelectSymbol={(uid) => setExplainPick({ file: selectedFileId, uid })}
-                />
-                {explainPick && explainPick.file === selectedFileId && (
-                  <ExplanationCard
-                    key={`symbol:${explainPick.uid}`}
-                    repoId={repoId}
-                    kind="symbol"
-                    target={explainPick.uid}
-                    autoLoad
-                    onOpenFile={(path) => path && setSelectedFileId(path)}
-                  />
-                )}
 
                 {/* Status Badges */}
                 <div className="cv-detail-card cv-detail-card--row">
@@ -643,26 +711,6 @@ export default function ExplorerPage() {
                     </span>
                   </div>
                 </div>
-
-                {/* Impact Analysis Results (if triggered) */}
-                {impactData && (
-                  <div className="cv-detail-card" style={{ border: '1px solid var(--cv-primary)' }}>
-                    <h4 className="cv-detail-label" style={{ color: 'var(--cv-primary)' }}>
-                      Impact Analysis (Depth {impactData.depth})
-                    </h4>
-                    <p style={{ fontSize: '0.8125rem', color: 'var(--cv-text-secondary)', marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>
-                      {impactData.explanation ||
-                        (impactData.report?.summary ? impactData.report.summary.split('\n')[0] : impactData.caveat)}
-                    </p>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      Affected Files: {impactData.affectedFiles?.length || 0} · Affected Symbols:{' '}
-                      {impactData.affectedSymbols?.length || 0}
-                    </span>
-                    {impactData.report && (
-                      <ImpactReport report={impactData.report} onOpenFile={(path) => path && setSelectedFileId(path)} />
-                    )}
-                  </div>
-                )}
 
                 {/* Module Relationships Diagram */}
                 <div className="cv-detail-card">
@@ -745,12 +793,8 @@ export default function ExplorerPage() {
                     </ul>
                   </div>
                 )}
-              </div>
-            ) : (
-              <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                Select a file to inspect AST symbols and dependency relations.
-              </div>
-            )}
+              </>}
+            </div>
           </aside>
         )}
       </div>

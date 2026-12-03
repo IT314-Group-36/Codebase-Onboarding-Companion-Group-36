@@ -5,9 +5,7 @@ html body { background: var(--bg-main); color: var(--text-primary); }
 html body .cv-app-shell { background: var(--page-bg); background-attachment: fixed; }
 html body .cv-app-shell__content { padding: 0 32px 56px; }
 html body .cv-app-shell--qa .cv-app-shell__content { padding-bottom: 12px; }
-@media (min-width: 769px) and (min-height: 600px) {
-  html body .cv-app-shell--explorer .cv-app-shell__content { padding-bottom: 16px; }
-}
+html body .cv-app-shell--explorer .cv-app-shell__content { padding: 0 8px 8px; }
 
 /* ---------- Type: display face for headings ---------- */
 html h1, html h2, html h3,
@@ -37,15 +35,15 @@ html .cv-sidebar {
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
 }
-html .cv-sidebar__brand-box { height: auto; padding: 24px 18px 12px; border-bottom: 0; background: none; }
+html .cv-sidebar__brand-box { height: auto; padding: 14px 10px; border-bottom: 0; background: none; }
 html .cv-sidebar__logo-icon {
   background: var(--gradient-primary); border: 0; border-radius: 14px; color: #fff;
   box-shadow: 0 6px 18px rgb(var(--brand-rgb) / 0.4);
 }
-html .cv-sidebar__nav { padding: 10px 12px; gap: 4px; }
-html .cv-sidebar__section-title { color: var(--text-muted); letter-spacing: 0.1em; padding: 10px 14px 6px; }
+html .cv-sidebar__nav { padding: 6px 8px; gap: 2px; }
+html .cv-sidebar__section-title { color: var(--text-muted); letter-spacing: 0.1em; padding: 6px 10px 4px; }
 html .cv-sidebar__link {
-  position: relative; padding: 11px 14px; border-radius: var(--radius-md);
+  position: relative; padding: 6px 10px; min-height: 36px; border-radius: var(--radius-md);
   font-size: 0.94rem; color: var(--text-secondary); border: 1px solid transparent;
   transition: background var(--duration-fast) var(--ease-default), color var(--duration-fast) var(--ease-default), transform var(--duration-normal) var(--ease-default);
 }
@@ -58,7 +56,7 @@ html .cv-sidebar__link--active {
 }
 html .cv-sidebar__link--active::before { display: none; }
 html .cv-sidebar__link--active .cv-sidebar__icon { color: var(--primary-text); }
-html .cv-sidebar__footer { border-top: 1px solid var(--border-subtle); padding: 12px; }
+html .cv-sidebar__footer { border-top: 1px solid var(--border-subtle); padding: 8px; }
 html .cv-sidebar__shortcut-card, html .cv-sidebar__repo-chip {
   background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--radius-lg); color: var(--text-secondary);
 }
@@ -187,7 +185,6 @@ html body .cv-onboarding-header,
 html body .cv-onboarding-progress-card,
 html body .cv-explorer-tree-pane,
 html body .cv-explorer-details-pane,
-html body .cv-file-intro,
 html body .cv-detail-card,
 html body .cv-task-difficulty-filter select,
 html body .cv-task-difficulty-filter option,
@@ -223,7 +220,7 @@ html body .cv-node-card--selected { background: var(--bg-elevated) !important; c
   html .cv-topbar { margin: 10px 16px 18px; }
 }
 
-@media (max-height: 860px) { html .cv-sidebar__shortcut-card { display: none; } }
+@media (max-height: 700px) { .cv-sidebar__repo-shortcut { display: none; } }
 
 
 /* Quiet teal atmosphere and page motion, inspired by the supplied visual reference. */

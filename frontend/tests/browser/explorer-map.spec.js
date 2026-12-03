@@ -38,10 +38,12 @@ test('Explorer shows source loading and explains when source is unavailable', as
     await page.goto('/explorer/1?file=src%2Fapp.js');
     await expect(page.getByText('Loading source code…')).toBeVisible();
     pending.resolve();
-    await expect(page.locator('.cv-code-syntax')).toContainText('Source for src/app.js could not be fetched');
+    const error = page.getByText('Unable to load source: Source unavailable');
+    await expect(error).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeDisabled();
     await page.getByRole('treeitem', { name: 'helpers.js' }).click();
     await expect(page.locator('.cv-code-syntax')).toContainText('export const helper');
-    await expect(page.getByText(/could not be fetched from GitHub/)).toHaveCount(0);
+    await expect(error).toHaveCount(0);
   } finally {
     pending.resolve();
   }

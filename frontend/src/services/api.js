@@ -491,7 +491,7 @@ export async function getFileContent(repoId, filePath, expectedCommit) {
     if (expectedCommit) throw err;
     try {
       const hits = await searchCode(repoId, filePath, 5);
-      const fileHits = (hits.hits || []).filter((h) => h.file_path === filePath);
+      const fileHits = (hits.hits || []).filter((h) => h.file_path === filePath && h.content);
       if (fileHits.length) {
         const code = fileHits.sort((a, b) => a.start_line - b.start_line)
           .map((h) => `// --- Lines ${h.start_line}-${h.end_line} (indexed excerpt) ---\n${h.content}`).join('\n\n');
@@ -500,7 +500,7 @@ export async function getFileContent(repoId, filePath, expectedCommit) {
     } catch {
       // The viewer displays a source limitation when neither GitHub nor the index can supply code.
     }
-    return { success: true, content: `// Source for ${filePath} could not be fetched from GitHub.\n// Indexed symbols and relationships remain available in the details panel.`, isPartial: true };
+    throw err;
   }
 }
 

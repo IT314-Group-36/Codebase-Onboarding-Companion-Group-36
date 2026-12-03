@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { Outlet, useMatch, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Topbar from '../components/Topbar';
 import CosmicBackground from '../components/CosmicBackground';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { ToastContainer } from '../components/Toast';
 import { useAuth } from '../context/useAuth';
+import { getRepositories } from '../services/api';
 import './AppLayout.css';
 
 /**
@@ -14,6 +15,7 @@ import './AppLayout.css';
  */
 export default function AppLayout() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const isQA = useMatch('/qa/:repoId');
   const isExplorer = useMatch('/explorer/:repoId');
   const workspaceClass = isQA ? ' cv-app-shell--qa' : isExplorer ? ' cv-app-shell--explorer' : '';
@@ -22,6 +24,42 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [repoList, setRepoList] = useState({ pathname: null, repositories: [] });
+  const repos = repoList.repositories;
+  const reposLoading = repoList.pathname !== pathname;
+
+  useEffect(() => {
+    let alive = true;
+    getRepositories()
+      .then((res) => { if (alive) setRepoList({ pathname, repositories: res.repositories || [] }); })
+      .catch(() => { if (alive) setRepoList({ pathname, repositories: [] }); });
+    return () => { alive = false; };
+  }, [pathname]);
+
+  const urlRepoId = pathname.match(
+    /\/(?:repository|explorer|feature-explorer|dependencies|onboarding|qa|history)\/([^/?]+)/,
+  )?.[1];
+  let lastRepoId = null;
+  try {
+    lastRepoId = localStorage.getItem('codeverse_last_repo_id');
+  } catch {
+    // Navigation still works when browser storage is unavailable.
+  }
+  const byId = (id) => repos.find((repo) => String(repo.id) === String(id));
+  const firstReadyRepo = repos.find((repo) => repo.rawStatus === 'ready');
+  const activeRepo = byId(urlRepoId) || byId(lastRepoId) || firstReadyRepo || repos[0];
+  const activeRepoId = activeRepo?.id;
+  const explorerRepo = activeRepo?.rawStatus === 'ready' ? activeRepo : firstReadyRepo;
+  const explorerPath = explorerRepo ? `/explorer/${explorerRepo.id}` : '/explorer';
+
+  useEffect(() => {
+    if (!activeRepoId) return;
+    try {
+      localStorage.setItem('codeverse_last_repo_id', String(activeRepoId));
+    } catch {
+      // The repository is still available in the current session.
+    }
+  }, [activeRepoId]);
 
   const handleConfirmLogout = async () => {
     setLoggingOut(true);
@@ -36,6 +74,7 @@ export default function AppLayout() {
       <CosmicBackground intensity="medium" />
 
       <Sidebar
+        activeRepo={activeRepo}
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed(!collapsed)}
         mobileOpen={mobileOpen}
@@ -49,7 +88,7 @@ export default function AppLayout() {
           onLogoutRequest={() => setLogoutModalOpen(true)}
         />
         <main className="cv-app-shell__content">
-          <Outlet />
+          <Outlet context={{ explorerPath, reposLoading }} />
         </main>
       </div>
 
