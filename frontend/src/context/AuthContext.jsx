@@ -3,6 +3,7 @@ import { AuthContext } from './AuthContextBase';
 import { BACKEND_WAKE_EVENT, loginWithGitHub, logout as apiLogout, getUserProfile, waitForBackendReady } from '../services/api';
 import ErrorState from '../components/ErrorState';
 import LoadingState from '../components/LoadingState';
+import StandaloneState from '../components/StandaloneState';
 import { showToast } from '../utils/toast';
 
 async function readSession(signal) {
@@ -96,12 +97,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   if (startup === 'waking') {
-    return <LoadingState fullPage message="Starting the backend… This can take up to a minute." />;
+    return <StandaloneState><LoadingState message="Starting the backend… This can take up to a minute." /></StandaloneState>;
   }
 
   if (startup === 'unavailable') {
     return (
-      <div className="cv-backend-startup-error">
+      <StandaloneState>
         <ErrorState
           title="Couldn’t connect to the backend"
           message="The server did not respond in time. Try connecting again."
@@ -110,7 +111,7 @@ export function AuthProvider({ children }) {
             setStartupAttempt((attempt) => attempt + 1);
           }}
         />
-      </div>
+      </StandaloneState>
     );
   }
 

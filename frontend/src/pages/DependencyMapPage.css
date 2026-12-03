@@ -6,8 +6,8 @@
 .cv-depmap-page {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 150px);
-  min-height: 460px;
+  height: calc(100dvh - 112px);
+  min-height: 420px;
   background-color: var(--cv-graph-bg, var(--bg-main));
   border: 1px solid rgb(var(--line-rgb) / 0.18);
   border-radius: var(--radius-md);
@@ -25,6 +25,7 @@
   height: 100dvh !important;
   max-width: 100vw !important;
   max-height: 100vh !important;
+  min-height: 0;
   z-index: 99999 !important;
   border-radius: 0 !important;
   border: none !important;
@@ -38,14 +39,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 20px;
+  gap: 8px 16px;
+  padding: 8px 12px;
   background: rgb(var(--surface-rgb) / 0.85);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid rgb(var(--line-rgb) / 0.16);
   flex-shrink: 0;
   flex-wrap: wrap;
+  position: relative;
+  z-index: 2;
+}
+
+.cv-depmap-page--fullscreen .cv-depmap-header {
+  display: none;
 }
 
 .cv-depmap-header__left {
@@ -123,31 +130,33 @@
   flex-shrink: 0;
 }
 
-.cv-depmap-subtitle {
-  font-size: 0.88rem;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-/* Header Telemetry Stats */
+.cv-depmap-header__tools,
 .cv-depmap-header__stats {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cv-depmap-analysis .cv-static-badge__panel {
+  position: absolute;
+  inset: calc(100% + 4px) 8px auto auto;
+  max-width: min(22rem, calc(100% - 16px));
+  padding: 8px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
 }
 
 .cv-depmap-stat-pill {
   display: flex;
   align-items: baseline;
-  gap: 5px;
-  padding: 4px 10px;
-  background-color: rgb(var(--surface-rgb) / 0.65);
-  border: 1px solid rgb(var(--line-rgb) / 0.18);
-  border-radius: var(--radius-xs);
+  gap: 3px;
 }
 
 .cv-depmap-stat-num {
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 700;
   font-family: var(--font-sans);
   color: var(--text-strong);
@@ -158,11 +167,9 @@
 }
 
 .cv-depmap-stat-label {
-  font-size: 0.8rem;
-  text-transform: uppercase;
+  font-size: 0.75rem;
   color: var(--text-muted);
   font-family: var(--font-sans);
-  letter-spacing: 0.05em;
 }
 
 .cv-depmap-explorer-nav-btn {
@@ -175,27 +182,6 @@
   color: var(--text-strong) !important;
 }
 
-.cv-depmap-exit-fs-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  background-color: var(--primary);
-  color: var(--on-primary);
-  font-weight: 600;
-  font-size: 0.9rem;
-  font-family: var(--font-sans);
-  border: none;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.35);
-  transition: opacity 140ms ease;
-}
-
-.cv-depmap-exit-fs-btn:hover {
-  opacity: 0.92;
-}
-
 /* ---------------------------------------------------
    2. Controls & Filter Bar
    --------------------------------------------------- */
@@ -203,8 +189,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 16px;
+  gap: 6px 10px;
+  padding: 6px 12px;
   background: rgb(var(--surface-rgb) / 0.6);
   border-bottom: 1px solid rgb(var(--line-rgb) / 0.14);
   flex-shrink: 0;
@@ -215,8 +201,8 @@
   display: flex;
   align-items: center;
   position: relative;
-  width: min(260px, 100%);
-  flex: 0 1 260px;
+  min-width: 0;
+  flex: 1 1 160px;
 }
 
 .cv-depmap-search-icon {
@@ -228,7 +214,7 @@
 
 .cv-depmap-search-input {
   width: 100%;
-  height: 36px;
+  height: 34px;
   background-color: rgb(var(--surface-rgb) / 0.8);
   border: 1px solid rgb(var(--line-rgb) / 0.2);
   border-radius: var(--radius-xs);
@@ -261,39 +247,19 @@
   color: var(--text-strong);
 }
 
-/* Layer Filter Chips */
-.cv-depmap-filters {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-}
-
-.cv-depmap-filter-chip {
-  padding: 6px 11px;
-  border-radius: var(--radius-full);
+.cv-depmap-filter {
+  flex: 0 1 168px;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
   font-size: 0.84rem;
-  font-family: var(--font-sans);
-  font-weight: 500;
-  background-color: rgb(var(--surface-rgb) / 0.7);
-  border: 1px solid rgb(var(--line-rgb) / 0.18);
-  color: var(--text-secondary);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-default);
-  white-space: nowrap;
-}
-.cv-depmap-filter-count { display:inline-grid; place-items:center; min-width:18px; height:18px; margin-left:4px; padding:0 5px; border-radius:999px; background:rgb(var(--line-rgb) / .14); color:inherit; font:600 .66rem var(--font-sans); font-variant-numeric:tabular-nums; }
-
-.cv-depmap-filter-chip:hover {
-  border-color: rgb(var(--brand-rgb) / 0.45);
-  color: var(--text-strong);
-}
-
-.cv-depmap-filter-chip--active {
-  background-color: rgb(var(--brand-rgb) / 0.22);
-  border-color: var(--text-muted);
-  color: var(--text-strong);
-  box-shadow: 0 0 10px rgb(var(--brand-rgb) / 0.25);
+  text-overflow: ellipsis;
 }
 
 /* Viewport Tools */
@@ -329,10 +295,15 @@
   transition: all var(--duration-fast) var(--ease-default);
 }
 
-.cv-depmap-tool-btn:hover {
+.cv-depmap-tool-btn:hover:not(:disabled) {
   border-color: var(--primary);
   color: var(--primary);
   background-color: rgb(var(--accent-rgb) / 0.12);
+}
+
+.cv-depmap-tool-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .cv-depmap-tool-btn--active {
@@ -350,22 +321,45 @@
    --------------------------------------------------- */
 .cv-depmap-workspace {
   flex: 1;
+  display: flex;
   position: relative;
-  overflow: hidden;
   min-height: 0;
   background-color: var(--cv-graph-bg, var(--bg-main));
+}
+
+.cv-depmap-canvas {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cv-depmap-canvas-notice {
+  position: absolute;
+  inset: 8px auto auto 8px;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--cv-graph-panel);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  pointer-events: none;
 }
 
 /* Floating HUD Legend */
 .cv-depmap-hud-legend {
   position: absolute;
-  bottom: 16px;
-  right: 16px;
+  bottom: 8px;
+  right: 8px;
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 6px 14px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
   border-radius: var(--radius-xs);
   background-color: rgb(var(--surface-rgb) / 0.88);
   border: 1px solid rgb(var(--line-rgb) / 0.2);
@@ -378,7 +372,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.82rem;
+  font-size: 0.72rem;
   font-family: var(--font-sans);
   color: var(--text-secondary);
 }
@@ -398,43 +392,23 @@
   background-color: rgb(var(--line-rgb) / 0.35);
 }
 
-.cv-depmap-hud-hint {
-  color: var(--text-muted);
-  border-left: 1px solid rgb(var(--line-rgb) / 0.18);
-  padding-left: 10px;
-}
-
 /* ---------------------------------------------------
    4. Module Details Inspector Panel (Slide-Over Drawer)
    --------------------------------------------------- */
 .cv-depmap-inspector {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  bottom: 14px;
-  width: 330px;
+  flex: 0 0 clamp(208px, 30%, 300px);
+  min-width: 0;
+  min-height: 0;
   background: rgb(var(--surface-rgb) / 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgb(var(--line-rgb) / 0.22);
-  border-radius: var(--radius-md);
+  border-radius: 0;
   z-index: 20;
   display: flex;
   flex-direction: column;
   box-shadow: 0 16px 40px rgb(var(--shadow-rgb) / 0.9), 0 0 20px rgb(var(--brand-rgb) / 0.2);
-  animation: cvSlideIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
-}
-
-@keyframes cvSlideIn {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 .cv-depmap-inspector__header {
@@ -713,82 +687,75 @@
 /* ---------------------------------------------------
    6. Responsive Layout Breakpoints
    --------------------------------------------------- */
-@media (max-width: 900px) {
-  .cv-depmap-inspector {
-    width: 290px;
-    right: 8px;
-    top: 8px;
-    bottom: 8px;
-  }
-
-  .cv-depmap-hud-legend {
+@media (max-width: 1050px), (max-height: 680px) {
+  .cv-depmap-hud-legend,
+  .cv-depmap-canvas .cv-graph-minimap {
     display: none;
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .cv-depmap-header {
-    flex-direction: column;
-    align-items: flex-start;
+    padding: 8px;
   }
 
   .cv-depmap-controls {
-    flex-direction: column;
-    align-items: stretch;
+    padding-inline: 8px;
   }
 
   .cv-depmap-controls__search {
-    width: 100%;
-    flex-basis: auto;
+    flex-basis: 0;
   }
 
-  .cv-depmap-header__left,
-  .cv-depmap-header__title-box,
-  .cv-depmap-header__stats,
+  .cv-depmap-filter {
+    flex: 0 1 40%;
+  }
+
   .cv-depmap-viewport-tools {
-    min-width: 0;
-    max-width: 100%;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    gap: 4px;
   }
 
-  .cv-depmap-header__repo-line {
-    flex-wrap: wrap;
-    overflow-wrap: anywhere;
+  .cv-depmap-tool-btn {
+    justify-content: center;
+    width: 30px;
+    padding: 0;
+  }
+
+  .cv-depmap-tool-btn-text,
+  .cv-depmap-tools-divider {
+    display: none;
   }
 }
 
-/* Legend sits at the top left of the graph so the details panel on the right never hides it */
-.cv-depmap-hud-legend {
-  top: 16px; left: 16px; right: auto; bottom: auto;
-  flex-direction: column; align-items: flex-start; gap: 8px;
-  padding: 10px 16px; border-radius: 16px; font-size: 0.88rem;
-}
-.cv-depmap-hud-hint { opacity: 0.85; }
-
-@media (max-height: 720px) { .cv-depmap-page { height: calc(100dvh - 150px); min-height: 460px; } }
-@media (max-width: 1100px) { .cv-depmap-header { align-items: flex-start; } .cv-depmap-header__stats { flex-wrap: wrap; justify-content: flex-end; } }
-.cv-depmap-tool-btn--inline-details { display: none; }
 @media (max-width: 700px) {
   .cv-depmap-page:not(.cv-depmap-page--fullscreen) {
     height: auto;
-    min-height: calc(100dvh - 136px);
     overflow: visible;
   }
-  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-graph-wrapper {
-    position: relative;
-    height: 520px;
+  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-workspace {
+    flex-direction: column;
+  }
+
+  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-canvas {
+    flex: none;
+    height: clamp(340px, 60dvh, 520px);
   }
   .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-inspector {
     position: static;
-    width: auto;
+    flex: none;
     margin: 12px;
     scroll-margin-top: 88px;
-    animation: none;
+    border-radius: var(--radius-md);
   }
   .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-inspector__content { overflow: visible; }
-  .cv-depmap-page:not(.cv-depmap-page--fullscreen) .cv-depmap-tool-btn--inline-details { display: inline-flex; }
   .cv-depmap-page:not(.cv-depmap-page--fullscreen) .react-flow__pane { touch-action: pan-y; }
-  .cv-depmap-page--fullscreen { min-height: 0; }
-  .cv-depmap-header__stats { justify-content: flex-start; }
-  .cv-depmap-filters { min-width: 0; flex-basis: 100%; }
-  .cv-depmap-viewport-tools { justify-content: flex-start; }
+
+  .cv-depmap-page--fullscreen .cv-depmap-inspector {
+    position: absolute;
+    inset: auto 8px 8px;
+    max-height: 45%;
+    border-radius: var(--radius-md);
+  }
 }

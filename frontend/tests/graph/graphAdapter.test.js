@@ -110,6 +110,28 @@ describe('dependency graph — white-box traversal and normalization paths', () 
     expect(result.visibleNodes.find((n) => n.id === 'app').data.matchesLayer).toBe(false);
   });
 
+  it('seeds a disconnected cycle and can fully expand or collapse both components', () => {
+    const model = normalizeGraphData({
+      nodes: ['root', 'child', 'cycle-a', 'cycle-b'].map((id) => ({ id })),
+      edges: [
+        { source: 'root', target: 'child' },
+        { source: 'cycle-a', target: 'cycle-b' },
+        { source: 'cycle-b', target: 'cycle-a' },
+      ],
+    });
+    expect(model.rootNodeIds).toEqual(['root', 'cycle-a']);
+    expect(computeVisibleGraph({ graphModel: model }).visibleNodeIds).toEqual(new Set(model.rootNodeIds));
+    expect(computeVisibleGraph({
+      graphModel: model, expandedNodeIds: new Set(model.outEdgesMap.keys()),
+    }).visibleNodeIds).toEqual(new Set(model.nodesMap.keys()));
+  });
+
+  it('reveals a hidden relationship target and its upstream path without expanding unrelated branches', () => {
+    const result = computeVisibleGraph({ graphModel: normalizeGraphData(diamond), revealedNodeId: 'a' });
+    expect(result.visibleNodeIds).toEqual(new Set(['root', 'a']));
+    expect(result.visibleEdges).toMatchObject([{ source: 'root', target: 'a' }]);
+  });
+
   it.each(['LR', 'TB'])('lays out directed nodes in %s order without mutating input', (direction) => {
     const nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 0, y: 0 } }];
     const edges = [{ id: 'ab', source: 'a', target: 'b' }];
@@ -141,5 +163,18 @@ describe('dependency graph — white-box traversal and normalization paths', () 
     expect(longPath.height).toBeGreaterThan(root.height);
     expect(longName.position.y).toBeGreaterThan(root.position.y + root.height);
     expect(longPath.position.y).toBeGreaterThan(longName.position.y + longName.height);
+  });
+
+  it('lays out unconnected modules in a grid with enough room below tall nodes', () => {
+    const nodes = [
+      { id: 'a', data: { name: 'Long module title '.repeat(16) } },
+      { id: 'b' }, { id: 'c' }, { id: 'd' },
+    ];
+    const { nodes: [a, b, c, d], edges } = getLayoutedElements(nodes, [], { columns: 2 });
+    expect(b.position.x).toBeGreaterThan(a.position.x + a.width);
+    expect(b.position.y).toBe(a.position.y);
+    expect(c.position.y).toBeGreaterThan(a.position.y + a.height);
+    expect(d.position.x).toBe(b.position.x);
+    expect(edges).toEqual([]);
   });
 });

@@ -11,13 +11,6 @@
   min-height: 50vh;
 }
 
-.cv-backend-startup-error {
-  display: grid;
-  min-height: 50vh;
-  place-items: center;
-  padding: 20px;
-}
-
 .cv-backend-wake-notice {
   position: fixed;
   inset: auto 1rem 1rem;

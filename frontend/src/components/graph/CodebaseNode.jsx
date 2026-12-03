@@ -1,5 +1,5 @@
-import { memo } from 'react';
-import { Handle, Position } from '@xyflow/react';
+import { memo, useEffect } from 'react';
+import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import {
   Compass,
   GitBranch,
@@ -62,8 +62,15 @@ function CodebaseNode({ data, selected }) {
     matchesLayer = true,
     keyFileCount = 0,
     isEntryPoint = false,
+    direction,
+    onSelectNode,
     onToggleExpand,
   } = data;
+  const updateNodeInternals = useUpdateNodeInternals();
+
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [direction, id, updateNodeInternals]);
 
   const handleExpandClick = (e) => {
     e.stopPropagation();
@@ -82,18 +89,25 @@ function CodebaseNode({ data, selected }) {
       tabIndex={0}
       role="button"
       aria-label={`Module: ${name}, Layer: ${layer}`}
+      aria-pressed={selected}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onSelectNode?.(id);
+      }}
     >
       {/* React Flow Connection Handles */}
       <Handle
         type="target"
-        position={Position.Left}
-        className="cv-node-handle cv-node-handle--left"
+        position={direction === 'TB' ? Position.Top : Position.Left}
+        className="cv-node-handle"
         isConnectable={false}
       />
       <Handle
         type="source"
-        position={Position.Right}
-        className="cv-node-handle cv-node-handle--right"
+        position={direction === 'TB' ? Position.Bottom : Position.Right}
+        className="cv-node-handle"
         isConnectable={false}
       />
 

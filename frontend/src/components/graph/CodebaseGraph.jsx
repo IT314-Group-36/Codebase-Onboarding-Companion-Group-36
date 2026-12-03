@@ -12,15 +12,16 @@ import {
   Background,
   MiniMap,
   MarkerType,
+  getViewportForBounds,
   useNodesState,
   useEdgesState,
   useReactFlow,
+  useStore,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
 import CodebaseNode from './CodebaseNode';
 import CodebaseEdge from './CodebaseEdge';
-import { computeVisibleGraph } from './graphAdapter';
 import { getLayoutedElements } from './graphLayout';
 import './CodebaseGraph.css';
 
@@ -32,16 +33,20 @@ const edgeTypes = {
   codebaseEdge: CodebaseEdge,
 };
 
+const MIN_ZOOM = 0.02;
+const MAX_ZOOM = 2.4;
+
 /**
  * Inner Flow component that has direct access to useReactFlow()
  */
 const FlowInner = forwardRef(function FlowInner(
   {
-    graphModel,
-    expandedNodeIds,
+    visibleNodes,
+    visibleEdges,
+    fitRevision,
+    focusRequest,
     selectedNodeId,
     searchQuery,
-    selectedLayer,
     onSelectNode,
     onToggleExpand,
     direction = 'LR',
@@ -49,101 +54,76 @@ const FlowInner = forwardRef(function FlowInner(
   },
   ref
 ) {
-  const { fitView, zoomIn, zoomOut, setCenter, getNodes } = useReactFlow();
+  const { getNodesBounds, zoomIn, zoomOut, setCenter, setViewport, viewportInitialized } = useReactFlow();
+  const width = useStore((state) => state.width);
+  const height = useStore((state) => state.height);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
-  const hasInitializedFit = useRef(false);
-  const lastDirection = useRef(direction);
+  const overview = useRef(null);
+  const lastFitRevision = useRef(fitRevision);
+  const lastFocusRequest = useRef(null);
+  const lastSearchMatch = useRef('');
+  // Take advantage of the available aspect ratio when there are no edges.
+  const columns = visibleEdges.length ? undefined : Math.min(visibleNodes.length, Math.max(2, Math.round(
+    Math.sqrt(visibleNodes.length * (width / Math.max(height, 1)) * 0.55),
+  )));
+  const layout = useMemo(() => getLayoutedElements(visibleNodes, visibleEdges, { direction, columns, nodesep: 36 }),
+    [visibleNodes, visibleEdges, direction, columns]);
 
-  // Expose viewport controls to parent via imperative handle
+  function fitBounds(targets) {
+    return getViewportForBounds(getNodesBounds(targets), width, height, MIN_ZOOM, MAX_ZOOM, 0.18);
+  }
+
   useImperativeHandle(ref, () => ({
     zoomIn: () => zoomIn({ duration: 250 }),
     zoomOut: () => zoomOut({ duration: 250 }),
-    fitView: () => fitView({ padding: 0.18, duration: 450 }),
-    resetView: () => {
-      fitView({ padding: 0.18, duration: 400 });
+    fitView: () => {
+      if (nodes.length) setViewport(fitBounds(nodes), { duration: 300 });
     },
-    focusNode: (nodeId) => {
-      const currentNodes = getNodes();
-      const target = currentNodes.find((n) => n.id === nodeId);
-      if (target && target.position) {
-        const width = target.measured?.width || target.width || 240;
-        const height = target.measured?.height || target.height || 104;
-        setCenter(target.position.x + width / 2, target.position.y + height / 2, {
-          duration: 500,
-          zoom: 1.05,
-        });
-      }
+    resetView: () => {
+      if (overview.current) setViewport(overview.current.viewport, { duration: 300 });
     },
   }));
 
-  // Recompute layout whenever graph model, expansion state, search, or layer changes
   useEffect(() => {
-    if (!graphModel || graphModel.nodesMap.size === 0) {
-      setNodes([]);
-      setEdges([]);
-      return;
-    }
+    setNodes(layout.nodes);
+    setEdges(layout.edges);
+  }, [layout, setNodes, setEdges]);
 
-    const { visibleNodes, visibleEdges } = computeVisibleGraph({
-      graphModel,
-      expandedNodeIds,
-      searchQuery,
-      selectedLayer,
-    });
-
-    // Attach expand toggle callback to node data
-    const nodesWithCallbacks = visibleNodes.map((node) => ({
-      ...node,
-      data: {
-        ...node.data,
-        onToggleExpand,
-      },
-    }));
-
-    const directionChanged = lastDirection.current !== direction;
-    lastDirection.current = direction;
-
-    // Calculate a hierarchical layout in the selected reading direction.
-    const layouted = getLayoutedElements(nodesWithCallbacks, visibleEdges, {
-      direction,
-      nodesep: 50,
-      ranksep: 110,
-    });
-
-    setNodes(layouted.nodes);
-    setEdges(layouted.edges);
-
-    // Initial automatic camera fit on initial load
-    if ((!hasInitializedFit.current || directionChanged) && layouted.nodes.length > 0) {
-      hasInitializedFit.current = true;
-      setTimeout(() => {
-        fitView({ padding: 0.2, duration: 400 });
-      }, 80);
-    }
-  }, [
-    graphModel,
-    expandedNodeIds,
-    searchQuery,
-    selectedLayer,
-    direction,
-    onToggleExpand,
-    fitView,
-    setNodes,
-    setEdges,
-  ]);
-
-  // Center on search match if query exists
   useEffect(() => {
-    if (!searchQuery || !nodes.length) return;
-    const match = nodes.find((n) => n.data.isSearchMatch);
-    if (match && match.position) {
-      setCenter(match.position.x + (match.measured?.width || match.width || 240) / 2, match.position.y + (match.measured?.height || match.height || 104) / 2, {
-        duration: 400,
-        zoom: 1.05,
-      });
+    if (!viewportInitialized || width <= 1 || height <= 1 || !layout.nodes.length) return;
+    const key = `${direction}:${width}:${height}`;
+    const changedViewport = overview.current?.key !== key;
+    const requestedFit = lastFitRevision.current !== fitRevision;
+    lastFitRevision.current = fitRevision;
+    if (!changedViewport && !requestedFit) return;
+
+    const viewport = getViewportForBounds(getNodesBounds(layout.nodes), width, height, MIN_ZOOM, MAX_ZOOM, 0.18);
+    if (changedViewport) overview.current = { key, viewport };
+    setViewport(viewport);
+  }, [layout, direction, width, height, viewportInitialized, fitRevision, getNodesBounds, setViewport]);
+
+  useEffect(() => {
+    if (!viewportInitialized) return;
+    const query = searchQuery.trim();
+    const match = query ? layout.nodes.find((node) => node.data.isSearchMatch) : null;
+    const searchKey = match ? `${query}:${match.id}` : '';
+    const focusChanged = focusRequest && lastFocusRequest.current !== focusRequest;
+    const target = focusChanged ? layout.nodes.find((node) => node.id === focusRequest.nodeId)
+      : searchKey !== lastSearchMatch.current ? match : null;
+    lastSearchMatch.current = searchKey;
+    if (target) {
+      if (focusChanged) lastFocusRequest.current = focusRequest;
+      const { x, y } = target.position;
+      setCenter(x + target.width / 2, y + target.height / 2, { duration: 300, zoom: 1.05 });
     }
-  }, [searchQuery, nodes, setCenter]);
+  }, [focusRequest, searchQuery, layout, setCenter, viewportInitialized]);
+
+  const displayNodes = useMemo(() => nodes.map((node) => ({
+    ...node,
+    selected: node.id === selectedNodeId,
+    data: { ...node.data, direction, onSelectNode, onToggleExpand },
+  })), [nodes, selectedNodeId, direction, onSelectNode, onToggleExpand]);
 
   // Match each arrowhead to its edge in the shared palette.
   const styledEdges = useMemo(() => {
@@ -199,7 +179,7 @@ const FlowInner = forwardRef(function FlowInner(
 
   return (
     <ReactFlow
-      nodes={nodes}
+      nodes={displayNodes}
       edges={styledEdges}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
@@ -207,11 +187,12 @@ const FlowInner = forwardRef(function FlowInner(
       onEdgesChange={onEdgesChange}
       onNodeClick={handleNodeClick}
       onPaneClick={handlePaneClick}
-      minZoom={0.25}
-      maxZoom={2.4}
-      defaultViewport={{ x: 80, y: 60, zoom: 0.9 }}
+      minZoom={MIN_ZOOM}
+      maxZoom={MAX_ZOOM}
       nodesDraggable={true}
       nodesConnectable={false}
+      nodesFocusable={false}
+      deleteKeyCode={null}
       elementsSelectable={true}
       zoomOnScroll={isFullscreen}
       preventScrolling={isFullscreen}
@@ -229,13 +210,13 @@ const FlowInner = forwardRef(function FlowInner(
       />
 
       {/* MiniMap in lower left */}
-      <MiniMap
+      {edges.length > 0 && <MiniMap
         nodeColor={getMiniMapNodeColor}
         nodeStrokeWidth={1}
         className="cv-graph-minimap"
         pannable
         zoomable
-      />
+      />}
     </ReactFlow>
   );
 });

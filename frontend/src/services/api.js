@@ -455,7 +455,7 @@ export async function getFileTree(repoId) {
  * Fetches detailed symbols and import relationships for a single file
  * GET /repos/{repo_id}/files/{path}
  */
-export async function getFileDetails(repoId, filePath) {
+export async function getFileDetails(repoId, filePath, { signal } = {}) {
   const numericId = parseInt(repoId, 10);
   const targetId = Number.isNaN(numericId) ? repoId : numericId;
 
@@ -465,7 +465,7 @@ export async function getFileDetails(repoId, filePath) {
     .map(encodeURIComponent)
     .join('/');
 
-  const raw = await request(`/repos/${encodeURIComponent(targetId)}/files/${encodedPath}`);
+  const raw = await request(`/repos/${encodeURIComponent(targetId)}/files/${encodedPath}`, { signal });
   const details = adaptFileDetails(raw, filePath);
   return {
     success: true,

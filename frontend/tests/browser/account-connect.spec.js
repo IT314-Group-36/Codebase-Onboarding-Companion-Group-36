@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { deferred, fail, mockApi, repo } from './fixtures';
 
+async function expectViewportCenter(locator) {
+  await expect(locator).toBeVisible();
+  await expect.poll(() => locator.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return Math.max(Math.abs(x + width / 2 - innerWidth / 2), Math.abs(y + height / 2 - innerHeight / 2));
+  })).toBeLessThanOrEqual(2);
+}
+
 test('protected deep link waits for the session and sign-in waits for configuration', async ({ page }) => {
   const session = deferred();
   const configuration = deferred();
@@ -60,7 +68,9 @@ test('a sleeping backend preserves the protected route until readiness and sessi
   });
   try {
     await page.goto('/explorer/1?file=src%2Fapp.js');
-    await expect(page.getByRole('status')).toContainText('Starting the backend');
+    const notice = page.getByRole('status');
+    await expect(notice).toContainText('Starting the backend');
+    await expectViewportCenter(notice);
     await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toHaveCount(0);
     expect(sessionAttempts).toBe(1);
     ready.resolve();
@@ -103,6 +113,7 @@ test('an idle tab waits for the backend before dispatching its next request', as
 });
 
 test('the OAuth callback distinguishes an error from a completed sign-in', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   const session = deferred();
   let signedIn = false;
   await mockApi(page, {
@@ -115,16 +126,34 @@ test('the OAuth callback distinguishes an error from a completed sign-in', async
   try {
     await page.goto('/auth/callback?error=access_denied');
     await expect(page.getByRole('heading', { name: 'Sign-in Failed' })).toBeVisible();
+    await expectViewportCenter(page.locator('.cv-auth-callback'));
     await page.getByRole('link', { name: 'Return to Sign In' }).click();
     await expect(page).toHaveURL('/');
     signedIn = true;
     await page.goto('/auth/callback');
     await expect(page.getByText('Finishing sign-in with GitHub...')).toBeVisible();
+    await expectViewportCenter(page.locator('.cv-auth-callback'));
+    await expect(page.locator('.cv-loading__spinner')).toHaveCSS('border-top-style', 'solid');
     session.resolve();
+    await expectViewportCenter(page.locator('.cv-auth-callback').filter({ hasText: 'Signed in' }));
     await expect(page).toHaveURL('/dashboard');
   } finally {
     session.resolve();
   }
+});
+
+test('backend connection error is centered and the mobile sign-in action starts in view', async ({ page }) => {
+  let available = false;
+  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }));
+  await mockApi(page, {
+    'GET /api/auth/me': (route) => available ? fail(route, 401, 'Signed out') : fail(route, 504, 'Unavailable'),
+  });
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto('/');
+  await expectViewportCenter(page.getByRole('alert'));
+  available = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeInViewport({ ratio: 1 });
 });
 
 test('repo picker filters, paginates, and keeps the selected private repo', async ({ page }) => {
