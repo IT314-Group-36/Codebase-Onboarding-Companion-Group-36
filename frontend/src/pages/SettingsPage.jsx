@@ -68,7 +68,7 @@ export default function SettingsPage() {
     try {
       await disconnectGitHub();
       await refresh();
-      showToast('Saved GitHub access removed. Your CODEVERSE session remains active.', 'success');
+      showToast('Saved GitHub access removed. Your RepoFox session remains active.', 'success');
       setDisconnectGitHubOpen(false);
     } catch (err) {
       showToast(err.message || 'Could not disconnect GitHub.', 'error');
@@ -246,7 +246,7 @@ export default function SettingsPage() {
               icon={<LogOut size={15} />}
               onClick={() => setLogoutModalOpen(true)}
             >
-              Sign Out of Codeverse
+              Sign Out of RepoFox
             </Button>
           </section>
         </div>
@@ -267,7 +267,7 @@ export default function SettingsPage() {
       <ConfirmDialog
         open={disconnectGitHubOpen}
         title="Disconnect GitHub Access?"
-        message="The saved GitHub credential will be deleted. You will stay signed in to CODEVERSE, but private-repository indexing and GitHub history will require connecting GitHub again."
+        message="The saved GitHub credential will be deleted. You will stay signed in to RepoFox, but private-repository indexing and GitHub history will require connecting GitHub again."
         confirmLabel="Disconnect"
         variant="danger"
         loading={disconnectingGitHub}
@@ -278,7 +278,7 @@ export default function SettingsPage() {
       {/* Logout Confirmation Dialog */}
       <ConfirmDialog
         open={logoutModalOpen}
-        title="Sign Out of CODEVERSE"
+        title="Sign Out of RepoFox"
         message="Are you sure you want to log out of your session? You can sign right back in."
         confirmLabel="Log Out"
         variant="danger"

@@ -1,5 +1,5 @@
 /**
- * CODEVERSE — Backend Data Adapters
+ * RepoFox — Backend Data Adapters
  *
  * Transforms raw FastAPI backend responses into strongly-typed frontend models
  * compatible with existing UI components, preserving all Dark Aurora layouts,
@@ -275,7 +275,7 @@ export function adaptRepository(raw) {
       summary.description ||
       (raw.status === 'indexing'
         ? `Indexing in progress (stage: ${raw.stage || 'queued'})...`
-        : 'Repository connected and indexed via Codeverse AST engine.'),
+        : 'Repository connected and indexed via RepoFox AST engine.'),
     language: primaryLanguage,
     languages,
     technologies: technologies.length > 0 ? technologies : [primaryLanguage],

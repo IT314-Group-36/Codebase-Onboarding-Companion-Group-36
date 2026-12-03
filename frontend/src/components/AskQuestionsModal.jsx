@@ -17,7 +17,7 @@ export default function AskQuestionsModal({ open, onClose, repo }) {
   const [conversation, setConversation] = useState([
     {
       sender: 'assistant',
-      text: `Hello! I am your Codeverse Assistant for ${repo?.fullName || 'this repository'}. Ask me anything about file architecture, authentication flow, or where to begin onboarding!`,
+      text: `Hello! I am your RepoFox Assistant for ${repo?.fullName || 'this repository'}. Ask me anything about file architecture, authentication flow, or where to begin onboarding!`,
     },
   ]);
 
@@ -98,7 +98,7 @@ export default function AskQuestionsModal({ open, onClose, repo }) {
               <Sparkles size={18} />
             </div>
             <div>
-              <h3 id="ask-modal-title" className="cv-ask-modal__title">Ask CODEVERSE</h3>
+              <h3 id="ask-modal-title" className="cv-ask-modal__title">Ask RepoFox</h3>
               <p className="cv-ask-modal__sub">FastAPI Codebase Assistant · Verified Citations</p>
             </div>
           </div>

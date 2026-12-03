@@ -11,17 +11,17 @@ import {
   PanelLeftOpen,
   X,
   LogOut,
-  Sparkles,
   ExternalLink,
   History,
   Compass,
   Route as RouteIcon,
 } from 'lucide-react';
 import { NAV } from '../utils/navLabels';
+import repoFoxLogo from '../assets/repofox-logo.png';
 import './Sidebar.css';
 
 /**
- * Reusable Codeverse Sidebar with collapsed and mobile overlay modes.
+ * Reusable RepoFox Sidebar with collapsed and mobile overlay modes.
  * Features clean graphite surface, restrained dark-orange active tint,
  * and Lucide icons with consistent 18px stroke weight.
  */
@@ -78,15 +78,15 @@ export default function Sidebar({
             type="button"
             className="cv-sidebar__brand-btn"
             onClick={() => { navigate('/dashboard'); handleNavClick(); }}
-            aria-label="CODEVERSE — Home"
-            title="CODEVERSE — Home"
+            aria-label="RepoFox — Home"
+            title="RepoFox — Home"
           >
             <div className="cv-sidebar__logo-icon" aria-hidden="true">
-              <Sparkles size={17} strokeWidth={2} />
+              <img src={repoFoxLogo} alt="" className="cv-sidebar__logo-img" />
             </div>
             <div className="cv-sidebar__brand-text">
-              <span className="cv-sidebar__brand-title">CODEVERSE</span>
-              <span className="cv-sidebar__brand-tag">Explore Codebase</span>
+              <span className="cv-sidebar__brand-title">RepoFox</span>
+              <span className="cv-sidebar__brand-tag">Understand. Explore. Onboard.</span>
             </div>
           </button>
           <button

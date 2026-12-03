@@ -1,5 +1,5 @@
 // ============================================
-// CODEVERSE — Global Toast Event Dispatcher
+// RepoFox — Global Toast Event Dispatcher
 // ============================================
 
 let toastListeners = [];

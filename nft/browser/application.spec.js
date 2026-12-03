@@ -19,7 +19,7 @@ async function signIn(context) {
 
 test('login and authenticated dashboard render through Nginx @smoke', async ({ page, context }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Welcome to CODEVERSE' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to RepoFox' })).toBeVisible();
   await signIn(context);
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: /^Welcome/ })).toBeVisible();

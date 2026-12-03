@@ -1,5 +1,5 @@
 /* ===================================================
-   CODEVERSE — Sidebar Component (Dark Aurora UI)
+   RepoFox — Sidebar Component (Dark Aurora UI)
    - Background: rgb(var(--surface-rgb) / 0.85)
    - Subtle Blue Border: rgb(var(--line-rgb) / 0.18)
    - Active Illumination: rgb(var(--brand-rgb) / 0.22)
@@ -58,17 +58,19 @@
 
 /* Dark Aurora Logo Emblem */
 .cv-sidebar__logo-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(135deg, var(--brand) 0%, var(--bg-surface) 100%);
-  border: 1px solid rgb(var(--line-rgb) / 0.35);
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--primary);
   flex-shrink: 0;
-  box-shadow: 0 0 12px rgb(var(--brand-rgb) / 0.35);
+}
+
+.cv-sidebar__logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .cv-sidebar__brand-text {

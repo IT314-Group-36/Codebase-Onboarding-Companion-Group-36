@@ -1,5 +1,5 @@
 /**
- * CODEVERSE — Dagre Hierarchical Layout Engine
+ * RepoFox — Dagre Hierarchical Layout Engine
  *
  * Automatically arranges codebase dependency nodes in a clean,
  * readable Left-to-Right (LR) hierarchical flow with stable positioning.
