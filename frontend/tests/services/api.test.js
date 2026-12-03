@@ -11,7 +11,7 @@
  *   - network error (fetch throws)
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
 // No DOM, browser, or real server: inspect branches through controlled fetch results.
 const mockFetch = vi.fn();
@@ -26,6 +26,7 @@ const {
   askCodebaseQuestionStream,
   fetchWithWakeRetry,
   waitForBackendReady,
+  BACKEND_WAKE_EVENT,
   BACKEND_WAKING_CODE,
   connectRepository,
   searchCode,
@@ -59,6 +60,11 @@ beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch);
   vi.stubGlobal('window', new EventTarget());
   dispatchSpy = vi.spyOn(window, 'dispatchEvent');
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 // ============================================================================
@@ -201,7 +207,7 @@ describe('request — network errors', () => {
 // askCodebaseQuestionStream() — event parsing and hint whitelist branches
 // ============================================
 describe('askCodebaseQuestionStream', () => {
-  function sseStreamResponse(chunks) {
+  function sseStreamResponse(chunks, cancel) {
     const encoder = new TextEncoder();
     let index = 0;
     return {
@@ -210,6 +216,7 @@ describe('askCodebaseQuestionStream', () => {
       statusText: 'OK',
       body: {
         getReader: () => ({
+          cancel,
           read: () => {
             if (index < chunks.length) {
               const value = encoder.encode(chunks[index++]);
@@ -268,13 +275,33 @@ describe('askCodebaseQuestionStream', () => {
   });
 
   it('throws an error when SSE event type is error', async () => {
+    const cancel = vi.fn().mockResolvedValue(undefined);
     mockFetch.mockResolvedValueOnce(
-      sseStreamResponse(['data: {"type": "error", "message": "model overloaded"}\n\n'])
+      sseStreamResponse(['data: {"type": "error", "message": "model overloaded"}\n\n'], cancel)
     );
     const onEvent = vi.fn();
     await expect(
       askCodebaseQuestionStream(1, 'Fail please', {}, onEvent)
     ).rejects.toThrow('model overloaded');
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('reports an interrupted stream as a failed answer and sends the original turn id on retry', async () => {
+    mockFetch.mockResolvedValueOnce(sseStreamResponse([
+      ': heartbeat\n\n',
+      'data: {"type": "token", "text": "partial answer"}\n\n',
+    ]));
+    const onEvent = vi.fn();
+
+    await expect(askCodebaseQuestionStream(1, 'What calls checkout?', {}, onEvent, 7, {
+      retryMessageId: 19,
+    })).rejects.toThrow('The answer stream ended early');
+    expect(onEvent).toHaveBeenCalledExactlyOnceWith({ type: 'token', text: 'partial answer' });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toMatchObject({
+      question: 'What calls checkout?',
+      conversation_id: 7,
+      retry_message_id: 19,
+    });
   });
 
   it('dispatches auth:expired when stream returns 401', async () => {
@@ -425,6 +452,69 @@ describe('waitForBackendReady', () => {
   it('rejects when the backend never becomes ready within the retry budget', async () => {
     mockFetch.mockResolvedValue(textResponse(502, 'Bad Gateway'));
     await expect(waitForBackendReady(undefined, [0])).rejects.toMatchObject({ code: BACKEND_WAKING_CODE });
+  });
+
+  it('ignores a hosting splash page served with HTTP 200 until the real backend is ready', async () => {
+    mockFetch.mockResolvedValueOnce(new Response('<html>Starting up</html>'))
+      .mockResolvedValueOnce(jsonResponse(200, { status: 'ready' }));
+    await waitForBackendReady(undefined, [0]);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not poll while the browser is offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    await expect(waitForBackendReady()).rejects.toMatchObject({ code: BACKEND_WAKING_CODE });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('cancels readiness polling during backoff without sending another probe', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    mockFetch.mockResolvedValue(jsonResponse(503, { status: 'unavailable' }));
+    const controller = new AbortController();
+    const result = expect(waitForBackendReady(controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mockFetch).toHaveBeenCalledOnce();
+    controller.abort();
+    await result;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('idle backend requests', () => {
+  it('shares a readiness probe, holds writes until ready, and clears the wake notice after recovery', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    mockFetch.mockResolvedValueOnce(jsonResponse(200, { status: 'ok' }));
+    await checkHealth();
+    mockFetch.mockClear();
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+
+    let finishProbe;
+    mockFetch.mockImplementationOnce(() => new Promise((resolve) => { finishProbe = resolve; }));
+    mockFetch.mockResolvedValue(jsonResponse(200, { ok: true }));
+    const names = () => mockFetch.mock.calls.map(([url]) => url);
+    const notices = [];
+    window.addEventListener(BACKEND_WAKE_EVENT, (event) => notices.push(event.detail));
+
+    const read = request('/repos');
+    const write = request('/repos/7/tasks/generate', { method: 'POST' });
+    const controller = new AbortController();
+    const cancelled = expect(request('/repos/7', { signal: controller.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+
+    expect(names()).toEqual(['/api/ready']);
+    expect(notices).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(notices).toEqual([true]);
+    controller.abort();
+    finishProbe(jsonResponse(200, { status: 'ready' }));
+
+    await expect(Promise.all([read, write])).resolves.toEqual([{ ok: true }, { ok: true }]);
+    await cancelled;
+    expect(names()).toEqual(['/api/ready', '/api/repos', '/api/repos/7/tasks/generate']);
+    expect(mockFetch.mock.calls[2][1].method).toBe('POST');
+    expect(notices).toEqual([true, false]);
   });
 });
 
