@@ -101,7 +101,7 @@ Under **Settings → Advanced Security** (sometimes **Code security** or **Code 
 4. Close previously opened Dependabot PRs without merging them if you do not want those updates.
    Removing the configuration does not undo existing PRs or clear workflow history.
 
-Backend tests, frontend lint/build/white-box tests, Docker smoke checks, CI dependency audits and manual
+Backend tests, frontend lint/build/unit and browser tests, Docker smoke checks, CI dependency audits and manual
 deployment verification remain enabled. No dependency-update bot configuration is included.
 
 Do not place Neon credentials in test workflows. All CI databases are disposable pgvector Postgres.
@@ -114,7 +114,10 @@ Keep root directory `frontend` and the existing `/api/*` rewrite. Frontend deplo
 by Vercel; this change does not gate Vercel production deployment on GitHub CI or trigger it from Actions.
 Do not assume a Vercel preview backend is isolated: the current rewrite points to production Render.
 
-Frontend white-box coverage is uploaded as `frontend-whitebox-coverage`. These unit tests use function
-stubs and do not contact Render, Neon, GitHub, or AI providers. No GUI, non-functional, mutation,
-system/black-box, or acceptance test execution is configured for this assignment.
-`frontend/docs/testing/` contains guidance only for the owners of those separate assignments.
+The **Frontend checks** job uploads Vitest coverage as `frontend-whitebox-coverage` and runs the
+[Playwright GUI suite](../frontend/README.md#gui-tests) in Chromium with API fixtures. If the job fails,
+it uploads any available browser diagnostics as `frontend-browser-failures`.
+
+The separate [non-functional workflow](workflows/non-functional-testing.yml) runs the smoke profile on
+matching pull requests and the full profile on its weekly schedule. Manual runs can select either profile.
+See the [non-functional testing README](../nft/README.md) for scope and evidence.

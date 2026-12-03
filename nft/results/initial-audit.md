@@ -58,7 +58,7 @@ Codebase-Onboarding-Companion-Group-36/
 │   ├── pyproject.toml & uv.lock
 │   └── .env.example
 ├── frontend/
-│   ├── docs/testing/                  # Guidance-only docs (NON_FUNCTIONAL_TESTING.md, GUI_TESTING.md, etc.)
+│   ├── docs/                          # Testing handoff guides at the time of the audit
 │   ├── public/
 │   ├── src/
 │   │   ├── components/                # UI primitives, 3d/, graph/ (React Flow + Dagre)
@@ -379,7 +379,7 @@ Observed `[ENV]`:
 
 1. **Docker Desktop & Local Postgres Volumes (`[UNK]`):** Whether any pre-existing containers or `pgdata` volumes exist locally could not be checked because the Docker Desktop daemon is stopped.
 2. **External `nft-test-kit` Location (`[UNK]`):** The user prompt referenced `nft-test-kit` scripts, which are not present in this repository on `non-functional-testing`—clarification is needed on whether they exist externally or should be authored fresh in `nft/scripts/`.
-3. **Approved Performance & Reliability SLAs (`[UNK]`):** Target budgets (e.g., acceptable P95 latency per endpoint, LCP/INP/CLS limits, concurrent VU ceiling, max recovery time) are not yet formally signed off (`frontend/docs/testing/NON_FUNCTIONAL_TESTING.md:5-9`).
+3. **Approved Performance & Reliability SLAs (`[UNK]`):** At the time of the audit, target budgets (e.g., acceptable P95 latency per endpoint, LCP/INP/CLS limits, concurrent VU ceiling, max recovery time) had not been formally signed off. The [current test plan](../test_cases/test_plan.md) records proposed local baselines.
 4. **LLM / GitHub Mocking vs. Controlled Sandbox Accounts (`[UNK]`):** Confirmation is needed on whether LLM Q&A streaming tests should use a local mock SSE server (recommended for repeatability and zero cost) or a dedicated test key with strict request caps.
 
 ---

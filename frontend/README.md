@@ -23,8 +23,10 @@ ask questions about the code and run impact analysis.
 | `/explorer/:repoId` | File explorer (symbols, imports) | `GET /repos/{id}/files`, `/files/{path}`, `/symbols` |
 | `/dependencies/:repoId` | Dependency map | `GET /repos/{id}/map`, `/impact` |
 | `/qa/:repoId` | Ask questions | `/ask/stream`, `/search`, conversation list/create/messages/delete |
+| `/feature-explorer/:repoId` | Saved feature walkthroughs | `/repos/{id}/feature-explorer` and its generation, step progress, and follow-up endpoints |
 | `/onboarding/:repoId` | Tasks (ongoing AI, manual and GitHub tasks) | `GET`/`POST /repos/{id}/tasks`, `POST /repos/{id}/tasks/generate` (with the developer's description), `PATCH`/`DELETE /repos/{id}/tasks/{task_key}`, `PATCH /repos/{id}/tasks/{task_key}/checklist/{index}`, `POST`/`GET /repos/{id}/issues/sync` |
-| `/settings` | Settings | `GET /auth/me`, `POST /auth/logout`; hidden repos stored in localStorage |
+| `/history/:repoId` | Git History and changed files | `GET /repos/{id}/history`, `GET /repos/{id}/history/commits/{sha}/files` |
+| `/settings` | Profile, repository and session settings | `GET /auth/me`, `POST /auth/logout`, `POST /auth/github/disconnect`, and repository reindex/removal |
 
 ## Project structure
 
@@ -39,8 +41,7 @@ frontend/
 │   ├── styles/       global CSS and design tokens
 │   └── utils/        helpers (toasts, GitHub URL and branch rules shared with the backend)
 ├── public/
-├── tests/            white-box unit tests: services/, utils/, graph/, setup.js
-├── docs/testing/     guidance for testing categories owned by other team members
+├── tests/            Playwright browser specs and Vitest tests for services, utilities, and graphs
 ├── Dockerfile        dev stage (Vite) and prod stage (nginx)
 ├── nginx.conf        serves the build and proxies /api to the api container
 ├── vite.config.js
@@ -64,7 +65,7 @@ Open http://localhost:5173. No `.env` file is needed: `VITE_API_BASE_URL` defaul
 `/api/*` to `http://localhost:8000` (the `/api` prefix is removed). Copy `.env.example` to `.env.local` only if you
 want to change the API base URL.
 
-Start the backend first, for example from the repository root: `docker compose up db redis api worker`.
+Start the backend first, for example from the repository root: `docker compose up api`.
 
 ### GUI tests
 
@@ -83,8 +84,20 @@ the Playwright traces and failure context.
 
 To run the same suite in Firefox and WebKit locally, use `npx playwright install firefox webkit` followed by
 `npm run test:browser:cross`. On Linux, add `--with-deps` to the install command if browser system libraries
-are missing. Use `npm run test:browser -- --headed` to watch a Chromium run. See the
-[GUI coverage map](docs/testing/GUI_TESTING.md) for scope and limits.
+are missing. Use `npm run test:browser -- --headed` to watch a Chromium run.
+
+| Coverage | Specs |
+|---|---|
+| Protected routes, sign-in and callback, session expiry, repository selection and indexing | [`account-connect.spec.js`](tests/browser/account-connect.spec.js) |
+| Explorer citations, keyboard navigation, source fallback, editor preferences, workspace layout, and dependency map interactions | [`explorer-map.spec.js`](tests/browser/explorer-map.spec.js), [`explorer-workspace.spec.js`](tests/browser/explorer-workspace.spec.js) |
+| Q&A streaming (including long Unicode answers), conversation initialization, follow-ups, clarification, retry, search, and chat deletion | [`qa.spec.js`](tests/browser/qa.spec.js), [`issue-82-conversation-init.spec.js`](tests/browser/issue-82-conversation-init.spec.js) |
+| Walkthrough generation, progress, follow-ups and citations; code explanation fallback and retry | [`feature-explorer.spec.js`](tests/browser/feature-explorer.spec.js), [`issues-83-explanation.spec.js`](tests/browser/issues-83-explanation.spec.js) |
+| Task creation and edits, failed saves, issue sync, guides, History filters, and Settings confirmations | [`tasks-history-settings.spec.js`](tests/browser/tasks-history-settings.spec.js), [`tasks-unified.spec.js`](tests/browser/tasks-unified.spec.js) |
+| Narrow viewports, contrast, keyboard focus, editor palettes, and chart visibility | [`theme.spec.js`](tests/browser/theme.spec.js) |
+
+The [specs](tests/browser/) define the exact assertions. These regressions do not verify live GitHub
+OAuth, database persistence, or the full browser-to-backend stack, and they are not a comprehensive
+visual or accessibility audit.
 
 ## Run with Docker
 
@@ -120,18 +133,13 @@ Install the locked development dependencies with `npm ci` (Node 22).
 | `npm run test:watch` | Rerun tests while editing |
 | `npm run test:coverage` | Generate terminal and HTML coverage reports in `coverage/` |
 
-Vitest runs in Node, without rendering React or launching a browser. The suite inspects branches,
-conditions, loops, transformations, and error handling in the API client, adapters, GitHub validation,
-and dependency-graph algorithms. Network and browser-event dependencies are function stubs.
-No backend, database, credentials, DOM environment, or UI testing packages are required.
+Vitest runs in Node and tests the API client, adapters, GitHub validation, dependency-graph algorithms,
+and selected React components with mocks. These tests do not launch a browser or need a backend,
+database, or credentials.
 
 Coverage is explicitly scoped to five JavaScript modules listed in `vitest.config.js`; it is not
 whole-frontend coverage. Minimums: 95% statements/lines/functions and 85% branches.
 See [tests/README.md](tests/README.md) for the white-box coverage matrix and commands.
-
-GUI, non-functional, mutation, system/black-box, and acceptance testing are separate assignments.
-Their **guidance only** is in [docs/testing/README.md](docs/testing/README.md); no runners, scripts,
-test implementations, or CI jobs for those categories are included here. PDF reports are unchanged.
 
 ### Chat storage controls
 
@@ -167,12 +175,12 @@ contributor commit-share breakdown with a donut chart and an activity graph grou
 Private repositories your GitHub account can access are cloned automatically; the token field on the connect page is
 only for using different credentials.
 
-Known gaps between the UI and the API:
+Repository and task behavior:
 
 - "Remove repository" asks for confirmation, then permanently deletes this user's indexed repository through the API.
-- Onboarding progress is saved on the server per user (`task_progress`). Custom tasks added by hand are not supported; the plan always comes from the repository's issues and analysis.
+- Manual tasks, generated tasks, and selected GitHub issues share a per-user, per-repository task list with saved progress.
 - The repo picker lists the first pages GitHub returns (30 per page, "Load more" fetches the next) and filters them in the browser; a repo further down can be added with "Paste a URL".
-- Branches are listed from GitHub (first 100). Names the backend would reject (for example containing spaces) are left out of the dropdown.
+- The Connect page indexes the repository's default branch.
 
 ## Before you submit changes
 
