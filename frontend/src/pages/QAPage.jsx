@@ -24,6 +24,7 @@ import {
 import LoadingState from '../components/LoadingState';
 import Button from '../components/Button';
 import PageHeader from '../components/PageHeader';
+import ErrorState from '../components/ErrorState';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { showToast } from '../utils/toast';
 import AnswerMarkdown from '../components/AnswerMarkdown';
@@ -51,22 +52,50 @@ const SUGGESTED_QUESTIONS = [
   'Which files are affected if I modify the main entry point?',
 ];
 
+function restoreMessages(savedMessages) {
+  return savedMessages.map((message, index) => {
+    const failed = message.status === 'failed';
+    const previous = savedMessages[index - 1];
+    return {
+      id: String(message.id),
+      sender: message.role,
+      text: message.truncated
+        ? `${message.content || ''}\n\n[This older message is displayed as a bounded excerpt.]`
+        : message.content || '',
+      citations: message.citations || [],
+      referencedFiles: (message.citations || []).map((c) => c.path),
+      timestamp: message.created_at ? new Date(message.created_at).toLocaleString() : '',
+      isError: failed,
+      errorKind: failed && message.content?.includes('LLM is not configured') ? 'llm-unconfigured' : 'failed',
+      savedAnswerId: failed ? message.id : undefined,
+      retryQuery: failed && previous?.role === 'user' && !previous.truncated ? previous.content : undefined,
+    };
+  });
+}
+
 /**
  * Page: Dedicated AI Codebase Q&A & Semantic Search Interface
  * Full-page intelligent codebase assistant connected to backend /ask and /search endpoints.
  */
 export default function QAPage() {
   const { repoId } = useParams();
+  return <RepositoryQA key={repoId} repoId={repoId} />;
+}
+
+function RepositoryQA({ repoId }) {
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [repo, setRepo] = useState(null);
   const [inputQuery, setInputQuery] = useState('');
   const [isAsking, setIsAsking] = useState(false);
+  const [activeAnswerId, setActiveAnswerId] = useState(null);
   const [wakeNotice, setWakeNotice] = useState(null); // { attempt, maxAttempts } while the backend is waking up
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [conversationId, setConversationId] = useState(null);
   const [loadingConversation, setLoadingConversation] = useState(true);
+  const [conversationError, setConversationError] = useState('');
+  const [conversationAttempt, setConversationAttempt] = useState(0);
   const [queuedQuestions, setQueuedQuestions] = useState([]);
   const [mode, setMode] = useState('ask'); // 'ask' | 'search'
   const [searchResults, setSearchResults] = useState([]);
@@ -111,6 +140,7 @@ export default function QAPage() {
 
   async function loadConversation() {
     setLoadingConversation(true);
+    setConversationError('');
     setQueuedQuestions([]);
     dispatchedQueuedCountRef.current = 0;
     setDeleteChatTarget(null);
@@ -143,28 +173,15 @@ export default function QAPage() {
       if (cancelled) return;
 
       if (savedMessages.length > 0) {
-        setMessages(
-          savedMessages.map((message) => ({
-            id: String(message.id),
-            sender: message.role,
-            text: message.truncated
-              ? `${message.content || ''}\n\n[This older message is displayed as a bounded excerpt.]`
-              : message.content || '',
-            citations: message.citations || [],
-            referencedFiles: (message.citations || []).map((c) => c.path),
-            timestamp: message.created_at
-              ? new Date(message.created_at).toLocaleString()
-              : '',
-            isError: message.status === 'failed',
-            errorKind: message.status === 'failed' ? 'failed' : undefined,
-          }))
-        );
+        setMessages(restoreMessages(savedMessages));
       }
     } catch (error) {
       console.error('Failed to restore conversation:', error);
       if (!cancelled) {
         setQueuedQuestions([]);
         dispatchedQueuedCountRef.current = 0;
+        setConversationId(null);
+        setConversationError(error.message || 'Could not load the chat.');
         showToast('Could not initialize this conversation. Please try again.', 'error');
       }
     } finally {
@@ -179,7 +196,7 @@ export default function QAPage() {
   return () => {
     cancelled = true;
   };
-}, [repoId]);
+}, [repoId, conversationAttempt]);
 
   useEffect(() => {
     followMessages.current = true;
@@ -194,9 +211,9 @@ export default function QAPage() {
 
   const handleSend = useCallback(
     // hints: { symbol | file, label } when the user picked one of the candidates offered for an ambiguous question
-    async (queryText, hints = null) => {
+    async (queryText, hints = null, retry = null) => {
       const q = (queryText || inputQuery).trim();
-      if (!q || isAsking) return;
+      if (!q || askAbortRef.current) return;
 
       if (mode === 'search') {
         if (searching) return;
@@ -218,13 +235,14 @@ export default function QAPage() {
       }
 
       if (loadingConversation || !conversationId) {
-        setQueuedQuestions((pending) => [...pending, { query: q, hints }]);
+        if (!conversationError) setQueuedQuestions((pending) => [...pending, { query: q, hints }]);
         return;
       }
-      followMessages.current = true;
+      if (!retry) followMessages.current = true;
       messageSeqRef.current += 1;
       const currentSeq = messageSeqRef.current;
-      const assistantId = `ai-${currentSeq}`;
+      const assistantId = retry?.id ?? `ai-${currentSeq}`;
+      let savedAnswerId = retry?.savedAnswerId;
 
       const userMsg = {
         id: `usr-${currentSeq}`,
@@ -233,11 +251,15 @@ export default function QAPage() {
         timestamp: 'Just now',
       };
 
-      setMessages((prev) => [...prev, userMsg]);
-      setMessages((prev) => [...prev, {
-        id: assistantId, sender: 'assistant', text: '', citations: [], referencedFiles: [], timestamp: 'Just now',
-      }]);
-      setInputQuery('');
+      const pendingAnswer = {
+        id: assistantId, sender: 'assistant', text: '', citations: [], referencedFiles: [],
+        timestamp: retry?.timestamp || 'Just now',
+      };
+      setMessages((prev) => retry
+        ? prev.map((message) => message.id === assistantId ? pendingAnswer : message)
+        : [...prev, userMsg, pendingAnswer]);
+      if (!retry) setInputQuery('');
+      setActiveAnswerId(assistantId);
       setIsAsking(true);
       setWakeNotice(null);
       const abortController = new AbortController();
@@ -251,8 +273,9 @@ export default function QAPage() {
             (event) => {
           setWakeNotice(null); // the backend is answering: hide the waking-up banner
           if (event.type === 'conversation') {
-  setConversationId(event.conversation_id);
-}
+            setConversationId(event.conversation_id);
+            savedAnswerId = event.assistant_message_id ?? savedAnswerId;
+          }
           if (event.type === 'token') {
             setMessages((prev) => prev.map((m) => m.id === assistantId ? { ...m, text: m.text + event.text } : m));
           } else if (event.type === 'sources') {
@@ -282,6 +305,7 @@ export default function QAPage() {
         {
           signal: abortController.signal,
           onWaking: ({ attempt, maxAttempts }) => setWakeNotice({ attempt, maxAttempts }),
+          retryMessageId: savedAnswerId,
         }
       );
       } catch (err) {
@@ -291,21 +315,24 @@ export default function QAPage() {
             ? 'The backend LLM is not configured (LLM_API_KEY is not set in backend/.env). You can switch to the "Code Search" tab above to perform hybrid vector and keyword search over all indexed chunks without an LLM!'
             : `Failed to query codebase assistant: ${err.message}`;
         setMessages((prev) => prev.map((m) => m.id === assistantId ? {
-          ...m, text: errorText, isError: true, errorKind: isLlmUnconfigured ? 'llm-unconfigured' : 'failed', retryQuery: q, retryHints: hints,
+          ...m, text: errorText, isError: true, errorKind: isLlmUnconfigured ? 'llm-unconfigured' : 'failed',
+          retryQuery: q, retryHints: hints, savedAnswerId, retryAfter: err.retryAfter,
         } : m));
       } finally {
+        askAbortRef.current = null;
         setWakeNotice(null);
         setIsAsking(false);
+        setActiveAnswerId(null);
       }
     },
     [
       inputQuery,
-      isAsking,
       repoId,
       mode,
       searching,
       conversationId,
       loadingConversation,
+      conversationError,
     ]
   );
 
@@ -324,20 +351,15 @@ export default function QAPage() {
     }
   };
 
-  // Re-ask a failed question: drop the failed pair, then send it again
   const handleRetry = (failed) => {
-    if (isAsking || !failed.retryQuery) return;
-    const userId = failed.id.replace('ai-', 'usr-');
-    setMessages((prev) => prev.filter((m) => m.id !== failed.id && m.id !== userId));
-    handleSend(failed.retryQuery, failed.retryHints);
+    handleSend(failed.retryQuery, failed.retryHints, failed);
   };
 
   const lastMsg = messages[messages.length - 1];
-  const waitingForFirstToken = isAsking && lastMsg?.sender === 'assistant' && !lastMsg.text;
   let announcement = '';
   if (isAsking && wakeNotice) announcement = 'The backend server is waking up. Your question is queued.';
   else if (isAsking) announcement = 'Answering your question.';
-  else if (lastMsg?.isError) announcement = 'The answer failed. Use the Try again button to ask again.';
+  else if (lastMsg?.isError) announcement = 'An answer failed.';
   else if (messages.length > 1 && lastMsg?.sender === 'assistant') announcement = 'Answer ready.';
 
   const handleNewChat = async () => {
@@ -352,6 +374,7 @@ export default function QAPage() {
     );
 
     setConversationId(newConversation.id);
+    setConversationError('');
 
     setMessages([
       {
@@ -610,8 +633,16 @@ export default function QAPage() {
                 followMessages.current = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
               }}
             >
+              {conversationError && (
+                <ErrorState
+                  compact
+                  title="Couldn't load this conversation"
+                  message={conversationError}
+                  onAction={() => setConversationAttempt((attempt) => attempt + 1)}
+                />
+              )}
               {/* Suggested Prompt Chips: shown only until the first question is asked */}
-              {messages.length <= 1 && (
+              {!conversationError && messages.length <= 1 && (
                 <div className="cv-qa-suggestions">
                   <span className="cv-qa-suggestions__title">
                     <Sparkles size={13} />
@@ -636,8 +667,12 @@ export default function QAPage() {
               {messages.map((msg) => {
                 const isUser = msg.sender === 'user';
                 // The empty placeholder bubble is hidden; the typing indicator below stands in for it
-                if (!isUser && !msg.text && !msg.isError && isAsking && msg.id === lastMsg?.id) return null;
-                const isStreamingThis = !isUser && isAsking && msg.id === lastMsg?.id && Boolean(msg.text);
+                if (msg.id === activeAnswerId && !msg.text) {
+                  return wakeNotice
+                    ? <WakingBanner key={msg.id} {...wakeNotice} />
+                    : <TypingIndicator key={msg.id} />;
+                }
+                const isStreamingThis = msg.id === activeAnswerId && Boolean(msg.text);
 
                 return (
                   <div
@@ -654,7 +689,9 @@ export default function QAPage() {
                           <AnswerError
                             kind={msg.errorKind}
                             message={msg.text}
-                            onRetry={() => handleRetry(msg)}
+                            onRetry={msg.retryQuery ? () => handleRetry(msg) : undefined}
+                            retryDisabled={isAsking || loadingConversation}
+                            retryAfter={msg.retryAfter}
                             onUseSearch={() => setMode('search')}
                           />
                         ) : isUser || (msg.impact && msg.text === msg.impact.summary) ? (
@@ -757,10 +794,6 @@ export default function QAPage() {
                   </div>
                 );
               })}
-
-              {/* Typing indicator: only until the first words of the answer arrive */}
-              {isAsking && wakeNotice && <WakingBanner {...wakeNotice} />}
-              {waitingForFirstToken && !wakeNotice && <TypingIndicator />}
 
             </div>
 

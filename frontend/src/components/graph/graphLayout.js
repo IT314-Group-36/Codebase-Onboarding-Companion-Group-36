@@ -1,5 +1,5 @@
 /**
- * CODEVERSE — Dagre Hierarchical Layout Engine
+ * RepoFox — Dagre Hierarchical Layout Engine
  *
  * Automatically arranges codebase dependency nodes in a clean,
  * readable Left-to-Right (LR) hierarchical flow with stable positioning.
@@ -56,10 +56,27 @@ export function getLayoutedElements(nodes, edges, options = {}) {
     ranksep = 110,
     marginx = 80,
     marginy = 60,
+    columns = Math.ceil(Math.sqrt(nodes?.length || 1)),
   } = options;
 
   if (!nodes || nodes.length === 0) {
     return { nodes: [], edges: [] };
+  }
+
+  if (edges.length === 0) {
+    const grid = [];
+    let y = marginy;
+    for (let start = 0; start < nodes.length; start += columns) {
+      const row = nodes.slice(start, start + columns).map((node, column) => ({
+        ...node,
+        width: NODE_WIDTH,
+        height: getNodeHeight(node),
+        position: { x: marginx + column * (NODE_WIDTH + nodesep), y },
+      }));
+      grid.push(...row);
+      y += Math.max(...row.map((node) => node.height)) + nodesep;
+    }
+    return { nodes: grid, edges };
   }
 
   const dagreGraph = new dagre.graphlib.Graph();

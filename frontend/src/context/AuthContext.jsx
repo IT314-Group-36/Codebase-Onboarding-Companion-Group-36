@@ -1,7 +1,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AuthContext } from './AuthContextBase';
-import { loginWithGitHub, logout as apiLogout, getUserProfile } from '../services/api';
+import { BACKEND_WAKE_EVENT, loginWithGitHub, logout as apiLogout, getUserProfile, waitForBackendReady } from '../services/api';
+import ErrorState from '../components/ErrorState';
+import LoadingState from '../components/LoadingState';
+import StandaloneState from '../components/StandaloneState';
 import { showToast } from '../utils/toast';
+
+async function readSession(signal) {
+  try {
+    const { user } = await getUserProfile(signal);
+    return user;
+  } catch (error) {
+    if (error.status === 401) return null;
+    throw error;
+  }
+}
 
 /**
  * Session state. The session itself lives in an HttpOnly cookie set by the backend;
@@ -9,38 +22,64 @@ import { showToast } from '../utils/toast';
  */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [startup, setStartup] = useState('checking');
+  const [startupAttempt, setStartupAttempt] = useState(0);
+  const [waking, setWaking] = useState(false);
+  const loading = startup !== 'ready';
 
   const refresh = useCallback(async () => {
-    try {
-      const res = await getUserProfile();
-      setUser(res.user);
-      return res.user;
-    } catch {
-      setUser(null); // not signed in (401) or backend unreachable
-      return null;
-    } finally {
-      setLoading(false);
-    }
+    const currentUser = await readSession(AbortSignal.timeout(10_000));
+    setUser(currentUser);
+    return currentUser;
   }, []);
 
-  // Check the session once when the app loads
+  // A responsive session endpoint is the fast path. A slow or failed request
+  // enters startup feedback without treating an outage as a signed-out session.
   useEffect(() => {
-    let alive = true;
-    getUserProfile()
-      .then((res) => alive && setUser(res.user))
-      .catch(() => alive && setUser(null)) // not signed in (401) or backend unreachable
-      .finally(() => alive && setLoading(false));
+    const controller = new AbortController();
+    const { signal } = controller;
+    const notice = setTimeout(() => setStartup('waking'), 1200);
+
+    async function initialize() {
+      try {
+        let currentUser;
+        try {
+          currentUser = await readSession(AbortSignal.any([signal, AbortSignal.timeout(5_000)]));
+        } catch {
+          if (signal.aborted) return;
+          clearTimeout(notice);
+          setStartup('waking');
+          await waitForBackendReady(signal);
+          currentUser = await readSession(AbortSignal.any([signal, AbortSignal.timeout(10_000)]));
+        }
+        if (!signal.aborted) {
+          setUser(currentUser);
+          setStartup('ready');
+        }
+      } catch {
+        if (!signal.aborted) setStartup('unavailable');
+      } finally {
+        clearTimeout(notice);
+      }
+    }
+
+    initialize();
     return () => {
-      alive = false;
+      clearTimeout(notice);
+      controller.abort();
     };
-  }, []);
+  }, [startupAttempt]);
 
   // Any API call that comes back 401 means the session is gone
   useEffect(() => {
     const onExpired = () => setUser(null);
+    const onBackendWake = (event) => setWaking(event.detail);
     window.addEventListener('auth:expired', onExpired);
-    return () => window.removeEventListener('auth:expired', onExpired);
+    window.addEventListener(BACKEND_WAKE_EVENT, onBackendWake);
+    return () => {
+      window.removeEventListener('auth:expired', onExpired);
+      window.removeEventListener(BACKEND_WAKE_EVENT, onBackendWake);
+    };
   }, []);
 
   const login = useCallback(() => {
@@ -57,11 +96,35 @@ export function AuthProvider({ children }) {
     showToast('Signed out.', 'info');
   }, []);
 
+  if (startup === 'waking') {
+    return <StandaloneState><LoadingState message="Starting the backend… This can take up to a minute." /></StandaloneState>;
+  }
+
+  if (startup === 'unavailable') {
+    return (
+      <StandaloneState>
+        <ErrorState
+          title="Couldn’t connect to the backend"
+          message="The server did not respond in time. Try connecting again."
+          onAction={() => {
+            setStartup('waking');
+            setStartupAttempt((attempt) => attempt + 1);
+          }}
+        />
+      </StandaloneState>
+    );
+  }
+
   return (
     <AuthContext.Provider
       value={{ user, loading, isAuthenticated: Boolean(user), login, logout, refresh }}
     >
       {children}
+      {waking && (
+        <div className="cv-backend-wake-notice" role="status">
+          Starting the backend… Your request will continue when it’s ready.
+        </div>
+      )}
     </AuthContext.Provider>
   );
 }

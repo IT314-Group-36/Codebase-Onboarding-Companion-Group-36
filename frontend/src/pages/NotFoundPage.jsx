@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Home, ArrowLeft, GitBranch, FolderTree, Compass } from 'lucide-react';
 import Button from '../components/Button';
 import './NotFoundPage.css';
@@ -8,6 +8,7 @@ import './NotFoundPage.css';
  */
 export default function NotFoundPage() {
   const navigate = useNavigate();
+  const { explorerPath, reposLoading } = useOutletContext();
 
   return (
     <div className="cv-notfound-page">
@@ -20,7 +21,7 @@ export default function NotFoundPage() {
         <h1 className="cv-notfound-code">404</h1>
         <h2 className="cv-notfound-title">Page or Codebase Target Not Found</h2>
         <p className="cv-notfound-desc">
-          The requested coordinate does not exist in this CODEVERSE session or may have been unlinked.
+          The requested coordinate does not exist in this RepoFox session or may have been unlinked.
         </p>
 
         <div className="cv-notfound-actions">
@@ -65,7 +66,8 @@ export default function NotFoundPage() {
             <button
               type="button"
               className="cv-notfound-quicklink"
-              onClick={() => navigate('/explorer/repo-001')}
+              disabled={reposLoading}
+              onClick={() => navigate(explorerPath)}
             >
               <FolderTree size={14} />
               <span>Code Explorer</span>

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
-  Sparkles,
   AlertCircle,
   FolderTree,
   Boxes,
@@ -13,7 +12,9 @@ import CosmicBackground from '../components/CosmicBackground';
 import Button from '../components/Button';
 import GithubIcon from '../components/GithubIcon';
 import { useAuth } from '../context/useAuth';
-import { getAuthConfig, warmUpBackend } from '../services/api';
+import { getAuthConfig } from '../services/api';
+import ErrorState from '../components/ErrorState';
+import repoFoxLogo from '../assets/repofox-logo.png';
 import './LoginPage.css';
 
 /**
@@ -24,22 +25,23 @@ import './LoginPage.css';
 export default function LoginPage() {
   const { login, isAuthenticated, loading } = useAuth();
   const [githubEnabled, setGithubEnabled] = useState(null); // null = still checking
+  const [configError, setConfigError] = useState(false);
+  const [configAttempt, setConfigAttempt] = useState(0);
   const [redirecting, setRedirecting] = useState(false);
 
-  // Start waking a sleeping free-tier backend right away, before the user reaches the Q&A page
   useEffect(() => {
-    warmUpBackend();
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    getAuthConfig().then((config) => {
-      if (alive) setGithubEnabled(Boolean(config.github_login_enabled));
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
+    if (loading || isAuthenticated) return undefined;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
+    getAuthConfig(signal)
+      .then((config) => {
+        if (!controller.signal.aborted) setGithubEnabled(Boolean(config.github_login_enabled));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setConfigError(true);
+      });
+    return () => controller.abort();
+  }, [loading, isAuthenticated, configAttempt]);
 
   // Already signed in: skip the login screen
   if (!loading && isAuthenticated) return <Navigate to="/dashboard" replace />;
@@ -57,12 +59,12 @@ export default function LoginPage() {
         {/* Left Column: welcome and three plain steps */}
         <div className="cv-login-narrative">
           <div className="cv-login-brand-header">
-            <span className="cv-login-brand-name">CODEVERSE</span>
+            <span className="cv-login-brand-name">RepoFox</span>
             <span className="cv-login-brand-sep">·</span>
-            <span className="cv-login-brand-tagline">Understand any codebase</span>
+            <span className="cv-login-brand-tagline">Understand. Explore. Onboard.</span>
           </div>
 
-          <h1 className="cv-login-headline">Welcome to CODEVERSE</h1>
+          <h1 className="cv-login-headline">Welcome to RepoFox</h1>
 
           <p className="cv-login-summary">
             Understand any project in minutes. Connect it from GitHub and get simple explanations,
@@ -123,9 +125,9 @@ export default function LoginPage() {
           <div className="cv-auth-box">
             <div className="cv-auth-box__header">
               <div className="cv-auth-box__logo" aria-hidden="true">
-                <Sparkles size={22} />
+                <img src={repoFoxLogo} alt="" className="cv-auth-box__logo-img" />
               </div>
-              <h2 className="cv-auth-box__title">CODEVERSE</h2>
+              <h2 className="cv-auth-box__title">RepoFox</h2>
               <p className="cv-auth-box__tagline">Sign in to get started</p>
             </div>
 
@@ -146,11 +148,23 @@ export default function LoginPage() {
                 </div>
               )}
 
+              {configError && (
+                <ErrorState
+                  compact
+                  title="Couldn’t check GitHub sign-in"
+                  message="The backend didn’t respond. Try again to check whether sign-in is available."
+                  onAction={() => {
+                    setConfigError(false);
+                    setConfigAttempt((attempt) => attempt + 1);
+                  }}
+                />
+              )}
+
               <div className="cv-auth-cta-stack">
                 <Button
                   variant="primary"
                   size="lg"
-                  loading={redirecting || loading || githubEnabled === null}
+                  loading={redirecting || loading || (githubEnabled === null && !configError)}
                   disabled={githubEnabled !== true}
                   icon={<GithubIcon size={18} />}
                   onClick={handleGitHubAuth}

@@ -1,5 +1,5 @@
 /* ===================================================
-   CODEVERSE Codebase Node — Dark Aurora Theme
+   RepoFox Codebase Node — Dark Aurora Theme
    =================================================== */
 
 .cv-node-card {
@@ -178,14 +178,6 @@
   background-color: rgb(var(--line-rgb) / 0.35) !important;
   border: 1px solid var(--bg-surface) !important;
   transition: all 150ms ease;
-}
-
-.cv-node-handle--left {
-  left: -4px !important;
-}
-
-.cv-node-handle--right {
-  right: -4px !important;
 }
 
 .cv-node-card:hover .cv-node-handle,

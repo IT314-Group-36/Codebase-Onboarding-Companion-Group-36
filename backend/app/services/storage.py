@@ -54,7 +54,7 @@ async def storage_usage_bytes(session: AsyncSession) -> int:
         message_reservation_bytes(),
         func.octet_length(ConversationMessage.content)
         + func.octet_length(cast(ConversationMessage.citations, Text)) + MESSAGE_OVERHEAD_BYTES,
-    )), 0)))
+    ) + func.coalesce(func.octet_length(cast(ConversationMessage.ask_hints, Text)), 0)), 0)))
     walkthroughs = await session.scalar(select(func.coalesce(func.sum(
         func.octet_length(cast(func.to_jsonb(FeatureWalkthrough.__table__.table_valued()), Text))
         + WALKTHROUGH_OVERHEAD_BYTES

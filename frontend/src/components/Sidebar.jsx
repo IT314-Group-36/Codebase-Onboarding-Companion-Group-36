@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   GitBranch,
@@ -8,25 +7,26 @@ import {
   CheckSquare,
   MessageSquare,
   Settings,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
   LogOut,
-  Sparkles,
   ExternalLink,
   History,
   Compass,
   Route as RouteIcon,
 } from 'lucide-react';
-import { getRepositories } from '../services/api';
 import { NAV } from '../utils/navLabels';
+import repoFoxLogo from '../assets/repofox-logo.png';
 import './Sidebar.css';
 
 /**
- * Reusable Codeverse Sidebar with collapsed and mobile overlay modes.
+ * Reusable RepoFox Sidebar with collapsed and mobile overlay modes.
  * Features clean graphite surface, restrained dark-orange active tint,
  * and Lucide icons with consistent 18px stroke weight.
  */
 export default function Sidebar({
+  activeRepo,
   collapsed,
   onToggleCollapse,
   mobileOpen,
@@ -34,41 +34,8 @@ export default function Sidebar({
   onLogoutRequest,
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
-
-  // The repository the repo-specific links point at: the one in the URL, else the last one opened,
-  // else the first ready one. Only the user's own repositories are considered (GET /repos).
-  const [repos, setRepos] = useState([]);
-  useEffect(() => {
-    let alive = true;
-    getRepositories()
-      .then((res) => { if (alive) setRepos(res.repositories || []); })
-      .catch(() => { if (alive) setRepos([]); });
-    return () => { alive = false; };
-  }, [location.pathname]);
-
-  const urlRepoId = location.pathname.match(
-    /\/(?:repository|explorer|feature-explorer|dependencies|onboarding|qa|history)\/([^/?]+)/
-  )?.[1];
-  let lastRepoId = null;
-  try {
-    lastRepoId = localStorage.getItem('codeverse_last_repo_id');
-  } catch {
-    // ignore storage access errors
-  }
-  const byId = (id) => repos.find((r) => String(r.id) === String(id));
-  const activeRepo =
-    byId(urlRepoId) || byId(lastRepoId) || repos.find((r) => r.rawStatus === 'ready') || repos[0] || null;
-  const activeRepoId = activeRepo ? activeRepo.id : null;
-
-  useEffect(() => {
-    if (!activeRepoId) return;
-    try {
-      localStorage.setItem('codeverse_last_repo_id', String(activeRepoId));
-    } catch {
-      // ignore storage access errors
-    }
-  }, [activeRepoId]);
+  const activeRepoId = activeRepo?.id;
+  const collapseLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
 
   // With no repository yet, each link opens its own "connect a repository first" page (so only the clicked item is highlighted).
   const repoLink = (section) => (activeRepoId ? `/${section}/${activeRepoId}` : `/${section}`);
@@ -111,24 +78,39 @@ export default function Sidebar({
             type="button"
             className="cv-sidebar__brand-btn"
             onClick={() => { navigate('/dashboard'); handleNavClick(); }}
-            title="CODEVERSE — Home"
+            aria-label="RepoFox — Home"
+            title="RepoFox — Home"
           >
             <div className="cv-sidebar__logo-icon" aria-hidden="true">
-              <Sparkles size={17} strokeWidth={2} />
+              <img src={repoFoxLogo} alt="" className="cv-sidebar__logo-img" />
             </div>
-            {!collapsed && (
-              <div className="cv-sidebar__brand-text">
-                <span className="cv-sidebar__brand-title">CODEVERSE</span>
-                <span className="cv-sidebar__brand-tag">Explore Codebase</span>
-              </div>
-            )}
+            <div className="cv-sidebar__brand-text">
+              <span className="cv-sidebar__brand-title">RepoFox</span>
+              <span className="cv-sidebar__brand-tag">Understand. Explore. Onboard.</span>
+            </div>
+          </button>
+          <button
+            type="button"
+            className="cv-sidebar__collapse-btn"
+            onClick={onToggleCollapse}
+            aria-label={collapseLabel}
+            aria-expanded={!collapsed}
+            title={collapseLabel}
+          >
+            {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className="cv-sidebar__close-btn"
+            onClick={onCloseMobile}
+            aria-label="Close navigation"
+          >
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         <nav className="cv-sidebar__nav">
-          <span className="cv-sidebar__section-title">
-            {!collapsed ? 'Navigation' : '•••'}
-          </span>
+          <span className="cv-sidebar__section-title">Navigation</span>
           {navItems.map((item) => (
             <NavLink
               key={item.label}
@@ -138,17 +120,15 @@ export default function Sidebar({
                 `cv-sidebar__link ${isActive ? 'cv-sidebar__link--active' : ''}`
               }
               title={collapsed ? item.label : undefined}
+              aria-label={item.label}
             >
               <span className="cv-sidebar__icon" aria-hidden="true">{item.icon}</span>
-              {!collapsed && <span className="cv-sidebar__label">{item.label}</span>}
-              {!collapsed && item.badge && (
-                <span className="cv-sidebar__badge">{item.badge}</span>
-              )}
+              <span className="cv-sidebar__label">{item.label}</span>
             </NavLink>
           ))}
         </nav>
 
-        {!collapsed && activeRepo && (
+        {activeRepo && (
           <div className="cv-sidebar__repo-shortcut">
             <div className="cv-sidebar__shortcut-card">
               <span className="cv-sidebar__shortcut-badge">ACTIVE REPO</span>
@@ -172,26 +152,13 @@ export default function Sidebar({
             type="button"
             className="cv-sidebar__link cv-sidebar__logout-btn"
             onClick={() => { onLogoutRequest(); handleNavClick(); }}
+            aria-label="Log Out"
             title={collapsed ? 'Log Out' : undefined}
           >
             <span className="cv-sidebar__icon" aria-hidden="true">
               <LogOut size={18} strokeWidth={1.8} />
             </span>
-            {!collapsed && <span className="cv-sidebar__label">Log Out</span>}
-          </button>
-
-          <button
-            type="button"
-            className="cv-sidebar__collapse-btn"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? (
-              <ChevronRight size={18} strokeWidth={1.8} />
-            ) : (
-              <ChevronLeft size={18} strokeWidth={1.8} />
-            )}
+            <span className="cv-sidebar__label">Log Out</span>
           </button>
         </div>
       </aside>

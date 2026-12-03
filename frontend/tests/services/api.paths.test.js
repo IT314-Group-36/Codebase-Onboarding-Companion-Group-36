@@ -64,7 +64,7 @@ describe('auth and repository wrapper paths', () => {
     returns({ github_login_enabled: true });
     expect(await api.getAuthConfig()).toEqual({ github_login_enabled: true });
     fetchStub.mockRejectedValueOnce(new Error('offline'));
-    expect(await api.getAuthConfig()).toEqual({ github_login_enabled: false });
+    await expect(api.getAuthConfig()).rejects.toThrow();
   });
 
   it('delegates OAuth to location.assign without making a fetch', () => {
@@ -136,8 +136,10 @@ describe('file and explanation paths', () => {
     returns([{ path: 'src/a.py', size: 1 }]);
     expect((await api.getFileTree('007')).tree[0].name).toBe('src');
     returns({ file: {}, symbols: [], imported_by: [], imports: [] });
-    expect((await api.getFileDetails(7, 'src/my file#1.py')).success).toBe(true);
+    const { signal } = new AbortController();
+    expect((await api.getFileDetails(7, 'src/my file#1.py', { signal })).success).toBe(true);
     expect(sent(1).url).toBe('/api/repos/7/files/src/my%20file%231.py');
+    expect(sent(1).signal).toBe(signal);
   });
 
   it.each([['code', 'code'], [undefined, '']])('uses the direct-source branch for content %j', async (content, expected) => {
@@ -161,13 +163,11 @@ describe('file and explanation paths', () => {
     });
   });
 
-  it.each(['no matches', 'search throws'])('takes the final source fallback when %s', async (branch) => {
+  it.each(['no matches', 'search throws'])('reports the source error when the fallback has %s', async (branch) => {
     fetchStub.mockRejectedValueOnce(new Error('source unavailable'));
     if (branch === 'search throws') fetchStub.mockRejectedValueOnce(new Error('search unavailable'));
     else returns({ hits: [{ file_path: 'other.py' }] });
-    expect(await api.getFileContent(7, 'a.py')).toMatchObject({
-      isPartial: true, content: expect.stringContaining('Source for a.py could not be fetched'),
-    });
+    await expect(api.getFileContent(7, 'a.py')).rejects.toThrow('source unavailable');
   });
 
   it('defaults missing symbols and encodes search text', async () => {

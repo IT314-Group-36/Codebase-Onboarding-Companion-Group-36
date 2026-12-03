@@ -81,7 +81,7 @@ export default function ExplanationCard({ repoId, kind, target, autoLoad = false
         sessionCache.set(cacheKey, data);
         setState({ status: 'done', data });
       } catch (err) {
-        setState({ status: 'error', message: err.message, retryAfter: err.retryAfter });
+        setState({ status: 'error', message: err.message, retryAfter: err.retryAfter, refresh });
       }
     },
     [cacheKey, repoId, kind, target]
@@ -133,7 +133,8 @@ export default function ExplanationCard({ repoId, kind, target, autoLoad = false
             {retrySeconds > 0 ? `You can retry in ${retrySeconds} second${retrySeconds === 1 ? '' : 's'}.` : 'You can retry now.'}
           </p>
         )}
-        <Button variant="secondary" size="sm" icon={<RefreshCw size={13} />} onClick={() => load()}>
+        <Button variant="secondary" size="sm" icon={<RefreshCw size={13} />}
+          onClick={() => load(state.refresh)} disabled={retrySeconds > 0}>
           Try again
         </Button>
       </div>
@@ -206,6 +207,10 @@ export default function ExplanationCard({ repoId, kind, target, autoLoad = false
           <AlertTriangle size={13} aria-hidden="true" />
           A plain-English explanation is unavailable. The relationship chips below come from the static AST graph and remain available to explore.
         </p>
+      )}
+
+      {!ex && data.warnings?.some((warning) => warning.includes('LLM_API_KEY')) && (
+        <Button variant="secondary" size="sm" onClick={() => load(true)}>Try again</Button>
       )}
 
       {data.relationshipSummary && (

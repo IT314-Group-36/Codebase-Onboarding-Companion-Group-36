@@ -1,5 +1,5 @@
 /**
- * CODEVERSE — Dynamic Codebase Graph Adapter
+ * RepoFox — Dynamic Codebase Graph Adapter
  *
  * Normalizes dynamic, unpredictable backend dependency graph payloads
  * into strongly-typed graph models for @xyflow/react.
@@ -110,11 +110,15 @@ function measureGraph(nodesMap, outEdgesMap) {
   const componentById = new Map();
   components.forEach((component, index) => component.forEach((id) => componentById.set(id, index)));
   const componentEdges = components.map(() => new Set());
+  const componentsWithParents = new Set();
   for (const [source, links] of outEdgesMap) {
     const from = componentById.get(source);
     for (const { target } of links) {
       const to = componentById.get(target);
-      if (from !== to) componentEdges[from].add(to);
+      if (from !== to) {
+        componentEdges[from].add(to);
+        componentsWithParents.add(to);
+      }
     }
   }
   const depthMemo = new Map();
@@ -127,6 +131,8 @@ function measureGraph(nodesMap, outEdgesMap) {
   return {
     circularDependencies: components.filter((component) => component.length > 1).length,
     maxDepth: components.length ? Math.max(...components.map((_, index) => depthOf(index))) : 0,
+    componentById,
+    componentsWithParents,
   };
 }
 
@@ -304,20 +310,18 @@ export function normalizeGraphData(raw) {
     }
   }
 
-  // Fallback: If circular dependencies lead to no in-degree 0, pick the node with lowest in-degree
-  if (rootNodeIds.length === 0 && nodesMap.size > 0) {
-    let minIn = Infinity;
-    let bestId = null;
-    for (const [id, count] of inDegree.entries()) {
-      if (count < minIn) {
-        minIn = count;
-        bestId = id;
-      }
+  const measured = measureGraph(nodesMap, outEdgesMap);
+  // A disconnected cycle has no node with zero in-degree. Give every source
+  // component a stable starting point so branch expansion can reach all nodes.
+  const seededComponents = new Set(rootNodeIds.map((id) => measured.componentById.get(id)));
+  for (const [id] of nodesMap) {
+    const component = measured.componentById.get(id);
+    if (!seededComponents.has(component) && !measured.componentsWithParents.has(component)) {
+      rootNodeIds.push(id);
+      seededComponents.add(component);
     }
-    if (bestId) rootNodeIds.push(bestId);
   }
 
-  const measured = measureGraph(nodesMap, outEdgesMap);
   const stats = {
     totalNodes: nodesMap.size,
     totalEdges: validEdges.length,
@@ -352,6 +356,7 @@ export function computeVisibleGraph({
   expandedNodeIds = new Set(),
   searchQuery = '',
   selectedLayer = 'ALL',
+  revealedNodeId = null,
 }) {
   const { nodesMap, outEdgesMap, inEdgesMap, rootNodeIds, rawEdges } = graphModel;
 
@@ -392,8 +397,12 @@ export function computeVisibleGraph({
   // That makes deep matches reachable without forcing users to manually expand every branch.
   const query = searchQuery.trim().toLowerCase();
   const folderFilter = selectedLayer.startsWith('folder:') ? selectedLayer.slice(7) : '';
+  const ancestors = [];
+  if (nodesMap.has(revealedNodeId) && !visibleNodeIds.has(revealedNodeId)) {
+    visibleNodeIds.add(revealedNodeId);
+    ancestors.push(revealedNodeId);
+  }
   if (query || folderFilter) {
-    const ancestors = [];
     for (const [id, node] of nodesMap) {
       const matchesSearch = query && (node.name.toLowerCase().includes(query) || node.path.toLowerCase().includes(query) || node.layer.toLowerCase().includes(query));
       const matchesFolder = folderFilter && node.path.split('/')[0] === folderFilter;
@@ -402,21 +411,19 @@ export function computeVisibleGraph({
         ancestors.push(id);
       }
     }
-    const visited = new Set(ancestors);
-    while (ancestors.length) {
-      const id = ancestors.pop();
-      for (const edge of inEdgesMap.get(id) || []) {
-        if (visited.has(edge.source)) continue;
-        visited.add(edge.source);
-        visibleNodeIds.add(edge.source);
-        ancestors.push(edge.source);
-      }
+  }
+  const visited = new Set(ancestors);
+  while (ancestors.length) {
+    const id = ancestors.pop();
+    for (const edge of inEdgesMap.get(id) || []) {
+      if (visited.has(edge.source)) continue;
+      visited.add(edge.source);
+      visibleNodeIds.add(edge.source);
+      ancestors.push(edge.source);
     }
   }
 
   // 2. Build React Flow Node Objects for all visible nodes
-  const q = searchQuery.trim().toLowerCase();
-
   const visibleNodes = [];
   for (const nodeId of visibleNodeIds) {
     const node = nodesMap.get(nodeId);
@@ -428,10 +435,10 @@ export function computeVisibleGraph({
     const isExpanded = expandedNodeIds.has(nodeId);
 
     const isSearchMatch = Boolean(
-      q &&
-      (node.name.toLowerCase().includes(q) ||
-       node.path.toLowerCase().includes(q) ||
-       node.layer.toLowerCase().includes(q))
+      query &&
+      (node.name.toLowerCase().includes(query) ||
+       node.path.toLowerCase().includes(query) ||
+       node.layer.toLowerCase().includes(query))
     );
 
     const matchesLayer =

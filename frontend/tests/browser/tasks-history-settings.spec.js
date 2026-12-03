@@ -257,14 +257,14 @@ test('GitHub disconnect and sign-out have distinct confirmation and session outc
   await expect(page).toHaveURL('/settings');
   expect(disconnects).toBe(1);
 
-  await page.getByRole('button', { name: 'Sign Out of Codeverse' }).click();
-  const logout = page.getByRole('alertdialog', { name: 'Sign Out of CODEVERSE' });
+  await page.getByRole('button', { name: 'Sign Out of RepoFox' }).click();
+  const logout = page.getByRole('alertdialog', { name: 'Sign Out of RepoFox' });
   await logout.getByRole('button', { name: 'Cancel' }).click();
   expect(signOuts).toBe(0);
-  await page.getByRole('button', { name: 'Sign Out of Codeverse' }).click();
+  await page.getByRole('button', { name: 'Sign Out of RepoFox' }).click();
   await logout.getByRole('button', { name: 'Log Out', exact: true }).click();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { name: 'Welcome to CODEVERSE' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to RepoFox' })).toBeVisible();
   expect(signOuts).toBe(1);
 });
 

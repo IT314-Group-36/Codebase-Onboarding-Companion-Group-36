@@ -21,7 +21,7 @@ for search, and (with an LLM key) writes a module map and summary. A React app l
 | Continuous Tasks (AI, manual, GitHub issues) | Implemented; integration verification pending | The Tasks page preserves the original detailed cards, setup guidance, and issue context. Users can describe what they want to work on and generate 3 repository-specific AI tasks at a time (each batch has one easy, one medium and one hard task, every task with a 1-7 day estimate and a saved checklist), add/edit/delete manual tasks, sync GitHub issues, filter tasks, and track progress in PostgreSQL through `/repos/{id}/tasks`. The legacy `/onboarding-tasks` APIs are retained for compatibility. |
 
 Repository deletion removes the
-user's indexed data from the backend; GitHub disconnect revokes the saved token at GitHub and then forgets it, while retaining the CODEVERSE session; logout ends the session on the server, so a copied cookie stops working.
+user's indexed data from the backend; GitHub disconnect revokes the saved token at GitHub and then forgets it, while retaining the RepoFox session; logout ends the session on the server, so a copied cookie stops working.
 
 ## Repository layout
 

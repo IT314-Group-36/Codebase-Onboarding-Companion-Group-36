@@ -40,6 +40,25 @@
 
 .cv-history-timeline__scroll:focus-visible { outline: 2px solid var(--border-focus); }
 .cv-commit-content { overflow-wrap: anywhere; }
+.cv-history-subtitle,
+.cv-history-toolbar > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.cv-history-header > div {
+  min-width: 0;
+}
+
+.cv-history-back,
+.cv-history-refresh,
+.cv-history-toolbar > span > svg {
+  flex-shrink: 0;
+}
+
+.cv-history-toolbar select {
+  max-width: 100%;
+}
 .cv-commit-files-toggle {
   margin-top: 5px;
   color: var(--primary-text);

@@ -30,7 +30,8 @@ export default function StepDetailPanel({
   onAskFollowUp,
   followUpState,
 }) {
-  const [question, setQuestion] = useState('');
+  const [draft, setDraft] = useState(null);
+  const question = draft ?? followUpState?.question ?? '';
 
   if (!step) {
     return (
@@ -40,12 +41,11 @@ export default function StepDetailPanel({
     );
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmed = question.trim();
     if (!sourceIsCurrent || trimmed.length < 2 || followUpState?.loading) return;
-    onAskFollowUp(step.step_id, trimmed);
-    setQuestion('');
+    if (await onAskFollowUp(step.step_id, trimmed)) setDraft(null);
   };
 
   return (
@@ -146,7 +146,7 @@ export default function StepDetailPanel({
             type="text"
             className="fe-followup__input"
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => setDraft(e.target.value)}
             placeholder={`Ask about ${step.symbol_name || step.file_path}...`}
             aria-label="Follow-up question"
             maxLength={1000}
@@ -158,7 +158,7 @@ export default function StepDetailPanel({
             size="sm"
             disabled={!sourceIsCurrent || question.trim().length < 2 || followUpState?.loading}
           >
-            <Send size={14} /> {followUpState?.loading ? 'Asking…' : 'Ask'}
+            <Send size={14} /> {followUpState?.loading ? 'Asking…' : followUpState?.error ? 'Try again' : 'Ask'}
           </Button>
         </form>
 

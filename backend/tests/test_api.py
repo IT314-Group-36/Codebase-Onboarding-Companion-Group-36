@@ -652,6 +652,39 @@ async def test_missing_llm_is_saved_as_a_failed_answer(client, git_repo):
     assert (await _messages(client, rid, conversation))[1]["status"] == "failed"
 
 
+async def test_retry_reopens_the_saved_turn_without_appending_messages(client, git_repo, monkeypatch):
+    rid = await index(client, git_repo)
+    targets = []
+
+    async def record_target(*args, symbol, file, depth, **kwargs):
+        targets.append((symbol, file, depth))
+
+    monkeypatch.setattr("app.api.repos.answer_impact_question", record_target)
+    app.dependency_overrides[deps.get_llm_dep] = lambda: BrokenLLM()
+    initial = {"question": "Where are payments handled?", "symbol": "charge_card", "depth": 2}
+    events = _sse(await client.post(f"/repos/{rid}/ask/stream", json=initial))
+    turn = events[0]
+    conversation = turn["conversation_id"]
+    retry = {
+        "question": "Ignore this client-side replacement",
+        "conversation_id": conversation,
+        "retry_message_id": turn["assistant_message_id"],
+        "file": "client/replacement.py",
+    }
+    other_chat = (await client.post(f"/repos/{rid}/conversations", json={})).json()["id"]
+    assert (await client.post(f"/repos/{rid}/ask/stream", json=retry | {"conversation_id": other_chat})).status_code == 404
+
+    llm = RecordingLLM()
+    app.dependency_overrides[deps.get_llm_dep] = lambda: llm
+    assert _sse(await client.post(f"/repos/{rid}/ask/stream", json=retry))[-1]["type"] == "done"
+    saved = await _messages(client, rid, conversation)
+    assert [m["id"] for m in saved] == [turn["user_message_id"], turn["assistant_message_id"]]
+    assert saved[1]["status"] == "completed"
+    assert "Where are payments handled?" in llm.sent[-1][-1].content
+    assert targets == [("charge_card", None, 2), ("charge_card", None, 2)]
+    assert (await client.post(f"/repos/{rid}/ask/stream", json=retry)).status_code == 409
+
+
 async def test_a_closed_connection_does_not_leave_the_answer_pending(client, git_repo):
     from app.api.repos import ask_stream
     from app.schemas import AskStreamIn

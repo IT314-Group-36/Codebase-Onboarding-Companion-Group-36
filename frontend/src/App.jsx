@@ -20,7 +20,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import RepoRequiredPage from './pages/RepoRequiredPage';
 
 /**
- * CODEVERSE — Codebase Onboarding Companion
+ * RepoFox — Codebase Onboarding Companion
  * Main application router with AuthProvider and dedicated sub-view routes.
  */
 export default function App() {

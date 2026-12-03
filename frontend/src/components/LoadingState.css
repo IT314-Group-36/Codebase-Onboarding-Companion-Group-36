@@ -5,10 +5,31 @@
   justify-content: center;
   padding: 44px 20px;
   gap: 14px;
+  /* Fill the parent when it is a flex row (Explorer / Q&A shells), so the spinner centres on the page */
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .cv-loading--full {
   min-height: 50vh;
+  width: 100%;
+}
+
+.cv-backend-wake-notice {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin-inline: auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-md);
+  z-index: 100001;
 }
 
 .cv-loading__spinner {

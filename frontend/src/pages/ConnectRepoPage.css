@@ -1,5 +1,5 @@
 /* ===================================================
-   CODEVERSE — Connect Repository Page (Dark Aurora UI)
+   RepoFox — Connect Repository Page (Dark Aurora UI)
    =================================================== */
 
 .cv-connect-page {
@@ -504,6 +504,7 @@
 }
 
 .cv-connect-picker__desc {
+  overflow-wrap: anywhere;
   font-size: 0.76rem;
   color: var(--text-secondary);
   display: -webkit-box;

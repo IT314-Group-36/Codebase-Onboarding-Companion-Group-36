@@ -1,5 +1,5 @@
 /* ===================================================
-   CODEVERSE — Dashboard Page (Dark Aurora UI)
+   RepoFox — Dashboard Page (Dark Aurora UI)
    - Background: var(--bg-main) with diffuse blue ambient glow
    - Surfaces: var(--bg-surface) / var(--bg-elevated)
    - Accents: Electric Blue var(--text-muted) & Warm Amber var(--primary)
@@ -369,6 +369,7 @@
 /* ---- Home (new-user friendly start page) ---- */
 .cv-home { display: flex; flex-direction: column; gap: 28px; }
 .cv-home-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.cv-home-header > div { min-width: 0; overflow-wrap: anywhere; }
 .cv-home-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .cv-home-count { font-size: 0.85rem; color: var(--text-muted); }
 .cv-home-spaced { margin-bottom: 14px; }
