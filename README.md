@@ -1,241 +1,511 @@
-# Codebase Onboarding Companion
+<h1 align="center">CODEVERSE</h1>
 
-Maps an unfamiliar repository, explains key files in plain English, answers questions about the code,
-and shows what breaks when a function changes.
+<h3 align="center">Codebase Onboarding Companion</h3>
 
-Point it at a GitHub repo and it clones it, parses the code, builds a dependency graph, embeds the code
-for search, and (with an LLM key) writes a module map and summary. A React app lets you explore the result.
+<p align="center"><b>Connect a repository. Understand it. Ask it anything. Make your first contribution.</b></p>
 
-## Current status
+<p align="center">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
+  <img alt="PostgreSQL 16 with pgvector" src="https://img.shields.io/badge/PostgreSQL%2016-pgvector-4169E1?logo=postgresql&logoColor=white">
+  <img alt="LangChain" src="https://img.shields.io/badge/LangChain-1.x-1C3C3C">
+  <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white">
+</p>
 
-| Feature | Status | Notes |
-|---|---|---|
-| Connect a GitHub repo, public or private | Done | Sign in with GitHub (OAuth); private repos your account can access are cloned with your saved, encrypted token. Connect page has a picker of your GitHub repos and a real branch dropdown (paste-a-URL and token fallback still work) |
-| Map of modules and responsibilities | Done | Searchable, expandable dependency map with repository-aware module filters, horizontal/vertical layouts, accurate cycle/depth metrics, minimap, and a reopenable details inspector |
-| Code Explorer and editor themes | Done | Browse file source and extracted symbols; the editor theme is saved in the browser |
-| App appearance | Done | Fixed Lunexa-inspired light palette; the Code Explorer's editor palette can still be changed |
-| Plain-English explanations | Done | Repo summary, module purposes, architecture paragraph, and per-file / per-function explanations (`/explain`) |
-| Ask "where is the payment logic handled?" | Done | Answers stream, retain recent conversation context, and link to exact source lines at the indexed commit |
-| "What would break if I change this function?" | Done | `/impact` plus plain-English impact questions in the Ask box |
-| Git history and contribution activity | Done | On-demand GitHub history with a contributor-share donut, a commit activity chart, changed-file timeline, and folder/file filtering; counts describe the latest sampled commits |
-| Continuous Tasks (AI, manual, GitHub issues) | Implemented; integration verification pending | The Tasks page preserves the original detailed cards, setup guidance, and issue context. Users can describe what they want to work on and generate 3 repository-specific AI tasks at a time (each batch has one easy, one medium and one hard task, every task with a 1-7 day estimate and a saved checklist), add/edit/delete manual tasks, sync GitHub issues, filter tasks, and track progress in PostgreSQL through `/repos/{id}/tasks`. The legacy `/onboarding-tasks` APIs are retained for compatibility. |
+<p align="center">
+  <img src="docs/screenshots/dashboard.jpg" alt="CODEVERSE home dashboard" width="900">
+</p>
 
-Repository deletion removes the
-user's indexed data from the backend; GitHub disconnect revokes the saved token at GitHub and then forgets it, while retaining the CODEVERSE session; logout ends the session on the server, so a copied cookie stops working.
+---
 
-## Repository layout
+Joining an unfamiliar codebase is slow. Developers spend days reading files in the wrong order, hunting for the code that
+handles a feature, and guessing what a change might break.
 
+**CODEVERSE** shortens that. Sign in with GitHub, pick a repository, and the platform clones it, parses it, builds import and
+call graphs, indexes it for search, and writes plain-English explanations. You then explore the result through a web app:
+a map of the project, a code explorer with explanations, grounded question answering with exact source citations,
+change-impact analysis, end-to-end feature walkthroughs, Git history and a personal task list for a first contribution.
+
+> **About the screenshots.** Every image in this document is the real frontend from this repository, captured against a
+> fictional sample project (`sample-org/payments-service`) with mocked API data. No real repository or account is shown.
+
+---
+
+## Contents
+
+- [Why CODEVERSE](#why-codeverse)
+- [Product tour](#product-tour)
+- [Core principles](#core-principles)
+- [Architecture](#architecture)
+- [How indexing works](#how-indexing-works)
+- [Technology](#technology)
+- [Project structure](#project-structure)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Works without an AI key](#works-without-an-ai-key)
+- [Security and privacy](#security-and-privacy)
+- [Known limitations](#known-limitations)
+- [Testing and CI](#testing-and-ci)
+- [Deployment](#deployment)
+- [Documentation](#documentation)
+- [Team](#team)
+
+---
+
+## Why CODEVERSE
+
+| The onboarding problem | What CODEVERSE gives you |
+|---|---|
+| "I don't know where anything lives." | A searchable **dependency map** of modules, entry points and how they connect. |
+| "What does this file even do?" | A **plain-English explanation** of any file or function, plus what it uses and what uses it. |
+| "Where is the payment logic handled?" | **Grounded Q&A** that answers in prose and links to the exact source lines. |
+| "What will break if I change this?" | **Impact analysis** that lists direct callers, indirect callers and affected tests. |
+| "How does this feature work end to end?" | A **Feature Explorer** that traces a feature across frontend, API, services and database. |
+| "What should I work on first?" | **Tasks**: AI-generated, manual and GitHub-issue tasks with checklists and saved progress. |
+
+---
+
+## Product tour
+
+### 1. Sign in and connect a repository
+
+Sign in with GitHub, then choose any repository you can access, public or private, and a branch. Indexing runs in the
+background and the page shows live progress.
+
+<p align="center">
+  <img src="docs/screenshots/login.jpg" alt="Sign-in page" width="800">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/connect.jpg" alt="Connect a repository page with a GitHub repository picker" width="800">
+</p>
+
+### 2. See the overview
+
+A one-page report of the project: what it is, the languages and technologies found, how it is organised, how to run it,
+and its key files and entry points.
+
+<p align="center">
+  <img src="docs/screenshots/overview.jpg" alt="Repository overview with statistics, language breakdown and architecture summary" width="800">
+</p>
+
+### 3. Explore the code with explanations
+
+Browse the file tree and read syntax-highlighted source at the exact indexed commit. Choose **Explain this file** for a
+plain-English summary, the key functions, and the files it uses and is used by.
+
+<p align="center">
+  <img src="docs/screenshots/explorer.jpg" alt="Code explorer with a plain-English explanation panel" width="800">
+</p>
+
+### 4. See how the parts connect
+
+An interactive graph of modules and the imports between them. Search, filter by module, switch between horizontal and
+vertical layouts, and open a details panel. The header reports the number of parts, links, dependency cycles and levels.
+
+<p align="center">
+  <img src="docs/screenshots/dependencies.jpg" alt="Dependency map showing modules and their imports" width="800">
+</p>
+
+### 5. Ask questions about the code
+
+Ask in plain English. Answers stream in, remember the recent conversation and cite the exact file and line range. Every
+citation is validated against the indexed repository before it is shown.
+
+<p align="center">
+  <img src="docs/screenshots/qa.jpg" alt="Q&A answer with validated citations" width="800">
+</p>
+
+### 6. Check what a change would break
+
+Ask "What would break if I change `charge_card`?" or run **Impact Analysis** on a file. The report is computed from the
+import and call graphs and groups results into directly affected, indirectly affected and tests that reach the target.
+
+<p align="center">
+  <img src="docs/screenshots/impact.jpg" alt="Change impact report" width="800">
+</p>
+
+### 7. Trace a feature end to end
+
+Describe a feature, for example "How does a card payment get processed?", and receive a step-by-step walkthrough across
+frontend, API route, backend service and database. Each step links to its source lines and is marked **verified** (found
+in the call graph) or **inferred**. Mark steps complete and ask follow-up questions on any step.
+
+<p align="center">
+  <img src="docs/screenshots/feature.jpg" alt="Feature Explorer walkthrough with step detail" width="800">
+</p>
+
+### 8. Pick your first tasks
+
+A persistent, per-repository task list. Generate three AI tasks at a time (one easy, one medium, one hard, each with a
+1 to 7 day estimate and a checklist), add your own, or sync beginner-friendly GitHub issues. Progress is saved to your account.
+
+<p align="center">
+  <img src="docs/screenshots/tasks.jpg" alt="Task list with checklists and progress" width="800">
+</p>
+
+### 9. Read the project history
+
+On-demand Git history with a contributor share chart, a commit activity graph and a timeline of recent changes, with
+optional filtering by file or folder.
+
+<p align="center">
+  <img src="docs/screenshots/history.jpg" alt="Git history with contribution share and commit activity" width="800">
+</p>
+
+Account controls (hide repositories, disconnect GitHub, sign out) are on the **Settings** page.
+
+---
+
+## Core principles
+
+- **Grounded, not guessed.** Relationships come from stored import and call graphs. The language model only writes prose
+  around them, and any symbol or path it invents is dropped. Citations are validated against indexed data.
+- **Honest about limits.** Every impact report is labelled *static analysis, not verified at runtime*. Missing AI
+  configuration produces a clear message, not a fake answer.
+- **Your data stays yours.** Each user sees only their own repositories (someone else's repository answers `404`).
+  GitHub tokens are encrypted at rest and never reach the browser.
+- **Works on free tiers.** Cloudflare Workers AI for embeddings, Gemini for language steps and Neon for the database,
+  with built-in rate limits and storage quotas to protect them.
+- **Never blocks the browser.** Cloning, parsing and embedding run as background jobs. The UI polls for progress.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["👤 Developer"] --> W
+
+    subgraph Web["🌐 Frontend · React + Vite"]
+        W["Pages<br/>dashboard · explorer · map · Q&A<br/>feature explorer · tasks · history"]
+        N["nginx / Vercel rewrite<br/>/api → backend"]
+    end
+
+    subgraph Core["⚙️ Backend · FastAPI"]
+        API["REST API<br/>auth · repos · ask · impact · tasks"]
+        JOB["Background jobs<br/>clone · parse · embed · summarise"]
+        PIPE["ai_pipeline<br/>tree-sitter · NetworkX · chunker · LangChain"]
+    end
+
+    DB[("🗄️ PostgreSQL 16<br/>pgvector + full-text")]
+
+    subgraph Ext["📡 External services"]
+        GH["GitHub<br/>OAuth · clone · history"]
+        CF["Cloudflare Workers AI<br/>bge-small embeddings"]
+        LLM["Gemini via LangChain<br/>optional"]
+    end
+
+    W --> N --> API
+    API <--> DB
+    API --> JOB --> PIPE
+    PIPE --> DB
+    API --> GH
+    JOB --> GH
+    PIPE --> CF
+    PIPE -. optional .-> LLM
+
+    classDef web fill:#0F766E,stroke:#0F766E,color:#FFFFFF
+    classDef core fill:#CCFBF1,stroke:#0F766E,color:#134E4A
+    classDef data fill:#FEF3C7,stroke:#B45309,color:#78350F
+    classDef ext fill:#F1F5F9,stroke:#64748B,color:#334155
+    class W,N web
+    class API,JOB,PIPE core
+    class DB data
+    class GH,CF,LLM ext
 ```
-.
-├── backend/                 FastAPI API + AI pipeline (details: backend/README.md)
-│   ├── app/                 FastAPI app: api/, core/, db/, services/, models.py, schemas.py
-│   ├── ai_pipeline/         parser, graph, chunker, embeddings, LLM chains (imported by app/)
-│   ├── alembic/             database migrations
-│   ├── tests/
-│   ├── Dockerfile
-│   ├── pyproject.toml, uv.lock
-│   └── .env.example
-├── frontend/                React + Vite app (details: frontend/README.md)
-│   ├── Dockerfile           dev stage (Vite) and prod stage (nginx)
-│   └── nginx.conf           serves the build and proxies /api to the api container
-├── docker-compose.yml       db (pgvector), migrate, api, web
-├── docker-compose.dev.yml   development overrides: hot reload for api and web
-├── DEPLOYMENT.md            deploying to Neon + Render + Vercel (free tiers)
-├── .env.example             optional compose settings (WEB_PORT)
-└── .gitignore
+
+- The browser only talks to `/api`, which nginx (Docker) or a Vercel rewrite forwards to the backend, so the session
+  cookie stays same-origin.
+- Registering a repository returns immediately (`202`). A background job in the API process indexes it, and the UI polls
+  `GET /repos/{id}` for status (`queued`, `indexing`, `ready`, `failed`) and the current stage.
+- Jobs run inside the API process, so the app needs no Redis or separate worker and fits a single free host. A job cut off
+  by a restart is marked failed at startup and can be re-indexed.
+
+---
+
+## How indexing works
+
+```mermaid
+flowchart LR
+    A["GitHub repo<br/>+ branch"] --> B["Shallow clone<br/>size and time limits"]
+    B --> C["Scan files<br/>skip symlinks<br/>and sensitive files"]
+    C --> D["Redact secrets"]
+    D --> E["tree-sitter parse<br/>Python · JS/JSX · TS/TSX"]
+    E --> F["NetworkX graphs<br/>imports + calls"]
+    F --> G["Symbol-aware chunks<br/>exact line ranges"]
+    G --> H["Cloudflare embeddings<br/>384 dimensions"]
+    H --> I[("PostgreSQL<br/>atomic swap")]
+    I --> J["Module map +<br/>summary via LLM<br/>with fallback"]
+
+    classDef step fill:#CCFBF1,stroke:#0F766E,color:#134E4A
+    classDef store fill:#FEF3C7,stroke:#B45309,color:#78350F
+    class A,B,C,D,E,F,G,H,J step
+    class I store
 ```
 
-## How the pieces fit
+Retrieval is **hybrid**: pgvector cosine similarity combined with PostgreSQL full-text search and fused with reciprocal
+rank fusion. A re-index keeps the previous index readable until the replacement is ready, then swaps atomically.
 
-```
-browser ──> web (nginx :5173) ──/api/*──> api (FastAPI :8000) ──> db (Postgres + pgvector)
-                                              │
-                                              └──> background jobs (in the API process): clone, parse, embed, LLM steps
-```
+---
 
-The API returns immediately when you register a repo; a background job in the API process does the indexing and the UI polls
-`GET /repos/{id}` for progress.
+## Technology
 
-## Typical user workflow
+| Layer | Stack |
+|---|---|
+| Frontend | React 19, Vite, React Router 7, React Flow (`@xyflow/react`) with dagre layout, react-markdown with syntax highlighting, lucide-react, plain CSS design tokens |
+| Backend | Python 3.11+, FastAPI, Uvicorn, SQLAlchemy 2 (async), Alembic, Pydantic v2, `uv` for dependencies |
+| Code analysis | tree-sitter (Python, JavaScript, TypeScript), NetworkX import and call graphs |
+| AI | LangChain 1.x with Google Gemini (optional), Cloudflare Workers AI `bge-small-en-v1.5` embeddings |
+| Database | PostgreSQL 16 with pgvector and full-text search (Neon in the cloud, `pgvector/pgvector:pg16` locally) |
+| Security | GitHub OAuth, Fernet-encrypted tokens, signed HttpOnly session cookies with server-side revocation, per-user rate limits |
+| Delivery | Docker and Docker Compose, GitHub Actions, Render (API), Vercel (frontend), Neon (database) |
+| Testing | pytest, Vitest, Playwright, k6 and Lighthouse for non-functional checks, mutation testing |
 
-1. **Sign in with GitHub.** The app uses OAuth so it can list repositories and read repositories the signed-in user can access.
-2. **Choose a repository and branch.** Public repositories can be cloned anonymously; private repositories use the encrypted GitHub credential saved for the signed-in user.
-3. **Wait for indexing.** A background job clones and analyzes the selected revision. The dashboard reports queued, indexing, ready, or failed status and the current processing stage.
-4. **Explore the codebase.** Open the module map to see dependencies, or use the Code Explorer to browse source files and inspect extracted symbols and relationships.
-5. **Ask grounded questions.** Ask Codebase Q&A for explanations and source references, or ask what may be affected by changing a function or file.
-6. **Review project context.** Browse recent Git history and contribution activity, and use the onboarding task list as a starting point for a first contribution.
+---
 
-The indexing process is asynchronous so a long clone or embedding run does not hold the browser request open. The web client polls the repository status while the background job continues.
-
-## Indexing and search pipeline
+## Project structure
 
 ```text
-GitHub repository + selected branch
-              │
-              ▼
-      temporary shallow clone
-              │
-              ▼
-       scan and redact files
-              │
-              ▼
-    parse and build code graphs
-       ├── import relationships
-       └── function call relationships
-              │
-              ▼
-  symbol-aware chunks and embeddings
-              │
-              ▼
- PostgreSQL + pgvector + full-text index
-              │
-              ├── dependency map and explanations
-              ├── hybrid code search and cited Q&A
-              └── change-impact analysis
+Codebase-Onboarding-Companion-Group-36/
+├── backend/                  FastAPI API and AI pipeline
+│   ├── app/                  api/, core/, db/, services/, features/feature_explorer/
+│   ├── ai_pipeline/          parser, graph, chunker, embeddings, LLM chains
+│   ├── alembic/              database migrations
+│   ├── tests/                pytest suite
+│   └── pyproject.toml, uv.lock, Dockerfile, .env.example
+├── frontend/                 React + Vite web client
+│   ├── src/pages/            one file per route
+│   ├── src/components/       graph/, 3d/, cards, modals, shared UI
+│   ├── src/features/         feature-explorer/
+│   ├── src/services/         API client and adapters
+│   ├── tests/                Vitest unit tests and Playwright GUI tests
+│   └── Dockerfile, nginx.conf, vercel.json
+├── nft/                      non-functional tests: load, security, accessibility, Lighthouse
+├── Testing_Reports/          PDF reports for each testing category
+├── .github/workflows/        CI, non-functional testing, deployment verification
+├── docker-compose.yml        db (pgvector), migrate, api, web
+├── docker-compose.dev.yml    hot-reload overrides
+└── DEPLOYMENT.md             Neon + Render + Vercel guide
 ```
 
-The parser uses tree-sitter for Python, JavaScript, JSX, TypeScript, and TSX. It creates chunks around functions, methods, and classes so search results can retain file paths and line ranges. Embeddings come from Cloudflare Workers AI (`bge-small-en-v1.5`, 384 dimensions); PostgreSQL combines vector similarity with full-text search for retrieval.
+---
 
-The indexing job writes its results as a repository-scoped operation. A reindex keeps the previous readable index available until the replacement is ready, then swaps the data atomically. Background jobs run inside the API process (one repository is indexed at a time by default), while Postgres stores repository metadata, graph data, chunks, and vectors.
+## Getting started
 
-## Design choices
+### Prerequisites
 
-| Design choice | Why it is used |
+- Docker with Compose v2
+- A **GitHub OAuth app** (one-time, free)
+- A free **Cloudflare** account for embeddings
+- Optional: a free **Gemini** API key for explanations, Q&A and AI tasks
+
+### 1. Create a GitHub OAuth app
+
+At <https://github.com/settings/developers> choose **New OAuth App** and set:
+
+| Field | Value |
 |---|---|
-| In-process background indexing | Repository cloning, parsing, and embedding can take longer than a normal web request. A background job lets the UI show progress, and running it inside the API process needs no Redis or separate worker, so the app fits one free host. A job cut off by a restart is marked failed at startup and can be re-indexed. |
-| Cloudflare Workers AI embeddings | A hosted embedding model needs no model download and almost no RAM, so the app fits small free hosts, and the free daily allowance covers normal use. Chunk text is sent to Cloudflare, which matters for private repos. |
-| Postgres, pgvector, and full-text search | One database stores application records and supports both semantic and lexical retrieval, filtered by repository. |
-| Graph-backed dependency and impact views | Import and call relationships provide explicit paths that can be inspected alongside generated explanations. |
-| Symbol-aware chunks with line metadata | Search answers and explanations can link back to the relevant file and source lines. |
-| LLM fallback behavior | Graph summaries and structured impact data can still be returned when an LLM key is missing or a model call fails. |
-| Repository-scoped indexing | Reindexing one repository does not clear another repository's vectors or search data. |
+| Homepage URL | `http://localhost:5173` |
+| Authorization callback URL | `http://localhost:5173/api/auth/github/callback` |
 
-## Security and data handling
+Copy the **Client ID** and generate a **Client secret**.
 
-- OAuth secrets, LLM keys, and generated session secrets belong in `backend/.env`. Keep this file local and out of commits; the tracked `.env.example` contains placeholders.
-- GitHub credentials saved for sign-in are encrypted before storage. The browser uses an HttpOnly session cookie and does not receive the GitHub token.
-- Indexing uses a temporary clone for analysis and removes it after indexing. The app stores derived metadata, graph relationships, chunks, and embeddings rather than a permanent copy of the whole repository.
-- Source code shown in the Explorer is fetched on demand from the indexed GitHub commit. Sensitive files are excluded, and source responses are size-limited.
-- Repository text is treated as untrusted input to LLM prompts. Returned paths and citations are checked against indexed repository data before they are shown.
-
-## Current limitations
-
-- Impact results come from static import and call relationships. Dynamic dispatch, reflection, runtime-loaded dependencies, and some framework conventions may not be detected.
-- Tree-sitter builds detailed code structure for Python, JavaScript, JSX, TypeScript, and TSX. Other file types can be searched as text but do not receive the same symbol and dependency analysis.
-- Git history is fetched on demand and summarizes a sample of the latest 50 commits, rather than a complete long-term contribution record.
-- Tasks are an ongoing per-user, per-repository list, rather than a fixed first-week plan. AI generation requires an LLM configuration and may depend on available repository analysis. GitHub issue suitability/ranking is heuristic; some issues may be unsuitable for beginners. The legacy orientation-task endpoint remains available for compatibility.
-- Source display is limited to indexed, non-sensitive files and a maximum response size of 500 KB.
-
-## Quick start (Docker, whole stack)
-
-Requires Docker with Compose v2. The app signs users in with GitHub, so a one-time GitHub OAuth app is needed.
-
-1. Create an OAuth app at <https://github.com/settings/developers> (New OAuth App):
-   Homepage URL `http://localhost:5173`, Authorization callback URL `http://localhost:5173/api/auth/github/callback`.
-   Note the Client ID and generate a Client secret.
-2. Create `backend/.env` and generate the server secrets:
+### 2. Configure the backend
 
 ```bash
 cp backend/.env.example backend/.env
-docker compose run --rm api python -m app.core.security     # prints TOKEN_ENCRYPTION_KEY and SESSION_SECRET
+docker compose run --rm api python -m app.core.security   # prints TOKEN_ENCRYPTION_KEY and SESSION_SECRET
 ```
 
-3. Create a free Cloudflare account and copy your **Account ID** and an **API token** (dashboard -> AI -> Workers AI ->
-   "Use REST API"). They power the embeddings; see "Cloudflare Workers AI embeddings" in [backend/README.md](backend/README.md).
-4. Put `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` and
-   `SESSION_SECRET` (and optionally your free `LLM_API_KEY`) in `backend/.env`, then start everything:
+In the Cloudflare dashboard open **AI → Workers AI → Use REST API** and copy your Account ID and an API token.
+Then fill in `backend/.env`:
+
+```bash
+GITHUB_CLIENT_ID=...
+GITHUB_CLIENT_SECRET=...
+TOKEN_ENCRYPTION_KEY=...      # from the command above
+SESSION_SECRET=...            # from the command above
+CF_ACCOUNT_ID=...
+CF_API_TOKEN=...
+LLM_API_KEY=...               # optional
+```
+
+### 3. Start everything
 
 ```bash
 docker compose up --build
 ```
 
-| What | URL |
+| Service | URL |
 |---|---|
-| Web app | http://localhost:5173 (change the port with `WEB_PORT` in a root `.env`) |
-| API docs (Swagger) | http://localhost:8000/docs (only with the development override, or `ENABLE_DOCS=true` in `backend/.env`; off by default) |
+| Web app | http://localhost:5173 |
+| API docs (Swagger) | http://localhost:8000/docs (development override or `ENABLE_DOCS=true` only) |
+| API liveness | http://localhost:8000/health |
+| API readiness (database) | http://localhost:8000/ready |
 
-The compose credentials (`onboard` / `onboard`) and the default published database (`127.0.0.1:5432`) and API (`127.0.0.1:8000`) ports are for\
-local development only. They are reachable from your own machine only, not from other devices on your network. Do not reuse them on a server.\
-To change the database password set `POSTGRES_PASSWORD` in a root `.env`; it applies when the database volume is created\
-(for an existing volume run `docker compose down -v`, which deletes local data).
+Open the web app, choose **Continue with GitHub**, then **Connect a repo**. Stop with `Ctrl+C`; remove local data with
+`docker compose down -v`.
 
-Without the two `CF_` values, indexing and search fail with a clear error. After editing `backend/.env` while the stack is running, apply it with `docker compose up -d --force-recreate`.
-Without `LLM_API_KEY`, AI task generation and LLM-dependent Q&A and explanations are unavailable. Manual task management remains available.
+> The compose database credentials (`onboard` / `onboard`) and the localhost-bound ports are for local development only.
+> Never reuse them on a server.
 
-Stop with `Ctrl+C`. To also delete the database: `docker compose down -v`.
+### Development with hot reload
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+Edits under `backend/app` and `backend/ai_pipeline` restart the API, and frontend edits appear through Vite HMR.
+
+### Without Docker for the apps
+
+Run only the database in Docker, and the apps on your machine:
+
+```bash
+docker compose up db
+cd backend && uv sync && uv run alembic upgrade head
+uv run uvicorn app.main:app --reload          # terminal 1
+cd frontend && npm install && npm run dev     # terminal 2, http://localhost:5173
+```
+
+Requires Node.js 22 and [`uv`](https://docs.astral.sh/uv/). Vite proxies `/api` to `http://localhost:8000`.
 
 ### Windows Command Prompt
-
-From the project folder, create the backend environment file from the example, edit it with your GitHub OAuth values and generated secrets, then start Docker Compose:
 
 ```cmd
 copy backend\.env.example backend\.env
 docker compose up --build
 ```
 
-Open the web app in a browser with `start http://localhost:5173`. To check service status from another Command Prompt window, run `docker compose ps`; to follow service logs, run `docker compose logs -f api web`. Stop the foreground stack with `Ctrl+C`.
-
-## Development with hot reload
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
-```
-
-Edits under `backend/app` and `backend/ai_pipeline` restart the api automatically, and frontend edits
-appear through Vite HMR. The URLs are the same as above.
-
-## Running without Docker (optional)
-
-Run only the infrastructure in Docker, and the apps on your machine:
-
-```bash
-docker compose up db
-cd backend && uv sync && uv run alembic upgrade head
-uv run uvicorn app.main:app --reload          # terminal 1 (also runs the background jobs)
-cd frontend && npm install && npm run dev     # terminal 2, http://localhost:5173
-```
-
-Vite proxies `/api` to `http://localhost:8000` in this mode. See the backend and frontend READMEs for details.
+---
 
 ## Configuration
 
-Backend settings live in `backend/.env` (see the table in [backend/README.md](backend/README.md#configuration)).
-Never commit `.env` files; only `.env.example` files are tracked.
+Backend settings live in `backend/.env`. Never commit it; only `.env.example` files are tracked. The most important
+variables are below. The full list with defaults is in [backend/README.md](backend/README.md#configuration).
 
-## Tests and checks
-
-CI also builds and smoke-checks the production backend container and audits locked dependencies.
-See [.github/CICD_SETUP.md](.github/CICD_SETUP.md) for required merge checks, Render CI gating,
-and manual exact-revision production readiness verification.
-
-```bash
-cd backend && uv run pytest        # needs Postgres with pgvector; skipped otherwise
-cd frontend && npm run lint && npm test && npm run build
-```
-
-Frontend **white-box unit tests only** are centralized in `frontend/tests/`.
-Run `npm run test:coverage` from `frontend/` for coverage of the explicitly scoped logic modules.
-See [frontend/tests/README.md](frontend/tests/README.md) for setup and scope.
-Other frontend testing assignments have guidance only in
-[frontend/docs/testing/](frontend/docs/testing/README.md); they are not implemented here.
-
-## Troubleshooting
-
-| Symptom | Likely cause and fix |
+| Variable | Purpose |
 |---|---|
-| Port 5173, 8000 or 5432 already in use | Stop the other process, or set `WEB_PORT` or `DB_PORT` in the root `.env` for a web or database conflict. If the backend runs outside Docker, match its `DATABASE_URL` to the chosen `DB_PORT`. |
-| `/ask` returns 503 | `LLM_API_KEY` is not set in `backend/.env` (restart the stack after adding it) |
-| Login button says GitHub sign-in is not set up | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` or `SESSION_SECRET` is missing or invalid in `backend/.env`; restart after editing. `http://localhost:8000/auth/config` shows the state |
-| GitHub says "redirect_uri is not associated with this application" | The OAuth app's callback URL must be exactly `http://localhost:5173/api/auth/github/callback` (or your `GITHUB_REDIRECT_URI`) |
-| Signed in but a private repo fails with "your account cannot access it" | Wrong URL or no access. For an organization repo, an org owner must approve the OAuth app (GitHub org settings, Third-party access) |
-| A repo fails with "Sign in with GitHub again" | The saved token was revoked or the encryption key changed. Sign out and sign in again |
-| Repos you indexed before login existed are missing | They have no owner yet: see "Repos indexed before login existed" in [backend/README.md](backend/README.md) |
-| Indexing fails with "Could not clone the repo" | URL or branch is wrong, or the repo is private and your GitHub account cannot access it (see above) |
-| Indexing fails with a Cloudflare error | Check `CF_ACCOUNT_ID` / `CF_API_TOKEN`; a message about the daily allowance means the free 10,000 neurons are used up until 00:00 UTC |
-| Frontend cannot reach the backend | Check `docker compose ps`; the web container waits for a healthy api |
-| Need a clean slate | `docker compose down -v` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth app credentials (sign-in and private repositories) |
+| `TOKEN_ENCRYPTION_KEY` | Fernet key that encrypts stored GitHub tokens (comma-separate keys to rotate) |
+| `SESSION_SECRET` | Signs the session cookie; at least 32 characters |
+| `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Cloudflare Workers AI credentials, required for indexing and search |
+| `LLM_API_KEY`, `LLM_MODEL` | Optional language-model key and `<provider>:<model>` name |
+| `MAX_REPOS_PER_USER` | Repositories one account can keep (default 5) |
+| `RATE_LIMIT_LLM_PER_MINUTE` | Per-user AI request budget (default 10) |
+| `COOKIE_SECURE` | Set to `true` when serving over HTTPS |
+
+---
+
+## Works without an AI key
+
+Indexing, the dependency map, the code explorer, search, relationship lists and impact analysis need **no** language-model key.
+
+| Feature | Without `LLM_API_KEY` |
+|---|---|
+| Module map | A deterministic map built from the import graph |
+| Repository summary | Skipped, with a warning |
+| File and function explanations | Relationships ("uses X, used by Y") are returned; the prose is omitted |
+| "What would break if I change X?" | Answered from the graphs |
+| General Q&A, AI tasks, feature walkthroughs | Unavailable; the **Code Search** tab still works |
+| Manual tasks | Fully available |
+
+---
+
+## Security and privacy
+
+- **Authentication.** GitHub OAuth with a one-time `state` check. The session is a signed, `HttpOnly`, `SameSite=Lax`
+  cookie. Logout raises a per-account session version, so a copied cookie stops working on every device.
+- **Token handling.** GitHub tokens are encrypted with Fernet. Disconnecting GitHub revokes the token at GitHub before
+  deleting it. A token is decrypted only inside the indexing job and never appears in logs, queues or API responses.
+- **Safe cloning.** Only `https://github.com/<owner>/<repo>` URLs are accepted. Clones are shallow, checkout is deferred
+  until size checks pass, and file count, bytes, time, CPU and memory are all capped. Symlinks are never followed.
+- **Secret redaction.** Known token formats, secret assignments, credential-bearing URIs and authorisation headers are
+  redacted before text is chunked, stored or sent to an AI provider. Redaction is best-effort, not a guarantee.
+- **Untrusted repository text.** Prompts treat repository content as untrusted data, and returned paths and citations are
+  validated before display.
+- **No permanent copy.** The clone is deleted after indexing. Source shown in the Explorer is fetched on demand from the
+  indexed commit, limited to non-sensitive files up to 500 KB.
+- **Abuse protection.** Per-user rate limits, repository and job quotas, and global storage budgets protect the free
+  tiers behind the app.
+- **Security headers and request limits** are applied on the API and by nginx, and covered by tests.
+
+Embeddings are produced by Cloudflare Workers AI, so chunk text is sent to Cloudflare. Consider this before indexing
+private repositories.
+
+---
+
+## Known limitations
+
+- Impact analysis follows static imports and calls. Dynamic dispatch, reflection, string imports and some framework
+  conventions are not detected, and the UI says so.
+- Full symbol and dependency analysis covers Python, JavaScript, JSX, TypeScript and TSX. Other file types are indexed as
+  searchable text chunks only.
+- Git history is fetched on demand and summarises a sample of recent commits, not a complete record.
+- GitHub issue ranking for beginners is heuristic.
+- Private-repository access uses GitHub's broad `repo` OAuth scope. The application only reads, but a GitHub App with
+  per-repository installs would be the least-privilege upgrade.
+- Webhook-triggered re-indexing is not built yet.
+- Free hosting sleeps when idle, so the first request after a pause can take up to a minute. The client retries
+  automatically and shows a "waking up" notice.
+
+---
+
+## Testing and CI
+
+| Check | Command |
+|---|---|
+| Backend tests (needs PostgreSQL with pgvector) | `cd backend && uv run pytest` |
+| Backend lint | `cd backend && uv run ruff check .` |
+| Frontend lint, unit tests and build | `cd frontend && npm run lint && npm test && npm run build` |
+| Frontend coverage | `cd frontend && npm run test:coverage` |
+| GUI tests (Chromium, API mocked) | `cd frontend && npx playwright install chromium && npm run test:browser` |
+| Cross-browser GUI tests | `cd frontend && npm run test:browser:cross` |
+| Non-functional smoke profile | see [nft/README.md](nft/README.md) |
+
+**Continuous integration** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs four jobs: backend checks,
+frontend checks (including browser GUI tests), a production backend Docker smoke test, and dependency security audits.
+A separate [non-functional testing workflow](.github/workflows/non-functional-testing.yml) runs a smoke profile on relevant
+pull requests and the full profile weekly, and a [deployment verification workflow](.github/workflows/verify-deployment.yml)
+checks the deployed backend's readiness and exact revision. Required merge checks are described in
+[.github/CICD_SETUP.md](.github/CICD_SETUP.md).
+
+The project's testing reports are in [`Testing_Reports/`](Testing_Reports/): backend, frontend white-box, GUI, acceptance,
+mutation and non-functional testing.
+
+---
+
+## Deployment
+
+| Component | Host | Notes |
+|---|---|---|
+| Frontend | Vercel | `frontend/vercel.json` forwards `/api/*` to the backend |
+| Backend API | Render (Docker) | Health check at `/health`, readiness at `/ready` |
+| Database | Neon | PostgreSQL 16 with pgvector |
+
+The step-by-step guide, including OAuth setup for production and free-tier behaviour, is in
+[DEPLOYMENT.md](DEPLOYMENT.md).
+
+---
 
 ## Documentation
 
-- [backend/README.md](backend/README.md): API, indexing pipeline, configuration, known limits
-- [frontend/README.md](frontend/README.md): pages, services, scripts, running locally or in Docker
+| Topic | Document |
+|---|---|
+| Backend API, indexing pipeline and every setting | [backend/README.md](backend/README.md) |
+| Frontend pages, services and scripts | [frontend/README.md](frontend/README.md) |
+| Deploying to Neon, Render and Vercel | [DEPLOYMENT.md](DEPLOYMENT.md) |
+| CI/CD and required checks | [.github/CICD_SETUP.md](.github/CICD_SETUP.md) |
+| Frontend testing guidance | [frontend/docs/testing/](frontend/docs/testing/README.md) |
+| Non-functional testing | [nft/README.md](nft/README.md) |
+
+---
+
+## Team
+
+Built by **IT314 Software Engineering, Group 36**, DA-IICT.
+
+<p align="center"><sub>CODEVERSE · Understand any codebase in minutes.</sub></p>
