@@ -1,5 +1,5 @@
 /**
- * CODEVERSE — Dynamic Codebase Graph Adapter
+ * RepoFox — Dynamic Codebase Graph Adapter
  *
  * Normalizes dynamic, unpredictable backend dependency graph payloads
  * into strongly-typed graph models for @xyflow/react.

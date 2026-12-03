@@ -95,7 +95,7 @@ export default function AppLayout() {
       <ConfirmDialog
         open={logoutModalOpen}
         title="Sign Out"
-        message="Sign out of Codeverse? You can sign back in with GitHub at any time."
+        message="Sign out of RepoFox? You can sign back in with GitHub at any time."
         confirmLabel="Log Out"
         variant="danger"
         loading={loggingOut}

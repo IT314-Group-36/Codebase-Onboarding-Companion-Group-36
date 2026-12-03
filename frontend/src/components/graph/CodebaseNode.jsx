@@ -42,7 +42,7 @@ function getNodeIcon(type) {
 
 /**
  * Custom React Flow Node for Codebase Modules & Architecture.
- * Conforms strictly to CODEVERSE brand palette:
+ * Conforms strictly to RepoFox brand palette:
  * Classic Black (#000000), Golden Pitch (#3D3A2B), Power Orange (#FF4E08), Off White (#E6E5C7).
  */
 function CodebaseNode({ data, selected }) {

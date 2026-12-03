@@ -21,7 +21,7 @@ export default function NotFoundPage() {
         <h1 className="cv-notfound-code">404</h1>
         <h2 className="cv-notfound-title">Page or Codebase Target Not Found</h2>
         <p className="cv-notfound-desc">
-          The requested coordinate does not exist in this CODEVERSE session or may have been unlinked.
+          The requested coordinate does not exist in this RepoFox session or may have been unlinked.
         </p>
 
         <div className="cv-notfound-actions">

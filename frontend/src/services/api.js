@@ -1,5 +1,5 @@
 /**
- * CODEVERSE — API Client Layer
+ * RepoFox — API Client Layer
  *
  * Connects frontend views to the FastAPI backend at /api (the Vite dev proxy, nginx or Vercel rewrites forward it).
  * Handles response normalization, robust error extraction for FastAPI Pydantic details,
@@ -396,7 +396,7 @@ export async function disconnectRepository(repoId) {
   return { success: true, id: repoId };
 }
 
-/** Forget the saved GitHub credential while keeping the CODEVERSE session active. */
+/** Forget the saved GitHub credential while keeping the RepoFox session active. */
 export async function disconnectGitHub() {
   return request('/auth/github/disconnect', { method: 'POST' });
 }

@@ -1,6 +1,6 @@
 # Codebase Onboarding Companion: frontend
 
-React single-page app ("Codeverse") for the Codebase Onboarding Companion. It talks to the FastAPI backend
+React single-page app ("RepoFox") for the Codebase Onboarding Companion. It talks to the FastAPI backend
 to connect repositories, browse source files, view the dependency map,
 ask questions about the code and run impact analysis.
 
