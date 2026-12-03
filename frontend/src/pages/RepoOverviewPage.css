@@ -10,70 +10,8 @@
   gap: 24px;
 }
 
-/* Header */
-.cv-ro-header {
-  background: rgb(var(--surface-rgb) / 0.78);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgb(var(--line-rgb) / 0.18);
-  border-radius: var(--radius-md);
-  padding: 26px 28px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
-  flex-wrap: wrap;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 16px 36px -12px rgb(var(--shadow-rgb) / 0.7), 0 0 24px rgb(var(--brand-rgb) / 0.22);
-}
-
-/* Dark Aurora specular top highlight */
-.cv-ro-header::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, rgb(var(--brand-rgb) / 0.45) 0%, rgb(var(--line-rgb) / 0.2) 50%, rgb(var(--accent-rgb) / 0.3) 100%);
-  pointer-events: none;
-}
-
-.cv-ro-header__main {
-  flex: 1;
-  min-width: min(300px, 100%);
-  overflow-wrap: anywhere;
-}
-
-.cv-ro-header__title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-}
-
-.cv-ro-owner {
-  font-size: 0.95rem;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-}
-
-.cv-ro-name {
-  font-size: 1.65rem;
-  font-weight: 700;
-  color: var(--text-strong);
-  letter-spacing: -0.025em;
-}
-
-.cv-ro-desc {
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  line-height: 1.55;
-  margin-bottom: 16px;
-  max-width: 720px;
-}
+/* Header: uses the shared PageHeader component (components/PageHeader.css) */
+.cv-repo-overview > .cv-page-header { margin-bottom: 2px; }
 
 .cv-ro-meta {
   display: flex;
@@ -102,14 +40,6 @@
   border: 1px solid rgb(var(--accent-rgb) / 0.22);
   font-family: var(--font-mono);
   font-size: 0.76rem;
-}
-
-.cv-ro-header__actions {
-  display: flex;
-  gap: 12px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  max-width: 100%;
 }
 
 /* Metrics Ribbon */
@@ -546,20 +476,9 @@
   }
 }
 
-@media (max-width: 640px) {
-  .cv-ro-header {
-    padding: 16px;
-    gap: 16px;
-  }
-
-  .cv-ro-header__actions {
-    gap: 8px;
-  }
-}
 
 /* Light theme contrast corrections for surfaces and controls. */
 
-:root[data-color-mode="light"] .cv-ro-header,
 :root[data-color-mode="light"] .cv-ro-metric-cell,
 :root[data-color-mode="light"] .cv-ro-card {
   background: var(--bg-surface);
@@ -567,9 +486,6 @@
   color: var(--text-primary);
   box-shadow: 0 8px 24px rgb(var(--surface-rgb) / .08);
 }
-:root[data-color-mode="light"] .cv-ro-name,
 :root[data-color-mode="light"] .cv-ro-card__title { color: var(--text-primary); }
-:root[data-color-mode="light"] .cv-ro-desc,
-:root[data-color-mode="light"] .cv-ro-owner,
 :root[data-color-mode="light"] .cv-ro-metric-cell__label { color: var(--text-secondary); }
 :root[data-color-mode="light"] .cv-ro-meta-item code { background: var(--bg-secondary); color: var(--text-primary); }

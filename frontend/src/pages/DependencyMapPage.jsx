@@ -8,7 +8,6 @@ import {
   ArrowRight,
   GitBranch,
   Search,
-  ArrowLeft,
   FileCode,
   Compass,
   X,
@@ -26,6 +25,7 @@ import LoadingState from '../components/LoadingState';
 import EmptyState from '../components/EmptyState';
 import StaticAnalysisBadge from '../components/StaticAnalysisBadge';
 import Button from '../components/Button';
+import PageHeader from '../components/PageHeader';
 import CodebaseGraph from '../components/graph/CodebaseGraph';
 import { computeVisibleGraph, normalizeGraphData } from '../components/graph/graphAdapter';
 import { showToast } from '../utils/toast';
@@ -309,65 +309,61 @@ function RepositoryDependencyMap({ repoId }) {
     branch: 'main',
   };
 
+  // Header stats + shortcut, shown in the shared page header.
+  const headerStats = (
+    <div className="cv-depmap-header__stats" aria-label="Map statistics" role="group">
+      <div className="cv-depmap-stat-pill" title="How many parts of the project we found">
+        <span className="cv-depmap-stat-num">{graphModel.stats.totalNodes}</span>
+        <span className="cv-depmap-stat-label">Parts</span>
+      </div>
+      <div className="cv-depmap-stat-pill" title="How many links connect those parts">
+        <span className="cv-depmap-stat-num">{graphModel.stats.totalEdges}</span>
+        <span className="cv-depmap-stat-label">Links</span>
+      </div>
+      <div className="cv-depmap-stat-pill" title="Strongly connected groups of modules">
+        <span className="cv-depmap-stat-num cv-depmap-stat-num--cycles">{graphModel.stats.circularDependencies}</span>
+        <span className="cv-depmap-stat-label">Cycles</span>
+      </div>
+      <div className="cv-depmap-stat-pill" title="Maximum hierarchy depth">
+        <span className="cv-depmap-stat-num">{graphModel.stats.maxDepth}</span>
+        <span className="cv-depmap-stat-label">{graphModel.stats.maxDepth === 1 ? 'Level' : 'Levels'}</span>
+      </div>
+    </div>
+  );
+
   return (
-    <div className={`cv-depmap-page ${isFullscreen ? 'cv-depmap-page--fullscreen' : ''}`}>
-      {/* Top Application Toolbar */}
-      <header className="cv-depmap-header">
-        <div className="cv-depmap-header__left">
-          <button
-            type="button"
-            className="cv-depmap-back-btn"
-            onClick={() => navigate(`/repository/${repoId}`)}
-            title="Back to Repository Overview"
-            aria-label="Back to Repository Overview"
-          >
-            <ArrowLeft size={16} />
-          </button>
-
-          <div className="cv-depmap-header__title-box">
-            <div className="cv-depmap-header__repo-line">
-              <span className="cv-depmap-owner">{effectiveRepo.owner} /</span>
-              <h1 className="cv-depmap-repo-name">{effectiveRepo.name}</h1>
-              <span className="cv-depmap-branch-chip">
-                <GitBranch size={12} /> {effectiveRepo.branch}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="cv-depmap-header__tools">
-          <div className="cv-depmap-header__stats" aria-label="Map statistics" role="group">
-            <div className="cv-depmap-stat-pill" title="How many parts of the project we found">
-              <span className="cv-depmap-stat-num">{graphModel.stats.totalNodes}</span>
-              <span className="cv-depmap-stat-label">Parts</span>
-            </div>
-            <div className="cv-depmap-stat-pill" title="How many links connect those parts">
-              <span className="cv-depmap-stat-num">{graphModel.stats.totalEdges}</span>
-              <span className="cv-depmap-stat-label">Links</span>
-            </div>
-            <div className="cv-depmap-stat-pill" title="Strongly connected groups of modules">
-              <span className="cv-depmap-stat-num cv-depmap-stat-num--cycles">{graphModel.stats.circularDependencies}</span>
-              <span className="cv-depmap-stat-label">Cycles</span>
-            </div>
-            <div className="cv-depmap-stat-pill" title="Maximum hierarchy depth">
-              <span className="cv-depmap-stat-num">{graphModel.stats.maxDepth}</span>
-              <span className="cv-depmap-stat-label">{graphModel.stats.maxDepth === 1 ? 'Level' : 'Levels'}</span>
-            </div>
-          </div>
-          <StaticAnalysisBadge kind="graph" className="cv-depmap-analysis" />
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<FolderTree size={14} />}
-            onClick={() => navigate(`/explorer/${repoId}`)}
-            className="cv-depmap-explorer-nav-btn"
-          >
-            Explore code
-          </Button>
-
-        </div>
-      </header>
-
+    <div className="cv-depmap-shell">
+      {!isFullscreen && (
+        <PageHeader
+          eyebrow="Dependency map"
+          titlePrefix={`${effectiveRepo.owner} /`}
+          title={effectiveRepo.name}
+          badge={
+            <span className="cv-page-header__chip">
+              <GitBranch size={12} /> {effectiveRepo.branch}
+            </span>
+          }
+          subtitle="A picture of how the parts of this project connect to each other. Click a part to see details."
+          meta={<StaticAnalysisBadge kind="graph" />}
+          onBack={() => navigate(`/repository/${repoId}`)}
+          backLabel="Back to Repository Overview"
+          actions={
+            <>
+              {headerStats}
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<FolderTree size={14} />}
+                onClick={() => navigate(`/explorer/${repoId}`)}
+                className="cv-depmap-explorer-nav-btn"
+              >
+                Explore code
+              </Button>
+            </>
+          }
+        />
+      )}
+      <div className={`cv-depmap-page ${isFullscreen ? 'cv-depmap-page--fullscreen' : ''}`}>
       {/* Interactive Controls & Filters Bar */}
       <section className="cv-depmap-controls">
         {/* Search Input */}
@@ -720,6 +716,7 @@ function RepositoryDependencyMap({ repoId }) {
             </div>
           </aside>
         )}
+      </div>
       </div>
     </div>
   );

@@ -3,7 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Send,
   Sparkles,
-  ArrowLeft,
   GitBranch,
   FolderTree,
   FileCode,
@@ -24,6 +23,7 @@ import {
 } from '../services/api';
 import LoadingState from '../components/LoadingState';
 import Button from '../components/Button';
+import PageHeader from '../components/PageHeader';
 import ErrorState from '../components/ErrorState';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { showToast } from '../utils/toast';
@@ -442,80 +442,73 @@ function RepositoryQA({ repoId }) {
         onConfirm={handleDeleteChat}
         onCancel={() => !deletingChat && setDeleteChatTarget(null)}
       />
-      {/* Top Header */}
-      <header className="cv-qa-header">
-        <div className="cv-qa-header__left">
-          <button
-            type="button"
-            className="cv-qa-back-btn"
-            onClick={() => navigate(`/repository/${repoId}`)}
-            title="Back to Repository Overview"
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <div>
-            <div className="cv-qa-title-row">
-              <span className="cv-qa-owner">{effectiveRepo.owner} /</span>
-              <h1 className="cv-qa-name">{effectiveRepo.name}</h1>
-              <span className="cv-qa-branch-chip">
-                <GitBranch size={12} /> {effectiveRepo.branch}
-              </span>
+      {/* Top Header (shared layout, same as Git History) */}
+      <PageHeader
+        className="cv-qa-page-header"
+        eyebrow="Ask a question"
+        titlePrefix={`${effectiveRepo.owner} /`}
+        title={effectiveRepo.name}
+        badge={
+          <span className="cv-page-header__chip">
+            <GitBranch size={12} /> {effectiveRepo.branch}
+          </span>
+        }
+        subtitle="Codebase Intelligence, Grounded Q&A & Hybrid Search"
+        onBack={() => navigate(`/repository/${repoId}`)}
+        backLabel="Back to Repository Overview"
+        actions={
+          <>
+            {/* Mode Switch: AI Q&A vs Hybrid Search */}
+            <div className="cv-qa-mode-switch" role="group" aria-label="Codebase query mode">
+              <button
+                type="button"
+                aria-pressed={mode === 'ask'}
+                onClick={() => setMode('ask')}
+              >
+                <Sparkles size={13} />
+                <span>AI Q&amp;A</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === 'search'}
+                onClick={() => setMode('search')}
+              >
+                <Search size={13} />
+                <span>Code Search</span>
+              </button>
             </div>
-            <p className="cv-qa-subtitle">Codebase Intelligence, Grounded Q&amp;A &amp; Hybrid Search</p>
-          </div>
-        </div>
 
-        <div className="cv-qa-header__actions">
-          {/* Mode Switch: AI Q&A vs Hybrid Search */}
-          <div className="cv-qa-mode-switch" role="group" aria-label="Codebase query mode">
-            <button
-              type="button"
-              aria-pressed={mode === 'ask'}
-              onClick={() => setMode('ask')}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Plus size={14} />}
+              onClick={handleNewChat}
+              disabled={isAsking || loadingConversation}
             >
-              <Sparkles size={13} />
-              <span>AI Q&amp;A</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'search'}
-              onClick={() => setMode('search')}
+              New chat
+            </Button>
+
+            <Button
+              variant="danger"
+              size="sm"
+              icon={<Trash2 size={14} />}
+              onClick={() => setDeleteChatTarget({ repoId, conversationId })}
+              disabled={!conversationId || isAsking || loadingConversation}
             >
-              <Search size={13} />
-              <span>Code Search</span>
-            </button>
-          </div>
+              Delete chat
+            </Button>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Plus size={14} />}
-            onClick={handleNewChat}
-            disabled={isAsking || loadingConversation}
-          >
-            New chat
-          </Button>
-
-          <Button
-            variant="danger"
-            size="sm"
-            icon={<Trash2 size={14} />}
-            onClick={() => setDeleteChatTarget({ repoId, conversationId })}
-            disabled={!conversationId || isAsking || loadingConversation}
-          >
-            Delete chat
-          </Button>
-
-          <Button
-            variant="primary"
-            size="sm"
-            icon={<FolderTree size={14} />}
-            onClick={() => navigate(`/explorer/${repoId}`)}
-          >
-            Code Explorer
-          </Button>
-        </div>
-      </header>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<FolderTree size={14} />}
+              onClick={() => navigate(`/explorer/${repoId}`)}
+            >
+              Code Explorer
+            </Button>
+          </>
+        }
+      />
 
       {/* Main Container */}
       <div className="cv-qa-body">

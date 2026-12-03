@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import Button from '../components/Button';
+import PageHeader from '../components/PageHeader';
 import LoadingState from '../components/LoadingState';
 import AskQuestionsModal from '../components/AskQuestionsModal';
 import { getRepositoryById, reindexRepository } from '../services/api';
@@ -172,15 +173,16 @@ export default function RepoOverviewPage() {
 
   return (
     <div className="cv-repo-overview">
-      {/* Workspace Header */}
-      <section className="cv-ro-header">
-        <div className="cv-ro-header__main">
-          <div className="cv-ro-header__title-row">
-            <span className="cv-ro-owner">{repo.owner} /</span>
-            <h1 className="cv-ro-name">{repo.name}</h1>
-            <StatusBadge status={repo.status} />
-          </div>
-          <p className="cv-ro-desc">{repo.description}</p>
+      {/* Workspace Header (shared layout, same as Git History) */}
+      <PageHeader
+        eyebrow="Repository overview"
+        titlePrefix={`${repo.owner} /`}
+        title={repo.name}
+        badge={<StatusBadge status={repo.status} />}
+        subtitle={repo.description}
+        onBack={() => navigate('/dashboard')}
+        backLabel="Back to dashboard"
+        meta={
           <div className="cv-ro-meta">
             <span className="cv-ro-meta-item">
               <GitBranch size={13} /> <code>{repo.branch}</code>
@@ -194,57 +196,58 @@ export default function RepoOverviewPage() {
               <Clock size={13} /> Connected {new Date(repo.connectedAt).toLocaleDateString()}
             </span>
           </div>
-        </div>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<RotateCcw size={14} />}
+              onClick={handleReindex}
+              loading={reindexing}
+              title="Read the project again to pick up new changes"
+            >
+              Analyze again
+            </Button>
 
-        <div className="cv-ro-header__actions">
-          <Button
-            variant="secondary"
-            size="md"
-            icon={<RotateCcw size={14} />}
-            onClick={handleReindex}
-            loading={reindexing}
-            title="Read the project again to pick up new changes"
-          >
-            Analyze again
-          </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<Boxes size={15} />}
+              onClick={() => navigate(`/dependencies/${repo.id}`)}
+            >
+              Dependency Map
+            </Button>
 
-          <Button
-            variant="secondary"
-            size="md"
-            icon={<Boxes size={15} />}
-            onClick={() => navigate(`/dependencies/${repo.id}`)}
-          >
-            Dependency Map
-          </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<CheckCircle2 size={15} />}
+              onClick={() => navigate(`/onboarding/${repo.id}`)}
+            >
+              Tasks
+            </Button>
 
-          <Button
-            variant="secondary"
-            size="md"
-            icon={<CheckCircle2 size={15} />}
-            onClick={() => navigate(`/onboarding/${repo.id}`)}
-          >
-            Tasks
-          </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<MessageSquare size={15} />}
+              onClick={() => navigate(`/qa/${repo.id}`)}
+            >
+              Ask a question
+            </Button>
 
-          <Button
-            variant="secondary"
-            size="md"
-            icon={<MessageSquare size={15} />}
-            onClick={() => navigate(`/qa/${repo.id}`)}
-          >
-            Ask a question
-          </Button>
-
-          <Button
-            variant="primary"
-            size="md"
-            icon={<FolderTree size={15} />}
-            onClick={() => navigate(`/explorer/${repo.id}`)}
-          >
-            Explore code
-          </Button>
-        </div>
-      </section>
+            <Button
+              variant="primary"
+              size="md"
+              icon={<FolderTree size={15} />}
+              onClick={() => navigate(`/explorer/${repo.id}`)}
+            >
+              Explore code
+            </Button>
+          </>
+        }
+      />
 
       {/* Warnings Banner if present from backend */}
       {repo.warnings && repo.warnings.length > 0 && (

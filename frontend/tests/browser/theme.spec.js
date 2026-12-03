@@ -104,13 +104,13 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/repository/1');
     for (const name of ['Tasks', 'Ask a question', 'Explore code']) {
-      await expectInside(page.locator('.cv-ro-header'), page.getByRole('button', { name, exact: true }));
+      await expectInside(page.locator('.cv-page-header'), page.getByRole('button', { name, exact: true }));
     }
 
     await page.getByRole('button', { name: 'Ask a question', exact: true }).click();
     await expect(page).toHaveURL('/qa/1');
     for (const name of ['New chat', 'Delete chat', 'Code Explorer', 'AI Q&A', 'Code Search']) {
-      await expectInside(page.locator('.cv-qa-header'), page.getByRole('button', { name, exact: true }));
+      await expectInside(page.locator('.cv-page-header'), page.getByRole('button', { name, exact: true }));
     }
     await page.getByRole('button', { name: 'Code Search' }).click();
     await expect(page.getByRole('button', { name: 'Code Search' })).toHaveAttribute('aria-pressed', 'true');
@@ -161,9 +161,9 @@ test('long profile and repository labels fit the shared header and repository pa
     await expectInside(page.locator('.cv-home-header'), page.locator('.cv-dashboard-title'));
     await expectInside(page.getByRole('banner'), page.getByRole('button', { name: 'User profile menu' }));
     await page.goto('/dependencies/1');
-    await expectInside(page.locator('.cv-depmap-header'), page.locator('.cv-depmap-branch-chip'));
+    await expectInside(page.locator('.cv-page-header'), page.locator('.cv-page-header__chip'));
     await page.goto('/onboarding/1');
-    await expectInside(page.locator('.cv-onboarding-header'), page.locator('.cv-onboarding-branch-chip'));
+    await expectInside(page.locator('.cv-page-header'), page.locator('.cv-page-header__chip'));
     await page.goto('/history/1');
     await expectInside(page.locator('.cv-history-header'), page.locator('.cv-history-refresh'));
     await expectInside(page.locator('.cv-history-toolbar'), page.locator('.cv-history-toolbar > span'));
@@ -179,7 +179,7 @@ test('completion, status, task difficulty, and fallback initials are readable', 
   }
 
   await page.goto('/onboarding/1');
-  for (const selector of ['.cv-onboarding-branch-chip', '.cv-onboarding-help__badge', '.cv-onboarding-diff--easy', '.cv-onboarding-diff--medium', '.cv-onboarding-diff--hard']) {
+  for (const selector of ['.cv-page-header__chip', '.cv-onboarding-help__badge', '.cv-onboarding-diff--easy', '.cv-onboarding-diff--medium', '.cv-onboarding-diff--hard']) {
     await expectContrast(page.locator(selector), 4.5);
   }
 });
