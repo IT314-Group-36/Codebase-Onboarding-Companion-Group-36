@@ -54,3 +54,24 @@ test('shows a live Retry-After countdown after an explanation request is rate li
   await expect(countdown).toHaveText('You can retry in 5 seconds.');
   await expect(countdown).toHaveText('You can retry in 4 seconds.', { timeout: 3000 });
 });
+
+test('retry after a failed regeneration bypasses the saved explanation', async ({ page }) => {
+  const attempts = [];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApi(page, {
+    'GET /api/repos/1/explain': (route, url) => {
+      attempts.push(url.searchParams.get('refresh'));
+      if (attempts.length === 2) return route.fulfill({ status: 429, json: { detail: 'Rate limited' } });
+      const summary = attempts.length === 1 ? 'Saved explanation' : 'Regenerated explanation';
+      return route.fulfill({ json: { ...relationshipOnly, explanation: { summary }, source: 'llm' } });
+    },
+  });
+  await page.goto('/explorer/1?file=src%2Fapp.js');
+  await page.getByRole('button', { name: 'Show technical details' }).click();
+  const card = page.locator('.cv-expl').first();
+  await card.getByRole('button', { name: 'Explain this file' }).click();
+  await card.getByRole('button', { name: 'Regenerate explanation' }).click();
+  await card.getByRole('button', { name: 'Try again' }).click();
+  await expect(card).toContainText('Regenerated explanation');
+  expect(attempts).toEqual([null, 'true', 'true']);
+});

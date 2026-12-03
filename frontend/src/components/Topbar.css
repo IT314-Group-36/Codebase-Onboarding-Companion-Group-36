@@ -279,6 +279,15 @@
   align-items: flex-start;
   line-height: 1.2;
   text-align: left;
+  max-width: clamp(5rem, 16vw, 12rem);
+}
+
+.cv-topbar__user-name,
+.cv-topbar__user-handle {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cv-topbar__user-handle {
@@ -329,6 +338,7 @@
   font-weight: 600;
   color: var(--text-strong);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .cv-topbar__profile-email {

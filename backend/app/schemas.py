@@ -74,6 +74,7 @@ class AskIn(BaseModel):
 
 class AskStreamIn(AskIn):
     conversation_id: int | None = Field(default=None, gt=0)
+    retry_message_id: int | None = Field(default=None, gt=0)
     history: Any = Field(
         default=None, exclude=True, repr=False, deprecated=True,
         description="Deprecated compatibility field. Any supplied value is discarded; context comes only from "

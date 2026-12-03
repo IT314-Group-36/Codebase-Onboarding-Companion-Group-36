@@ -189,10 +189,11 @@ function FeatureExplorer({ repoId }) {
     const updateFollowUp = (changes) => setFollowUps((prev) => ({
       ...prev, [key]: { items: [], ...prev[key], ...changes(prev[key]) },
     }));
-    updateFollowUp(() => ({ loading: true, error: null }));
+    updateFollowUp(() => ({ loading: true, error: null, question }));
     try {
       const res = await askStepFollowUp(repoId, walkthroughId, stepId, question);
-      updateFollowUp((prev) => ({ loading: false, items: [...(prev?.items || []), res] }));
+      updateFollowUp((prev) => ({ loading: false, question: '', items: [...(prev?.items || []), res] }));
+      return true;
     } catch (err) {
       updateFollowUp(() => ({ loading: false, error: err.message || 'Follow-up request failed.' }));
     }
@@ -215,7 +216,7 @@ function FeatureExplorer({ repoId }) {
       <ErrorState
         title="Unable to load Feature Explorer"
         message={pageError}
-        onRetry={loadInitial}
+        onAction={loadInitial}
       />
     );
   }
@@ -255,7 +256,10 @@ function FeatureExplorer({ repoId }) {
           <div className="fe-search-form__input">
             <SearchInput
               value={query}
-              onChange={setQuery}
+              onChange={(value) => {
+                setQuery(value);
+                setGenError(null);
+              }}
               placeholder="Ask how a feature works (e.g. How does repository indexing work?)"
               aria-label="Feature query"
               disabled={generating || !repoReady}
@@ -268,7 +272,7 @@ function FeatureExplorer({ repoId }) {
             disabled={query.trim().length < 2 || generating || !repoReady}
           >
             <Sparkles size={16} />
-            {generating ? 'Generating Walkthrough…' : 'Generate Walkthrough'}
+            {generating ? 'Generating Walkthrough…' : genError ? 'Try again' : 'Generate Walkthrough'}
           </Button>
         </form>
 
@@ -288,7 +292,10 @@ function FeatureExplorer({ repoId }) {
               key={example}
               type="button"
               className="fe-example-chip"
-              onClick={() => setQuery(example)}
+              onClick={() => {
+                setQuery(example);
+                setGenError(null);
+              }}
               disabled={generating || !repoReady}
             >
               {example}

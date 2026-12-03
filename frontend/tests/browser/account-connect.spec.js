@@ -46,6 +46,62 @@ test('an expired API session returns the user to sign-in', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveCount(0);
 });
 
+test('a sleeping backend preserves the protected route until readiness and session recover', async ({ page }) => {
+  const ready = deferred();
+  let sessionAttempts = 0;
+  await mockApi(page, {
+    'GET /api/auth/me': (route) => ++sessionAttempts === 1
+      ? fail(route, 504, 'Gateway timeout')
+      : route.fulfill({ json: { id: 1, login: 'tester' } }),
+    'GET /api/ready': async (route) => {
+      await ready.promise;
+      await route.fulfill({ json: { status: 'ready' } });
+    },
+  });
+  try {
+    await page.goto('/explorer/1?file=src%2Fapp.js');
+    await expect(page.getByRole('status')).toContainText('Starting the backend');
+    await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toHaveCount(0);
+    expect(sessionAttempts).toBe(1);
+    ready.resolve();
+    await expect(page).toHaveURL(/\/explorer\/1\?file=/);
+    await expect(page.locator('.cv-code-head__path')).toHaveText('src/app.js');
+  } finally {
+    ready.resolve();
+  }
+});
+
+test('an idle tab waits for the backend before dispatching its next request', async ({ page }) => {
+  const ready = deferred();
+  let loads = 0;
+  await page.clock.setFixedTime(new Date('2026-01-01T00:00:00Z'));
+  await mockApi(page, {
+    'GET /api/repos': (route) => {
+      loads += 1;
+      return route.fulfill({ json: [repo] });
+    },
+    'GET /api/ready': async (route) => {
+      await ready.promise;
+      await route.fulfill({ json: { status: 'ready' } });
+    },
+  });
+  try {
+    await page.goto('/dashboard');
+    await expect(page.getByRole('region', { name: 'Your project' })).toBeVisible();
+    const initialLoads = loads;
+    await page.clock.setFixedTime(new Date('2026-01-01T00:16:00Z'));
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    const notice = page.getByRole('status').filter({ hasText: 'Starting the backend' });
+    await expect(notice).toBeVisible();
+    expect(loads).toBe(initialLoads);
+    ready.resolve();
+    await expect.poll(() => loads).toBe(initialLoads + 1);
+    await expect(notice).toHaveCount(0);
+  } finally {
+    ready.resolve();
+  }
+});
+
 test('the OAuth callback distinguishes an error from a completed sign-in', async ({ page }) => {
   const session = deferred();
   let signedIn = false;

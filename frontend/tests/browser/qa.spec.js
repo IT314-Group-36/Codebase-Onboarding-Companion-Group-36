@@ -106,6 +106,30 @@ test('an ambiguous impact question can be clarified and retried without duplicat
   await expect(answerFeed(page)).not.toContainText('Index temporarily unavailable');
 });
 
+test('retries a failed answer restored from history in the same turn', async ({ page }) => {
+  await mockApi(page, {
+    'GET /api/repos/1/conversations/7/messages': [
+      { id: 20, role: 'user', content: 'How does checkout work?', status: 'completed' },
+      { id: 21, role: 'assistant', content: 'Provider unavailable', status: 'failed' },
+    ],
+    'POST /api/repos/1/ask/stream': (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        question: 'How does checkout work?', conversation_id: 7, retry_message_id: 21,
+      });
+      return stream(route, [
+        { type: 'conversation', conversation_id: 7, assistant_message_id: 21 },
+        { type: 'token', text: 'The provider recovered.' },
+        { type: 'done' },
+      ]);
+    },
+  });
+  await page.goto('/qa/1');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  const feed = answerFeed(page);
+  await expect(feed).toContainText('The provider recovered.');
+  await expect(feed.getByText('How does checkout work?', { exact: true })).toHaveCount(1);
+});
+
 test('Q&A renders Markdown and scrolls only the chat feed on a narrow viewport', async ({ page }) => {
   const sql = `SELECT '${'x'.repeat(180)}' FROM users;`;
   const text = [
