@@ -243,15 +243,18 @@ export default function ExplorerPage() {
     setAnalyzingImpact(true);
     try {
       let res;
+      let staticOnly = false;
       try {
         res = await getImpactAnalysis(repoId, { file: selectedFileId, depth: 3, explain: true });
-      } catch {
-        // No LLM key (503) or the LLM call failed (502): the structured report is still a complete answer
+      } catch (err) {
+        if (err.status !== 429 && !(err.status >= 500)) throw err;
         res = await getImpactAnalysis(repoId, { file: selectedFileId, depth: 3 });
+        staticOnly = true;
       }
       if (res.success) {
         setImpactData(res);
-        showToast(`Impact analysis complete: ${res.affectedFiles?.length || 0} files affected.`, 'info');
+        const summary = `Impact analysis complete: ${res.affectedFiles?.length || 0} files affected.`;
+        showToast(staticOnly ? `${summary} The AI explanation is unavailable; showing static analysis.` : summary, 'info');
       }
     } catch (err) {
       showToast(err.message || 'Impact analysis could not be completed.', 'error');

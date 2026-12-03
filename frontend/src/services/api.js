@@ -685,6 +685,7 @@ export async function askCodebaseQuestionStream(
   options = {}
 ) {
   const body = { question, conversation_id: conversationId };
+  if (options.retryMessageId != null) body.retry_message_id = options.retryMessageId;
   // Only supported target hints belong in the payload, never browser history.
   for (const key of ['symbol', 'file', 'depth']) {
     if (hints?.[key] != null) body[key] = hints[key];
@@ -708,19 +709,25 @@ export async function askCodebaseQuestionStream(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  while (true) {
-    const { value, done } = await reader.read();
-    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-    const events = buffer.split('\n\n');
-    buffer = events.pop() || '';
-    for (const event of events) {
-      const line = event.split('\n').find((part) => part.startsWith('data: '));
-      if (!line) continue;
-      const payload = JSON.parse(line.slice(6));
-      if (payload.type === 'error') throw new Error(payload.message);
-      onEvent(payload);
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const events = buffer.split('\n\n');
+      buffer = events.pop() || '';
+      for (const event of events) {
+        const line = event.split('\n').find((part) => part.startsWith('data: '));
+        if (!line) continue;
+        const payload = JSON.parse(line.slice(6));
+        if (payload.type === 'error') throw new Error(payload.message);
+        onEvent(payload);
+        if (payload.type === 'done') return;
+      }
+      if (done) throw new Error('The answer stream ended early. Please try again.');
     }
-    if (done) break;
+  } finally {
+    // Also cancel when the server emits an error instead of finishing the stream.
+    if (reader.cancel) await reader.cancel().catch(() => {});
   }
 }
 

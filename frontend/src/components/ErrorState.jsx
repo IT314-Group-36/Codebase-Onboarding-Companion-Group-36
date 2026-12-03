@@ -11,6 +11,7 @@ export default function ErrorState({
   message,
   actionLabel = 'Try again',
   onAction,
+  actionDisabled = false,
   compact = false,
 }) {
   return (
@@ -20,7 +21,7 @@ export default function ErrorState({
         <h3 className="cv-error-state__title">{title}</h3>
         {message && <p className="cv-error-state__msg">{message}</p>}
         {onAction && (
-          <Button variant="secondary" onClick={onAction}>
+          <Button variant="secondary" onClick={onAction} disabled={actionDisabled}>
             {actionLabel}
           </Button>
         )}

@@ -258,6 +258,7 @@ class ConversationMessage(Base):
         String(12), default="completed"
     )  # pending | completed | failed
     citations: Mapped[list] = mapped_column(JSONB, default=list)
+    ask_hints: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

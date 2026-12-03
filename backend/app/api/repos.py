@@ -62,6 +62,7 @@ from app.services.conversations import (
     delete_chat,
     message_page,
     reserve_turn,
+    retry_turn,
 )
 from app.services.explain import TargetError, enrich_modules, explain_target
 from app.services.github import GitHubClient, GitHubError, github_full_name, user_github_token
@@ -244,9 +245,22 @@ async def ask_stream(
 ):
     """Stream grounded answers using only this owned conversation's saved history."""
     cfg = get_settings()
-    conversation, user_message, assistant_message, previous = await reserve_turn(
-        session, repo, body.question, body.conversation_id,
-    )
+    if body.retry_message_id is not None:
+        conversation, user_message, assistant_message, previous = await retry_turn(
+            session, repo, body.conversation_id, body.retry_message_id,
+        )
+        body = body.model_copy(update={
+            "question": user_message.content,
+            "symbol": None,
+            "file": None,
+            "depth": None,
+            **(assistant_message.ask_hints or {}),
+        })
+    else:
+        conversation, user_message, assistant_message, previous = await reserve_turn(
+            session, repo, body.question, body.conversation_id,
+            ask_hints=body.model_dump(include={"symbol", "file", "depth"}, exclude_none=True) or None,
+        )
     previous_messages = _completed_turns(previous)
     try:
         impact_answer = await answer_impact_question(

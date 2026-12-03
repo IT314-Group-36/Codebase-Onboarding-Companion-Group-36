@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { deferred, mockApi, repo, source } from './fixtures';
+import { deferred, fail, mockApi, repo, source } from './fixtures';
 
 const base = '/api/repos/1/feature-explorer';
 const commit = 'a'.repeat(40);
@@ -52,6 +52,40 @@ test('long source paths and actions fit the walkthrough at phone and desktop wid
       })).toBeLessThanOrEqual(1);
     }
   }
+});
+
+test('can retry loading, generating, and asking a follow-up after temporary failures', async ({ page }) => {
+  const saved = walkthrough(1, 'App startup');
+  let loads = 0;
+  let generations = 0;
+  let followUps = 0;
+  await mockApi(page, {
+    'GET /api/repos/1': currentRepo,
+    [`GET ${base}`]: (route) => ++loads === 1 ? fail(route, 503, 'Service unavailable') : route.fulfill({ json: [] }),
+    [`POST ${base}/generate`]: (route) => {
+      expect(route.request().postDataJSON().query).toBe('How does startup work?');
+      return ++generations === 1 ? fail(route, 429, 'Rate limited') : route.fulfill({ status: 201, json: saved });
+    },
+    [`POST ${base}/1/follow-up`]: (route) => {
+      expect(route.request().postDataJSON().question).toBe('What gets loaded?');
+      return ++followUps === 1
+        ? fail(route, 502, 'Provider unavailable')
+        : route.fulfill({ json: { question: 'What gets loaded?', answer: 'The settings are loaded.' } });
+    },
+  });
+  await page.goto('/feature-explorer/1');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('searchbox', { name: 'Feature query' }).fill('How does startup work?');
+  await page.getByRole('button', { name: 'Generate Walkthrough' }).click();
+  await expect(page.getByRole('alert')).toContainText('Rate limited');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  const draft = page.getByRole('textbox', { name: 'Follow-up question' });
+  await draft.fill('What gets loaded?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Provider unavailable' })).toBeVisible();
+  await expect(draft).toHaveValue('What gets loaded?');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('The settings are loaded.')).toBeVisible();
 });
 
 test('generates a walkthrough, saves progress, and confirms deletion', async ({ page }) => {

@@ -225,7 +225,7 @@ describe('askCodebaseQuestionStream', () => {
 
   it('filters out unsupported keys (history) and keeps symbol/file/depth', async () => {
     mockFetch.mockResolvedValueOnce(
-      sseStreamResponse(['data: {"type": "token", "content": "hi"}\n\n'])
+      sseStreamResponse(['data: {"type": "token", "content": "hi"}\n\n', 'data: {"type": "done"}\n\n'])
     );
     const onEvent = vi.fn();
     const hints = {

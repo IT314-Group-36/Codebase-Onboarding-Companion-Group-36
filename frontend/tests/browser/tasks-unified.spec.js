@@ -10,6 +10,32 @@ const issueTask = (number) => ({
   ...task, key: `issue-${number}`, source: 'issue', number, title: `Issue ${number} needs docs`, url: `https://github.com/example/workbench/issues/${number}`,
 });
 
+test('AI task generation retains the description after a quota failure', async ({ page }) => {
+  const description = 'I want to learn the request path.';
+  const generated = { ...task, key: 'gen-1', source: 'generated', title: 'Trace the request path' };
+  let attempts = 0;
+  await mockApi(page, {
+    'GET /api/repos/1/tasks': (route) => route.fulfill({ json: { tasks: attempts === 2 ? [task, generated] : [task] } }),
+    'POST /api/repos/1/tasks/generate': (route) => {
+      expect(route.request().postDataJSON()).toEqual({ description });
+      return ++attempts === 1
+        ? fail(route, 429, 'The AI service is out of quota.')
+        : route.fulfill({ json: { tasks: [generated] } });
+    },
+  });
+  await page.goto('/onboarding/1');
+  await page.getByRole('button', { name: 'Generate More Tasks' }).click();
+  const form = page.getByRole('form', { name: 'Generate AI tasks' });
+  const draft = form.getByRole('textbox');
+  await draft.fill(description);
+  await form.getByRole('button', { name: 'Generate 3 tasks' }).click();
+  await expect(form.getByRole('alert')).toContainText('out of quota');
+  await expect(draft).toHaveValue(description);
+  await form.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: generated.title })).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
 test('AI, manual and issue tasks share one All Tasks list and any task can be removed', async ({ page }) => {
   const generated = { ...task, key: 'gen-1', source: 'generated', title: 'Trace the request path' };
   let list = [task, generated, issueTask(4)];
