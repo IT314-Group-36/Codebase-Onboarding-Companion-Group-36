@@ -421,7 +421,7 @@ export default function QAPage() {
       />
       {/* Top Header (shared layout, same as Git History) */}
       <PageHeader
-        className="cv-qa-page-header"
+        className="cv-qa-page-header cv-qa-header"
         eyebrow="Ask a question"
         titlePrefix={`${effectiveRepo.owner} /`}
         title={effectiveRepo.name}

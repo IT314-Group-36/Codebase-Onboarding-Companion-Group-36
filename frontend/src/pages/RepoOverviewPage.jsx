@@ -175,6 +175,7 @@ export default function RepoOverviewPage() {
     <div className="cv-repo-overview">
       {/* Workspace Header (shared layout, same as Git History) */}
       <PageHeader
+        className="cv-ro-header"
         eyebrow="Repository overview"
         titlePrefix={`${repo.owner} /`}
         title={repo.name}

@@ -428,7 +428,7 @@ function OnboardingJourney({ repoId }) {
         titlePrefix={`${effectiveRepo.owner} /`}
         title={effectiveRepo.name}
         badge={
-          <span className="cv-page-header__chip">
+          <span className="cv-page-header__chip cv-onboarding-branch-chip">
             <GitBranch size={12} /> {effectiveRepo.branch}
           </span>
         }
