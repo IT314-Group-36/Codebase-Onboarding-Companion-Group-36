@@ -1,27 +1,157 @@
-# Codebase Onboarding Companion
+<p align="center">
+  <img src="frontend/public/repofox-logo.png" alt="RepoFox logo" width="120">
+</p>
 
-Maps an unfamiliar repository, explains key files in plain English, answers questions about the code,
-and shows what breaks when a function changes.
+<h1 align="center">RepoFox</h1>
+<p align="center"><strong>Understand. Explore. Onboard.</strong></p>
+<p align="center">A codebase onboarding companion for developers joining unfamiliar projects.</p>
 
-Point it at a GitHub repo and it clones it, parses the code, builds a dependency graph, embeds the code
-for search, and (with an LLM key) writes a module map and summary. A React app lets you explore the result.
+<p align="center">
+  <a href="https://onboarding-companion-pearl.vercel.app">Open RepoFox</a> ·
+  <a href="#product-tour">Product tour</a> ·
+  <a href="#quick-start-docker-whole-stack">Run locally</a> ·
+  <a href="DEPLOYMENT.md">Deploy</a>
+</p>
 
-## Current status
+RepoFox turns a GitHub repository into an explorable workspace. Connect a repository to see how
+its modules fit together, read and explain source at the indexed commit, and ask questions with source
+citations. Use Feature Explorer to trace behavior across files, or build a task list for your first contribution.
 
-| Feature | Status | Notes |
-|---|---|---|
-| Connect a GitHub repo, public or private | Done | Sign in with GitHub (OAuth); private repos your account can access are cloned with your saved, encrypted token. Connect page has a picker of your GitHub repos and a real branch dropdown (paste-a-URL and token fallback still work) |
-| Map of modules and responsibilities | Done | Searchable, expandable dependency map with repository-aware module filters, horizontal/vertical layouts, accurate cycle/depth metrics, minimap, and a reopenable details inspector |
-| Code Explorer and editor themes | Done | Browse file source and extracted symbols; the editor theme is saved in the browser |
-| App appearance | Done | Fixed Lunexa-inspired light palette; the Code Explorer's editor palette can still be changed |
-| Plain-English explanations | Done | Repo summary, module purposes, architecture paragraph, and per-file / per-function explanations (`/explain`) |
-| Ask "where is the payment logic handled?" | Done | Answers stream, retain recent conversation context, and link to exact source lines at the indexed commit |
-| "What would break if I change this function?" | Done | `/impact` plus plain-English impact questions in the Ask box |
-| Git history and contribution activity | Done | On-demand GitHub history with a contributor-share donut, a commit activity chart, changed-file timeline, and folder/file filtering; counts describe the latest sampled commits |
-| Continuous Tasks (AI, manual, GitHub issues) | Implemented; integration verification pending | The Tasks page preserves the original detailed cards, setup guidance, and issue context. Users can describe what they want to work on and generate 3 repository-specific AI tasks at a time (each batch has one easy, one medium and one hard task, every task with a 1-7 day estimate and a saved checklist), add/edit/delete manual tasks, sync GitHub issues, filter tasks, and track progress in PostgreSQL through `/repos/{id}/tasks`. The legacy `/onboarding-tasks` APIs are retained for compatibility. |
+![RepoFox home dashboard with onboarding steps, the active project, and task progress](docs/screenshots/dashboard.jpg)
 
-Repository deletion removes the
-user's indexed data from the backend; GitHub disconnect revokes the saved token at GitHub and then forgets it, while retaining the RepoFox session; logout ends the session on the server, so a copied cookie stops working.
+## Contents
+
+- [Product tour](#product-tour)
+- [Architecture](#architecture)
+- [Indexing and search pipeline](#indexing-and-search-pipeline)
+- [Technology](#technology)
+- [Repository layout](#repository-layout)
+- [Quick start](#quick-start-docker-whole-stack)
+- [Configuration](#configuration)
+- [Security and data handling](#security-and-data-handling)
+- [Current limitations](#current-limitations)
+- [Tests and checks](#tests-and-checks)
+- [Troubleshooting](#troubleshooting)
+- [Documentation and team](#documentation-and-team)
+
+## Product tour
+
+The screenshots show the current React app running in Chromium with mocked API responses for the
+fictional `sample-org/payments-service` repository. They show the UI, including sample AI output, without
+using a real GitHub account, repository, or AI provider.
+
+### 1. Sign in and connect a repository
+
+Sign in with GitHub, then pick a public or private repository you can access or paste a GitHub URL.
+The web app indexes the repository's default branch in the background and shows the current stage.
+
+![RepoFox sign-in screen with the GitHub sign-in button](docs/screenshots/login.jpg)
+
+![Repository picker with the sample payments-service repository selected](docs/screenshots/connect.jpg)
+
+### 2. Review the project overview
+
+See the detected languages and technologies, key files, entry points, architecture summary, and indexing
+metrics before opening the code.
+
+![Repository overview showing index metrics and an architecture summary](docs/screenshots/overview.jpg)
+
+### 3. Read and explain source code
+
+Browse the file tree and read syntax-highlighted source from the indexed commit. Open **Explain this file**
+for a plain-English summary, or inspect technical details and change the editor palette.
+
+![Code Explorer showing the payment service source and its explanation panel](docs/screenshots/explorer.jpg)
+
+### 4. See how modules connect
+
+Use the **Dependency Map** to search, expand branches, highlight module groups, and switch layouts. Select
+a module to inspect it or jump to its source.
+
+![Dependency Map showing how the payment service modules connect](docs/screenshots/dependencies.jpg)
+
+### 5. Ask questions or search the code
+
+**Codebase Q&A** streams answers with source citations and keeps recent context for follow-ups. Use the
+**Code Search** tab to find matching source without a language-model key.
+
+![Codebase Q&A showing an answer about duplicate charges and a linked source citation](docs/screenshots/qa.jpg)
+
+### 6. Inspect the impact of a change
+
+Run **Impact Analysis** from Code Explorer or ask an impact question in Q&A. The report follows static
+dependencies to identify potentially affected symbols, files, and tests.
+
+![Impact Analysis panel beside the payment service source](docs/screenshots/impact.jpg)
+
+### 7. Trace a feature across files
+
+Describe a feature in **Feature Explorer** to generate a walkthrough. Each step links to source and
+distinguishes graph-verified relationships from inferred ones. Save your progress and ask follow-up
+questions about individual steps.
+
+![Feature Explorer showing a card-payment walkthrough with saved progress](docs/screenshots/feature.jpg)
+
+### 8. Manage onboarding tasks
+
+Add manual tasks, generate repository-specific tasks in batches of three, or bring synced GitHub issues
+into your task list. Checklists and progress are saved per account and repository.
+
+![Tasks page showing completion progress, task filters, and a manual task checklist](docs/screenshots/tasks.jpg)
+
+### 9. Explore Git history
+
+Browse recent commits, compare contributor activity, filter by a folder or file, and expand a commit to
+see its changed files.
+
+![Git History showing contributor share, commit activity, and recent changes](docs/screenshots/history.jpg)
+
+### 10. Manage your account and repositories
+
+In **Settings**, reindex connected repositories or remove their indexed data from RepoFox.
+Disconnecting GitHub revokes the saved access token while keeping the RepoFox session active; signing
+out ends the session.
+
+![RepoFox Settings showing profile, repository, and account controls](docs/screenshots/settings.jpg)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser · React"] --> Proxy["Same-origin /api proxy"]
+    Proxy --> API["FastAPI"]
+    API --> Jobs["In-process indexing jobs"]
+    API --> GitHub["GitHub · OAuth, source, history"]
+    Jobs --> GitHub
+    API <--> DB[("PostgreSQL · pgvector + full-text search")]
+    Jobs --> DB
+    Jobs --> Embeddings["Cloudflare Workers AI · embeddings"]
+    API --> Embeddings
+    API -.-> LLM["Optional LLM · Gemini via LangChain"]
+    Jobs -.-> LLM
+```
+
+nginx, Vite, or Vercel forwards `/api` to the backend so the app can use a same-origin session cookie.
+Registering a repository queues an indexing job, and the frontend polls `GET /repos/{id}` for progress.
+The API runs the jobs itself; no Redis instance or separate worker is needed.
+
+## Indexing and search pipeline
+
+1. **Clone and scan.** Fetch the selected revision with a bounded shallow clone, skip sensitive files, and redact common secrets.
+2. **Analyze.** Use tree-sitter for Python, JavaScript, JSX, TypeScript, and TSX. Build import and call graphs and split source into chunks with file paths and line ranges.
+3. **Index.** Generate 384-dimensional embeddings with Cloudflare Workers AI and store the graph, chunks, and embeddings in PostgreSQL. Reindexing keeps the previous index readable until the replacement is ready.
+4. **Retrieve.** Combine pgvector similarity with PostgreSQL full-text search. Use indexed source references for citations and static graph relationships for impact results.
+
+## Technology
+
+| Layer | Stack |
+|---|---|
+| Frontend | React 19, Vite 8, React Router, React Flow and dagre |
+| Backend | Python 3.11+, FastAPI, SQLAlchemy, Alembic, `uv` |
+| Code analysis | tree-sitter, NetworkX |
+| Search and AI | PostgreSQL 16, pgvector, full-text search, Cloudflare Workers AI, optional Gemini via LangChain |
+| Testing | pytest, Vitest, Playwright, k6, Lighthouse |
+| Deployment | Docker Compose locally; Vercel, Render, and Neon in production |
 
 ## Repository layout
 
@@ -38,77 +168,18 @@ user's indexed data from the backend; GitHub disconnect revokes the saved token 
 ├── frontend/                React + Vite app (details: frontend/README.md)
 │   ├── Dockerfile           dev stage (Vite) and prod stage (nginx)
 │   └── nginx.conf           serves the build and proxies /api to the api container
+├── docs/screenshots/        RepoFox product tour screenshots
+├── nft/                     Non-functional testing workspace
+├── Testing_Reports/         Recorded testing reports
+├── diagrams/                System and use case diagrams
+├── Additional Documents/    Contribution, sprint, limitations, and design documents
+├── Presenation/             Group presentation in PowerPoint and PDF
 ├── docker-compose.yml       db (pgvector), migrate, api, web
 ├── docker-compose.dev.yml   development overrides: hot reload for api and web
 ├── DEPLOYMENT.md            deploying to Neon + Render + Vercel (free tiers)
 ├── .env.example             optional compose settings (WEB_PORT)
 └── .gitignore
 ```
-
-## How the pieces fit
-
-```
-browser ──> web (nginx :5173) ──/api/*──> api (FastAPI :8000) ──> db (Postgres + pgvector)
-                                              │
-                                              └──> background jobs (in the API process): clone, parse, embed, LLM steps
-```
-
-The API returns immediately when you register a repo; a background job in the API process does the indexing and the UI polls
-`GET /repos/{id}` for progress.
-
-## Typical user workflow
-
-1. **Sign in with GitHub.** The app uses OAuth so it can list repositories and read repositories the signed-in user can access.
-2. **Choose a repository and branch.** Public repositories can be cloned anonymously; private repositories use the encrypted GitHub credential saved for the signed-in user.
-3. **Wait for indexing.** A background job clones and analyzes the selected revision. The dashboard reports queued, indexing, ready, or failed status and the current processing stage.
-4. **Explore the codebase.** Open the module map to see dependencies, or use the Code Explorer to browse source files and inspect extracted symbols and relationships.
-5. **Ask grounded questions.** Ask Codebase Q&A for explanations and source references, or ask what may be affected by changing a function or file.
-6. **Review project context.** Browse recent Git history and contribution activity, and use the onboarding task list as a starting point for a first contribution.
-
-The indexing process is asynchronous so a long clone or embedding run does not hold the browser request open. The web client polls the repository status while the background job continues.
-
-## Indexing and search pipeline
-
-```text
-GitHub repository + selected branch
-              │
-              ▼
-      temporary shallow clone
-              │
-              ▼
-       scan and redact files
-              │
-              ▼
-    parse and build code graphs
-       ├── import relationships
-       └── function call relationships
-              │
-              ▼
-  symbol-aware chunks and embeddings
-              │
-              ▼
- PostgreSQL + pgvector + full-text index
-              │
-              ├── dependency map and explanations
-              ├── hybrid code search and cited Q&A
-              └── change-impact analysis
-```
-
-The parser uses tree-sitter for Python, JavaScript, JSX, TypeScript, and TSX. It creates chunks around functions, methods, and classes so search results can retain file paths and line ranges. Embeddings come from Cloudflare Workers AI (`bge-small-en-v1.5`, 384 dimensions); PostgreSQL combines vector similarity with full-text search for retrieval.
-
-The indexing job writes its results as a repository-scoped operation. A reindex keeps the previous readable index available until the replacement is ready, then swaps the data atomically. Background jobs run inside the API process (one repository is indexed at a time by default), while Postgres stores repository metadata, graph data, chunks, and vectors.
-
-## Design choices
-
-| Design choice | Why it is used |
-|---|---|
-| In-process background indexing | Repository cloning, parsing, and embedding can take longer than a normal web request. A background job lets the UI show progress, and running it inside the API process needs no Redis or separate worker, so the app fits one free host. A job cut off by a restart is marked failed at startup and can be re-indexed. |
-| Cloudflare Workers AI embeddings | A hosted embedding model needs no model download and almost no RAM, so the app fits small free hosts, and the free daily allowance covers normal use. Chunk text is sent to Cloudflare, which matters for private repos. |
-| Postgres, pgvector, and full-text search | One database stores application records and supports both semantic and lexical retrieval, filtered by repository. |
-| Graph-backed dependency and impact views | Import and call relationships provide explicit paths that can be inspected alongside generated explanations. |
-| Symbol-aware chunks with line metadata | Search answers and explanations can link back to the relevant file and source lines. |
-| LLM fallback behavior | Graph summaries and structured impact data can still be returned when an LLM key is missing or a model call fails. |
-| Repository-scoped indexing | Reindexing one repository does not clear another repository's vectors or search data. |
 
 ## Security and data handling
 
@@ -117,12 +188,15 @@ The indexing job writes its results as a repository-scoped operation. A reindex 
 - Indexing uses a temporary clone for analysis and removes it after indexing. The app stores derived metadata, graph relationships, chunks, and embeddings rather than a permanent copy of the whole repository.
 - Source code shown in the Explorer is fetched on demand from the indexed GitHub commit. Sensitive files are excluded, and source responses are size-limited.
 - Repository text is treated as untrusted input to LLM prompts. Returned paths and citations are checked against indexed repository data before they are shown.
+- Indexing sends redacted chunks to Cloudflare for embeddings. When LLM features are enabled, the relevant
+  repository context is sent to the configured LLM provider. Redaction is best-effort.
 
 ## Current limitations
 
 - Impact results come from static import and call relationships. Dynamic dispatch, reflection, runtime-loaded dependencies, and some framework conventions may not be detected.
 - Tree-sitter builds detailed code structure for Python, JavaScript, JSX, TypeScript, and TSX. Other file types can be searched as text but do not receive the same symbol and dependency analysis.
-- Git history is fetched on demand and summarizes a sample of the latest 50 commits, rather than a complete long-term contribution record.
+- Git history is fetched on demand in pages of 15 commits. The charts describe the returned sample
+  rather than the project's full contribution history.
 - Tasks are an ongoing per-user, per-repository list, rather than a fixed first-week plan. AI generation requires an LLM configuration and may depend on available repository analysis. GitHub issue suitability/ranking is heuristic; some issues may be unsuitable for beginners. The legacy orientation-task endpoint remains available for compatibility.
 - Source display is limited to indexed, non-sensitive files and a maximum response size of 500 KB.
 
@@ -149,6 +223,8 @@ docker compose run --rm api python -m app.core.security     # prints TOKEN_ENCRY
 docker compose up --build
 ```
 
+Clear the example `LLM_API_KEY` placeholder if you are running without an LLM key.
+
 | What | URL |
 |---|---|
 | Web app | http://localhost:5173 (change the port with `WEB_PORT` in a root `.env`) |
@@ -159,8 +235,9 @@ local development only. They are reachable from your own machine only, not from 
 To change the database password set `POSTGRES_PASSWORD` in a root `.env`; it applies when the database volume is created\
 (for an existing volume run `docker compose down -v`, which deletes local data).
 
-Without the two `CF_` values, indexing and search fail with a clear error. After editing `backend/.env` while the stack is running, apply it with `docker compose up -d --force-recreate`.
-Without `LLM_API_KEY`, AI task generation and LLM-dependent Q&A and explanations are unavailable. Manual task management remains available.
+The default embedding backend requires Cloudflare credentials to index repositories. Code Search can fall
+back to PostgreSQL full-text search on an existing index if query embeddings are unavailable.
+After editing `backend/.env` while the stack is running, apply it with `docker compose up -d --force-recreate`.
 
 Stop with `Ctrl+C`. To also delete the database: `docker compose down -v`.
 
@@ -202,6 +279,17 @@ Vite proxies `/api` to `http://localhost:8000` in this mode. See the backend and
 Backend settings live in `backend/.env` (see the table in [backend/README.md](backend/README.md#configuration)).
 Never commit `.env` files; only `.env.example` files are tracked.
 
+| Settings | Purpose |
+|---|---|
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth and authorized repository access |
+| `TOKEN_ENCRYPTION_KEY`, `SESSION_SECRET` | Encrypt saved GitHub credentials and sign the session cookie |
+| `CF_ACCOUNT_ID`, `CF_API_TOKEN` or `CF_ACCOUNTS` | Cloudflare Workers AI embeddings; `CF_ACCOUNTS` accepts an ordered list for quota failover |
+| `LLM_API_KEY` or `LLM_API_KEYS`, `LLM_MODEL` | Optional language-model configuration; `LLM_API_KEYS` supports ordered Gemini quota failover |
+
+Without an LLM key, the dependency map, source browsing, Code Search, static impact analysis, Git History,
+and manual tasks are still available. General Q&A, generated explanation prose, AI tasks, and feature
+walkthrough generation require an LLM. Cloudflare embedding credentials are configured separately.
+
 ## Tests and checks
 
 CI also builds and smoke-checks the production backend container and audits locked dependencies.
@@ -241,7 +329,13 @@ and describes its response-data limitations in section 2.5.
 | Frontend cannot reach the backend | Check `docker compose ps`; the web container waits for a healthy api |
 | Need a clean slate | `docker compose down -v` |
 
-## Documentation
+## Documentation and team
 
 - [backend/README.md](backend/README.md): API, indexing pipeline, configuration, known limits
 - [frontend/README.md](frontend/README.md): pages, services, scripts, running locally or in Docker
+- [DEPLOYMENT.md](DEPLOYMENT.md): Vercel, Render, Neon, and production OAuth setup
+- [Use case diagram](diagrams/Updated_Use_Case_Diagram_Final.pdf): user interactions across RepoFox
+- [Additional project documents](Additional%20Documents/): contributions, limitations, UI/UX and system design, sprint details, and sprint diagrams
+- Group presentation: [PowerPoint](Presenation/Group_36_ppt.pptx) and [PDF](Presenation/Group_36_presentation.pdf)
+
+Built by **IT314 Software Engineering · Group 36 · DA-IICT**.

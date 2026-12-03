@@ -23,8 +23,10 @@ ask questions about the code and run impact analysis.
 | `/explorer/:repoId` | File explorer (symbols, imports) | `GET /repos/{id}/files`, `/files/{path}`, `/symbols` |
 | `/dependencies/:repoId` | Dependency map | `GET /repos/{id}/map`, `/impact` |
 | `/qa/:repoId` | Ask questions | `/ask/stream`, `/search`, conversation list/create/messages/delete |
+| `/feature-explorer/:repoId` | Saved feature walkthroughs | `/repos/{id}/feature-explorer` and its generation, step progress, and follow-up endpoints |
 | `/onboarding/:repoId` | Tasks (ongoing AI, manual and GitHub tasks) | `GET`/`POST /repos/{id}/tasks`, `POST /repos/{id}/tasks/generate` (with the developer's description), `PATCH`/`DELETE /repos/{id}/tasks/{task_key}`, `PATCH /repos/{id}/tasks/{task_key}/checklist/{index}`, `POST`/`GET /repos/{id}/issues/sync` |
-| `/settings` | Settings | `GET /auth/me`, `POST /auth/logout`; hidden repos stored in localStorage |
+| `/history/:repoId` | Git History and changed files | `GET /repos/{id}/history`, `GET /repos/{id}/history/commits/{sha}/files` |
+| `/settings` | Profile, repository and session settings | `GET /auth/me`, `POST /auth/logout`, `POST /auth/github/disconnect`, and repository reindex/removal |
 
 ## Project structure
 
@@ -63,7 +65,7 @@ Open http://localhost:5173. No `.env` file is needed: `VITE_API_BASE_URL` defaul
 `/api/*` to `http://localhost:8000` (the `/api` prefix is removed). Copy `.env.example` to `.env.local` only if you
 want to change the API base URL.
 
-Start the backend first, for example from the repository root: `docker compose up db redis api worker`.
+Start the backend first, for example from the repository root: `docker compose up api`.
 
 ### GUI tests
 
@@ -173,12 +175,12 @@ contributor commit-share breakdown with a donut chart and an activity graph grou
 Private repositories your GitHub account can access are cloned automatically; the token field on the connect page is
 only for using different credentials.
 
-Known gaps between the UI and the API:
+Repository and task behavior:
 
 - "Remove repository" asks for confirmation, then permanently deletes this user's indexed repository through the API.
-- Onboarding progress is saved on the server per user (`task_progress`). Custom tasks added by hand are not supported; the plan always comes from the repository's issues and analysis.
+- Manual tasks, generated tasks, and selected GitHub issues share a per-user, per-repository task list with saved progress.
 - The repo picker lists the first pages GitHub returns (30 per page, "Load more" fetches the next) and filters them in the browser; a repo further down can be added with "Paste a URL".
-- Branches are listed from GitHub (first 100). Names the backend would reject (for example containing spaces) are left out of the dropdown.
+- The Connect page indexes the repository's default branch.
 
 ## Before you submit changes
 
